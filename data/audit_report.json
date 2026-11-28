@@ -1,0 +1,122 @@
+{
+  "generated_at_utc": "2026-11-28T08:45:54Z",
+  "pipeline_duration_sec": 2.39,
+  "status": "PASS",
+  "spatial_backbone": {
+    "cols": 188,
+    "rows": 109,
+    "dx": 0.005319,
+    "dy": 0.004607,
+    "hex_r": 0.003071,
+    "lat_min": -56.0,
+    "lat_max": 74.0,
+    "land_hex_count": 5133,
+    "power_plants_total": 34934,
+    "power_plants_matched": 34742,
+    "power_capacity_gw": 5698.3
+  },
+  "public_sources": {
+    "natural_earth_countries": {
+      "name": "Natural Earth 110m Admin-0 Countries",
+      "provider": "Natural Earth",
+      "url": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_admin_0_countries.geojson",
+      "filename": "ne_110m_admin_0_countries.geojson",
+      "license": "Public Domain",
+      "coverage": "Global sovereign land boundaries & ISO-A3 codes"
+    },
+    "owid_maddison_gdp": {
+      "name": "Maddison Project Database — Historical GDP per Capita (1760–2022)",
+      "provider": "University of Groningen / Our World in Data",
+      "url": "https://ourworldindata.org/grapher/gdp-per-capita-maddison-project-database.csv?v=1&csvType=full&useColumnShortNames=true",
+      "filename": "owid_maddison_gdp_pc.csv",
+      "license": "CC BY 4.0",
+      "coverage": "Long-run real GDP per capita (2011 int-$) from 1760 to 2022"
+    },
+    "owid_population": {
+      "name": "Historical World Population (1760–2023)",
+      "provider": "HYDE / UN WPP via Our World in Data",
+      "url": "https://ourworldindata.org/grapher/population.csv?v=1&csvType=full&useColumnShortNames=true",
+      "filename": "owid_population.csv",
+      "license": "CC BY 4.0",
+      "coverage": "Country-level historical population from 1760 to 2023"
+    },
+    "owid_energy": {
+      "name": "Energy Institute & OWID Energy Dataset (1900–2023)",
+      "provider": "Energy Institute / Ember / Our World in Data",
+      "url": "https://raw.githubusercontent.com/owid/energy-data/master/owid-energy-data.csv",
+      "filename": "owid_energy_data.csv",
+      "license": "CC BY 4.0",
+      "coverage": "Primary energy, coal, oil, gas, nuclear, renewables & electricity TWh"
+    },
+    "wri_power_plants": {
+      "name": "Global Power Plant Database (v1.3)",
+      "provider": "World Resources Institute (WRI)",
+      "url": "https://raw.githubusercontent.com/wri/global-power-plant-database/master/output_database/global_power_plant_database.csv",
+      "filename": "global_power_plant_database.csv",
+      "license": "CC BY 4.0",
+      "coverage": "~35,000 georeferenced power plants (MW & fuel type) mapped directly onto hex tiles"
+    },
+    "worldbank_indicators": {
+      "name": "World Bank Open Data — Manufacturing, GDP, R&D & Port Traffic (1960–2024)",
+      "provider": "The World Bank",
+      "url": "https://api.worldbank.org/v2/",
+      "filename": "worldbank_indicators.json",
+      "license": "CC BY 4.0",
+      "coverage": "NV.IND.MANF.CD, NV.IND.MANF.ZS, NY.GDP.MKTP.CD, GB.XPD.RSDV.GD.ZS, IS.SHP.GOOD.TU"
+    }
+  },
+  "ingested_counts": {
+    "natural_earth_land_hexes": 5133,
+    "natural_earth_distinct_iso3": 158,
+    "owid_maddison_gdp_points": 17368,
+    "owid_population_points": 48407,
+    "owid_energy_country_years": 10895,
+    "wri_power_plants_matched": 34742,
+    "wri_power_capacity_gw": 5698.3,
+    "worldbank_records": {
+      "manf_usd": 2469,
+      "manf_pct": 2469,
+      "gdp_usd": 3353,
+      "rd_pct": 1230,
+      "port_teu": 756
+    }
+  },
+  "atlas_coverage": {
+    "eras": 5,
+    "chains": 6,
+    "industrial_hubs": 69,
+    "wonders": 17,
+    "migration_arcs": 43,
+    "arcs_by_chain": {
+      "textiles": 9,
+      "steel_ship": 6,
+      "automotive": 8,
+      "electronics": 6,
+      "semiconductors": 8,
+      "cleantech_ai": 6
+    },
+    "arcs_by_era": {
+      "0": 2,
+      "1": 5,
+      "2": 8,
+      "3": 11,
+      "4": 17
+    },
+    "maritime_chokepoints": 6,
+    "tracked_economies": 50,
+    "economies_with_worldbank_manf": 49,
+    "economies_without_worldbank_manf": [
+      "TWN"
+    ]
+  },
+  "integrity_checks": {
+    "arc_reference_errors": [],
+    "hub_spatial_warnings": [],
+    "data_layers_disclosure": {
+      "official_statistics_en": "Country GDP per capita (1760–2022 Maddison), Population (1760–2023 OWID), Energy & Electricity (1900–2023 Energy Institute/OWID), Manufacturing Value Added, R&D & Port TEU (1960–2024 World Bank), and 35,000+ Power Plants (WRI) are ingested directly from public empirical datasets.",
+      "official_statistics_zh": "国家级历史人均GDP（1760–2022 Maddison）、历史人口（OWID）、能源与电力结构（1900–2023 Energy Institute/OWID）、制造业增加值/研发投入/港口吞吐量（1960–2024 世界银行）及全球3.5万座发电厂坐标（WRI）均直接由公开权威数据源自动化采集。",
+      "historical_reconstruction_en": "Sub-national city lifecycle states (emerging/peak/rust/reborn), Civilization district badges, and 4-factor migration driver scores are structured historical syntheses grounded in economic history.",
+      "historical_reconstruction_zh": "城市/产业带兴衰状态（萌芽/鼎盛/铁锈/重生）、《文明》特色城区标签与迁徙四因子权重，系基于经济史文献与产业数据构建的结构化推演层。"
+    }
+  }
+}

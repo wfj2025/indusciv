@@ -1,0 +1,71 @@
+# IndusCiv — 全球产业迁徙与工业文明变迁图谱
+**Global Industrial Migration & Civilization Atlas (1760–2025+)**
+
+Inspired by Andrej Karpathy's [`usaciv`](https://karpathy.ai/usaciv/) methodology, **IndusCiv** reconciles real multi-source public datasets onto a global hexagonal strategy map and translates 260 years of global industrial migration into an interactive, bilingual (中文 / English) editorial command atlas.
+
+---
+
+## 核心特性 / Key Features
+
+- **全球六边形战略底座 / Global Hexagonal Backbone**: 5,133 Natural Earth land hexes (188-column pointy-top lattice) with smooth Canvas 2D pan/zoom, biome shading, and coastal detection.
+- **真实多源公开数据管线 / Real Public Data Python ETL (`etl/`)**:
+  - **Natural Earth 110m Admin-0**: Global sovereign land polygons & ISO-A3 mapping.
+  - **Maddison Project Database (via OWID)**: 17,368 country-year real GDP per capita points (1760–2022).
+  - **Our World in Data Population**: 48,407 historical population points (1760–2023).
+  - **Energy Institute / OWID Energy**: 10,895 country-year primary energy, coal, oil, gas, nuclear, renewables & electricity records (1900–2023).
+  - **WRI Global Power Plant Database v1.3**: 34,742 / 34,934 real power plants (**5,698.3 GW**) spatially aggregated directly onto individual hex tiles.
+  - **World Bank Open Data API**: 10,277 records across Manufacturing Value Added (`NV.IND.MANF.CD`, `NV.IND.MANF.ZS`), GDP (`NY.GDP.MKTP.CD`), R&D % GDP (`GB.XPD.RSDV.GD.ZS`), and Container Port Traffic (`IS.SHP.GOOD.TU`).
+- **5 大工业时代 × 6 条核心产业迁徙链 / 5 Industrial Epochs × 6 Chains**:
+  - Eras: `1760–1850` (Steam & Textiles) → `1850–1945` (Steel, Rail & Electrification) → `1945–1990` (Mass Production & East Asian Flying Geese) → `1990–2015` (Hyper-Globalization & World's Factory) → `2015–2025+` (Clean Tech, Semiconductors & AI Compute).
+  - Chains: Textiles & Apparel · Steel & Shipbuilding · Automotive & EVs · Consumer Electronics · Semiconductors · Clean Energy & AI Compute.
+  - **69 Flagship Industrial Hubs** · **43 Animated Migration Arcs** with 4-factor driver decomposition · **17 Industrial Wonders** · **6 Maritime Chokepoints & Trunk Corridors**.
+- **交互视图 / Interactive Views**:
+  - 10 tactical lenses (`Overview`, `WRI Power Grid & Energy`, `Rust Belt & Reinvention`, `Maritime Arteries`, plus 6 dedicated industrial chain lenses).
+  - Civilization-style **City / Hub View** (Production / Gold / Science / Energy / Logistics yields, specialized districts, Wonders, 260-year interactive sparkline, connected migration links, and live World Bank/Maddison/OWID national benchmarks).
+  - **Migration Advisor** (4-factor decomposition: Labor Cost, Energy/Tech, Logistics, Geopolitics).
+  - **Global Data Explorer** (1820–2022 Maddison GDP Share & 1970–2022 World Bank Manufacturing Share stacked chart, GDP/cap vs Manufacturing % bubble scatter plot, sortable 69-hub ranking table).
+  - **Automated Provenance & Completeness Audit (`data/audit_report.json`)**: Transparently separates empirical public datasets from curated historical synthesis and flags reporting gaps.
+
+---
+
+## 仓库结构 / Repository Layout
+
+```text
+indusciv/
+├── Makefile
+├── etl/
+│   ├── requirements.txt             # shapely, requests
+│   ├── config.py                    # Canonical 5 eras, 6 chains, public dataset registry
+│   ├── fetch_sources.py             # Automated downloader with caching & retries
+│   ├── build_hexgrid.py             # Natural Earth -> axial hex grid + WRI 35k power plants spatial join
+│   ├── curated_industrial_atlas.py  # 69 bilingual hubs, 43 migration arcs, 17 wonders, maritime routes
+│   ├── reconcile_and_audit.py       # Multi-source reconciliation, Civ yields & completeness audit
+│   └── run_pipeline.py              # Single-command ETL orchestrator
+├── data/
+│   ├── raw/                         # Cached raw public datasets (excluded from git)
+│   └── audit_report.json            # Generated ETL provenance & completeness report
+└── web/                             # React + TypeScript + Vite + Canvas 2D Atlas
+    ├── public/data/                 # Generated hexgrid.json, atlas.json, audit_report.json
+    └── src/
+        ├── components/              # HexMapCanvas, TopBar, LensRail, EraTimeline, RightDrawer, ExplorerModal, ProvenanceModal
+        ├── i18n/                    # Complete ZH / EN bilingual dictionary
+        ├── styles/                  # Editorial Dark Command Atlas design system
+        └── types/                   # Strict TypeScript interfaces
+```
+
+---
+
+## 快速启动 / Quick Start
+
+```bash
+# 1. Install ETL Python dependencies & run full real-data pipeline
+pip install -r etl/requirements.txt
+python3 etl/run_pipeline.py
+
+# 2. Install frontend dependencies & launch dev server
+cd web
+npm install
+npm run dev
+```
+
+Or simply run `make etl` followed by `make dev`.

@@ -1,0 +1,271 @@
+export type Lang = 'zh' | 'en';
+
+export type LifecycleState = 'dormant' | 'emerging' | 'peak' | 'rust' | 'reborn';
+
+export type ChainId =
+  | 'textiles'
+  | 'steel_ship'
+  | 'automotive'
+  | 'electronics'
+  | 'semiconductors'
+  | 'cleantech_ai';
+
+export type LensId =
+  | 'overview'
+  | 'energy'
+  | 'rust'
+  | 'maritime'
+  | `chain:${ChainId}`;
+
+export interface EraDef {
+  id: string;
+  index: number;
+  year_start: number;
+  year_end: number;
+  anchor_year: number;
+  title_en: string;
+  title_zh: string;
+  subtitle_en: string;
+  subtitle_zh: string;
+  paradigm_en: string;
+  paradigm_zh: string;
+  energy_dominant_en: string;
+  energy_dominant_zh: string;
+  headline_stat_en: string;
+  headline_stat_zh: string;
+  briefing_en: string;
+  briefing_zh: string;
+}
+
+export interface ChainDef {
+  id: ChainId;
+  name_en: string;
+  name_zh: string;
+  short_en: string;
+  short_zh: string;
+  color: string;
+  summary_en: string;
+  summary_zh: string;
+}
+
+export interface HubEraState {
+  state: LifecycleState;
+  power: number;
+  chains: ChainId[];
+}
+
+export interface HubYields {
+  production: number;
+  gold: number;
+  science: number;
+  energy: number;
+  logistics: number;
+}
+
+export interface HubWonder {
+  name_en: string;
+  name_zh: string;
+  era: number;
+  rule_en: string;
+  rule_zh: string;
+}
+
+export interface IndustrialHub {
+  id: string;
+  name_en: string;
+  name_zh: string;
+  iso3: string;
+  region: string;
+  lat: number;
+  lon: number;
+  x: number;
+  y: number;
+  hex_idx: number;
+  tagline_en: string;
+  tagline_zh: string;
+  districts: string[];
+  wonder?: HubWonder;
+  story_en: string;
+  story_zh: string;
+  eras: HubEraState[];
+  yields: HubYields[];
+}
+
+export interface MigrationArc {
+  id: string;
+  chain: ChainId;
+  era: number;
+  year_span: string;
+  from: string;
+  to: string;
+  weight: number;
+  title_en: string;
+  title_zh: string;
+  summary_en: string;
+  summary_zh: string;
+  drivers: {
+    labor_cost: number;
+    energy_tech: number;
+    logistics: number;
+    geopolitics: number;
+  };
+}
+
+export interface MaritimeChokepoint {
+  id: string;
+  name_en: string;
+  name_zh: string;
+  lat: number;
+  lon: number;
+  x: number;
+  y: number;
+  era_open: number;
+  share_en: string;
+  share_zh: string;
+}
+
+export interface MaritimeRoute {
+  id: string;
+  name_en: string;
+  name_zh: string;
+  era_open: number;
+  points: [number, number][];
+  xy: [number, number][];
+}
+
+export interface CountryEraSnap {
+  era: number;
+  year: number;
+  gdp_pc: number | null;
+  pop_m: number | null;
+  hist_gdp_b: number | null;
+  manf_usd_b: number | null;
+  manf_pct: number | null;
+  wb_gdp_b: number | null;
+  rd_pct: number | null;
+  port_m_teu: number | null;
+  primary_twh: number | null;
+  elec_twh: number | null;
+  coal_twh: number | null;
+  low_carbon_pct: number | null;
+}
+
+export interface CountryProfile {
+  iso3: string;
+  name_en: string;
+  name_zh: string;
+  eras: CountryEraSnap[];
+  latest: {
+    manf_usd_b: number | null;
+    manf_year: number | null;
+    manf_pct: number | null;
+    gdp_usd_b: number | null;
+    gdp_pc: number | null;
+    pop_m: number | null;
+    rd_pct: number | null;
+    port_m_teu: number | null;
+    elec_twh: number | null;
+    low_carbon_pct: number | null;
+  };
+}
+
+export interface GlobalTimelinePoint {
+  year: number;
+  gdp_shares: Record<string, number>;
+  manf_shares: Record<string, number>;
+}
+
+export interface AtlasData {
+  eras: EraDef[];
+  chains: ChainDef[];
+  hubs: IndustrialHub[];
+  arcs: MigrationArc[];
+  chokepoints: MaritimeChokepoint[];
+  routes: MaritimeRoute[];
+  countries: Record<string, CountryProfile>;
+  global_timeline: GlobalTimelinePoint[];
+}
+
+export interface HexTile {
+  idx: number;
+  x: number;
+  y: number;
+  iso3: string;
+  biome: number;
+  coastal: number;
+  pw_mw: number;
+  pw_coal: number;
+  pw_clean_pct: number;
+  era_power: number[];
+  era_rust: number[];
+  era_dom_chain: number[];
+}
+
+export interface HexGridMeta {
+  cols: number;
+  rows: number;
+  dx: number;
+  dy: number;
+  hex_r: number;
+  lat_min: number;
+  lat_max: number;
+  land_hex_count: number;
+  power_plants_total: number;
+  power_plants_matched: number;
+  power_capacity_gw: number;
+}
+
+export interface HexGridData {
+  meta: HexGridMeta;
+  tiles: HexTile[];
+}
+
+export interface PublicSourceMeta {
+  name: string;
+  provider: string;
+  url: string;
+  filename: string;
+  license: string;
+  coverage: string;
+}
+
+export interface AuditReport {
+  generated_at_utc: string;
+  pipeline_duration_sec: number;
+  status: 'PASS' | 'WARN';
+  spatial_backbone: HexGridMeta;
+  public_sources: Record<string, PublicSourceMeta>;
+  ingested_counts: {
+    natural_earth_land_hexes: number;
+    natural_earth_distinct_iso3: number;
+    owid_maddison_gdp_points: number;
+    owid_population_points: number;
+    owid_energy_country_years: number;
+    wri_power_plants_matched: number;
+    wri_power_capacity_gw: number;
+    worldbank_records: Record<string, number>;
+  };
+  atlas_coverage: {
+    eras: number;
+    chains: number;
+    industrial_hubs: number;
+    wonders: number;
+    migration_arcs: number;
+    arcs_by_chain: Record<string, number>;
+    arcs_by_era: Record<string, number>;
+    maritime_chokepoints: number;
+    tracked_economies: number;
+    economies_with_worldbank_manf: number;
+    economies_without_worldbank_manf: string[];
+  };
+  integrity_checks: {
+    arc_reference_errors: string[];
+    hub_spatial_warnings: string[];
+    data_layers_disclosure: {
+      official_statistics_en: string;
+      official_statistics_zh: string;
+      historical_reconstruction_en: string;
+      historical_reconstruction_zh: string;
+    };
+  };
+}

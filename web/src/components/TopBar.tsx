@@ -1,0 +1,129 @@
+import React, { useMemo, useState } from 'react';
+import { BarChart3, Search, ShieldCheck } from 'lucide-react';
+import { UI_TEXT, pickText } from '../i18n/translations';
+import type { AtlasData, AuditReport, IndustrialHub, Lang } from '../types/atlas';
+
+interface TopBarProps {
+  atlas: AtlasData;
+  audit: AuditReport;
+  lang: Lang;
+  onChangeLang: (lang: Lang) => void;
+  onOpenExplorer: () => void;
+  onOpenProvenance: () => void;
+  onJumpToHub: (hub: IndustrialHub) => void;
+}
+
+export const TopBar: React.FC<TopBarProps> = ({
+  atlas,
+  audit,
+  lang,
+  onChangeLang,
+  onOpenExplorer,
+  onOpenProvenance,
+  onJumpToHub,
+}) => {
+  const [query, setQuery] = useState('');
+  const [focused, setFocused] = useState(false);
+
+  const matches = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    return atlas.hubs
+      .filter((h) => {
+        const country = atlas.countries[h.iso3];
+        return (
+          h.name_en.toLowerCase().includes(q) ||
+          h.name_zh.toLowerCase().includes(q) ||
+          h.iso3.toLowerCase().includes(q) ||
+          h.tagline_en.toLowerCase().includes(q) ||
+          h.tagline_zh.toLowerCase().includes(q) ||
+          (h.wonder &&
+            (h.wonder.name_en.toLowerCase().includes(q) || h.wonder.name_zh.toLowerCase().includes(q))) ||
+          (country &&
+            (country.name_en.toLowerCase().includes(q) || country.name_zh.toLowerCase().includes(q)))
+        );
+      })
+      .slice(0, 8);
+  }, [query, atlas.hubs, atlas.countries]);
+
+  return (
+    <header className="topbar">
+      <div className="brand-group">
+        <h1 className="brand-title">{UI_TEXT.brandTitle[lang]}</h1>
+        <span className="brand-divider" />
+        <span className="brand-sub">{UI_TEXT.brandSub[lang]}</span>
+      </div>
+
+      <div className="topbar-search-wrap">
+        <Search size={14} className="topbar-search-icon" />
+        <input
+          id="hub-search-input"
+          className="topbar-search-input"
+          type="text"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setTimeout(() => setFocused(false), 160)}
+          placeholder={UI_TEXT.searchPlaceholder[lang]}
+          aria-label={UI_TEXT.searchPlaceholder[lang]}
+        />
+        {focused && matches.length > 0 && (
+          <div className="search-dropdown">
+            {matches.map((hub) => {
+              const country = atlas.countries[hub.iso3];
+              return (
+                <button
+                  key={hub.id}
+                  className="search-item"
+                  onMouseDown={() => {
+                    onJumpToHub(hub);
+                    setQuery('');
+                    setFocused(false);
+                  }}
+                >
+                  <span>{pickText(lang, hub.name_zh, hub.name_en)}</span>
+                  <span className="search-item-meta">
+                    {country ? pickText(lang, country.name_zh, country.name_en) : hub.iso3}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <div className="topbar-actions">
+        <button id="open-explorer-btn" className="btn-editorial" onClick={onOpenExplorer}>
+          <BarChart3 size={14} />
+          <span>{UI_TEXT.explorerBtn[lang]}</span>
+        </button>
+
+        <button id="open-provenance-btn" className="btn-editorial" onClick={onOpenProvenance}>
+          <span
+            className="audit-dot"
+            style={{ background: audit.status === 'PASS' ? '#3ba57a' : '#e2b144' }}
+          />
+          <ShieldCheck size={14} />
+          <span>{UI_TEXT.auditBtn[lang]}</span>
+        </button>
+
+        <div className="lang-toggle" role="group" aria-label="Language Switcher">
+          <button
+            id="lang-zh-btn"
+            className={lang === 'zh' ? 'active' : ''}
+            onClick={() => onChangeLang('zh')}
+          >
+            中文
+          </button>
+          <button
+            id="lang-en-btn"
+            className={lang === 'en' ? 'active' : ''}
+            onClick={() => onChangeLang('en')}
+          >
+            EN
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+};

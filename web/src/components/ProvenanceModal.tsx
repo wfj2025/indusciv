@@ -1,0 +1,157 @@
+import React from 'react';
+import { ExternalLink, ShieldCheck, X } from 'lucide-react';
+import { UI_TEXT, pickText } from '../i18n/translations';
+import type { AuditReport, Lang } from '../types/atlas';
+
+interface ProvenanceModalProps {
+  audit: AuditReport;
+  lang: Lang;
+  onClose: () => void;
+}
+
+export const ProvenanceModal: React.FC<ProvenanceModalProps> = ({ audit, lang, onClose }) => {
+  const wbTotal = Object.values(audit.ingested_counts.worldbank_records).reduce((a, b) => a + b, 0);
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+        <div className="modal-header">
+          <div>
+            <div className="drawer-kicker" style={{ color: '#3ba57a', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <ShieldCheck size={13} />
+              {UI_TEXT.provenance.statusPass[lang]} · ETL {audit.pipeline_duration_sec}s · {audit.generated_at_utc}
+            </div>
+            <h2 className="drawer-title">{UI_TEXT.provenance.title[lang]}</h2>
+            <p className="drawer-subtitle">{UI_TEXT.provenance.subtitle[lang]}</p>
+          </div>
+          <button className="icon-close-btn" onClick={onClose} aria-label="Close Provenance">
+            <X size={16} />
+          </button>
+        </div>
+
+        <div className="modal-body">
+          {/* KPI Audit Strip */}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
+              gap: 10,
+              marginBottom: 18,
+            }}
+          >
+            <div className="stat-cell">
+              <div className="stat-cell-label">{pickText(lang, '全球陆地六边形网格', 'Land Hex Tiles')}</div>
+              <div className="stat-cell-value tabular">
+                {audit.ingested_counts.natural_earth_land_hexes.toLocaleString()}
+              </div>
+            </div>
+            <div className="stat-cell">
+              <div className="stat-cell-label">{pickText(lang, '匹配真实电厂 (WRI)', 'Matched Power Plants')}</div>
+              <div className="stat-cell-value tabular">
+                {audit.ingested_counts.wri_power_plants_matched.toLocaleString()} (
+                {audit.ingested_counts.wri_power_capacity_gw.toLocaleString()} GW)
+              </div>
+            </div>
+            <div className="stat-cell">
+              <div className="stat-cell-label">{pickText(lang, '世界银行指标记录', 'World Bank Data Points')}</div>
+              <div className="stat-cell-value tabular">{wbTotal.toLocaleString()}</div>
+            </div>
+            <div className="stat-cell">
+              <div className="stat-cell-label">{pickText(lang, 'Maddison + OWID 历史点', 'Maddison & OWID Points')}</div>
+              <div className="stat-cell-value tabular">
+                {(
+                  audit.ingested_counts.owid_maddison_gdp_points +
+                  audit.ingested_counts.owid_population_points +
+                  audit.ingested_counts.owid_energy_country_years
+                ).toLocaleString()}
+              </div>
+            </div>
+            <div className="stat-cell">
+              <div className="stat-cell-label">{pickText(lang, '工业枢纽 / 迁徙弧线', 'Hubs / Migration Arcs')}</div>
+              <div className="stat-cell-value tabular">
+                {audit.atlas_coverage.industrial_hubs} / {audit.atlas_coverage.migration_arcs}
+              </div>
+            </div>
+          </div>
+
+          {/* Empirical vs Curated Disclosure */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 18 }}>
+            <div className="stat-cell" style={{ borderLeft: '3px solid #3ba57a' }}>
+              <div className="drawer-section-label" style={{ color: '#3ba57a' }}>
+                {UI_TEXT.provenance.empiricalLayer[lang]}
+              </div>
+              <p className="story-copy" style={{ fontSize: 12 }}>
+                {pickText(
+                  lang,
+                  audit.integrity_checks.data_layers_disclosure.official_statistics_zh,
+                  audit.integrity_checks.data_layers_disclosure.official_statistics_en
+                )}
+              </p>
+            </div>
+            <div className="stat-cell" style={{ borderLeft: '3px solid #e2b144' }}>
+              <div className="drawer-section-label" style={{ color: '#e2b144' }}>
+                {UI_TEXT.provenance.curatedLayer[lang]}
+              </div>
+              <p className="story-copy" style={{ fontSize: 12 }}>
+                {pickText(
+                  lang,
+                  audit.integrity_checks.data_layers_disclosure.historical_reconstruction_zh,
+                  audit.integrity_checks.data_layers_disclosure.historical_reconstruction_en
+                )}
+              </p>
+            </div>
+          </div>
+
+          {/* Public Sources Registry Table */}
+          <div className="drawer-section-label">
+            {pickText(lang, '已接入公开数据源清单（ETL 实时抓取）', 'Ingested Public Data Sources (Live Python ETL)')}
+          </div>
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>{pickText(lang, '数据集名称', 'Dataset')}</th>
+                <th>{pickText(lang, '发布机构', 'Provider')}</th>
+                <th>{pickText(lang, '覆盖范围', 'Coverage')}</th>
+                <th>{pickText(lang, '许可', 'License')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {Object.entries(audit.public_sources).map(([key, src]) => (
+                <tr key={key} style={{ cursor: 'default' }}>
+                  <td style={{ fontWeight: 600 }}>
+                    <a
+                      href={src.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      style={{ color: '#edeae4', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                    >
+                      {src.name}
+                      <ExternalLink size={11} color="#687686" />
+                    </a>
+                  </td>
+                  <td style={{ color: '#9ba8b6' }}>{src.provider}</td>
+                  <td style={{ color: '#9ba8b6', fontSize: 12 }}>{src.coverage}</td>
+                  <td className="tabular" style={{ fontSize: 11.5, color: '#3ba57a' }}>
+                    {src.license}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          {/* Missing data disclosure */}
+          <div className="drawer-section">
+            <div className="drawer-section-label">{UI_TEXT.provenance.missingNote[lang]}</div>
+            <p className="story-copy" style={{ fontSize: 12 }}>
+              {pickText(
+                lang,
+                `在 50 个追踪经济体中，${audit.atlas_coverage.economies_with_worldbank_manf} 个具备世界银行制造业增加值数据；未纳入世界银行 API 统计口径的地区：${audit.atlas_coverage.economies_without_worldbank_manf.join(', ') || '无'}（其历史 GDP 与能源数据仍由 Maddison 与 OWID 正常补齐）。弧线引用错误数：${audit.integrity_checks.arc_reference_errors.length}；空间偏移警告数：${audit.integrity_checks.hub_spatial_warnings.length}。`,
+                `Of 50 tracked economies, ${audit.atlas_coverage.economies_with_worldbank_manf} have World Bank manufacturing value added; omitted by World Bank reporting convention: ${audit.atlas_coverage.economies_without_worldbank_manf.join(', ') || 'None'} (covered via Maddison & OWID). Arc reference errors: ${audit.integrity_checks.arc_reference_errors.length}; hub spatial warnings: ${audit.integrity_checks.hub_spatial_warnings.length}.`
+              )}
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

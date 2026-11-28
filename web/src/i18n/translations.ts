@@ -1,0 +1,151 @@
+import type { Lang, LifecycleState } from '../types/atlas';
+
+export const UI_TEXT = {
+  brandTitle: { zh: 'INDUSCIV', en: 'INDUSCIV' },
+  brandSub: {
+    zh: '全球产业迁徙与工业文明变迁图谱',
+    en: 'Global Industrial Migration Atlas',
+  },
+  searchPlaceholder: {
+    zh: '搜索工业枢纽、国家或奇观…',
+    en: 'Search hub, country, or wonder…',
+  },
+  explorerBtn: { zh: '数据探索器', en: 'Explorer' },
+  auditBtn: { zh: '数据溯源', en: 'Provenance' },
+  lensesHeader: { zh: '战略镜头', en: 'Strategic Lenses' },
+  chainsHeader: { zh: '六大产业迁徙链', en: 'Six Industrial Chains' },
+  lensOverview: { zh: '工业文明总览', en: 'Industrial Civilization' },
+  lensOverviewDesc: {
+    zh: '综合六边形工业热力与全部迁徙航线',
+    en: 'Composite industrial density & all active migrations',
+  },
+  lensEnergy: { zh: '全球电厂与能源转型', en: 'Power Grid & Energy' },
+  lensEnergyDesc: {
+    zh: 'WRI 34,742座真实电厂装机与煤电/清洁占比',
+    en: '34,742 WRI power plants: coal vs. clean capacity',
+  },
+  lensRust: { zh: '铁锈带与转型重生', en: 'Rust Belt & Reinvention' },
+  lensRustDesc: {
+    zh: '追踪欧美日传统重工衰退与城市再生轨迹',
+    en: 'Deindustrialization, hollowing-out & post-industrial pivots',
+  },
+  lensMaritime: { zh: '海运动脉与咽喉要道', en: 'Maritime Arteries' },
+  lensMaritimeDesc: {
+    zh: '苏伊士、马六甲、巴拿马运河与远洋干线',
+    en: 'Chokepoints, container hubs & oceanic trade trunks',
+  },
+  cumulativeTrails: { zh: '叠加历史迁徙轨', en: 'Cumulative Trails' },
+  playDocumentary: { zh: '自动演进', en: 'Play Epochs' },
+  pauseDocumentary: { zh: '暂停演进', en: 'Pause' },
+  eraBriefing: { zh: '时代战略简报', en: 'Epoch Briefing' },
+  activeMigrations: { zh: '本时代核心产业迁徙', en: 'Key Migrations in This Epoch' },
+  clickArcHint: {
+    zh: '点击地图上任意迁徙弧线或下方条目，查看驱动因素拆解',
+    en: 'Click any migration arc on the map or below to inspect its 4-factor drivers',
+  },
+  cityViewTitle: { zh: '工业枢纽视图', en: 'Industrial Hub View' },
+  yieldsTitle: { zh: '文明产出面板（当前时代）', en: 'Civilization Yields (Active Epoch)' },
+  districtsTitle: { zh: '特色城区', en: 'Specialized Districts' },
+  wonderTitle: { zh: '工业奇观', en: 'Industrial Wonder' },
+  wonderUnlocked: { zh: '已解锁', en: 'UNLOCKED' },
+  wonderFuture: { zh: '将于后续时代解锁', en: 'UNLOCKS LATER' },
+  trajectoryTitle: { zh: '260年工业实力演化（点击切换时代）', en: '260-Year Trajectory (Click Epoch)' },
+  connectedFlows: { zh: '关联产业迁徙', en: 'Connected Migrations' },
+  inbound: { zh: '迁入承接', en: 'INBOUND' },
+  outbound: { zh: '外迁输出', en: 'OUTBOUND' },
+  countryBenchmark: { zh: '所属经济体真实公开数据', en: 'National Empirical Data Benchmark' },
+  empiricalSourceNote: {
+    zh: '来源：世界银行 / Maddison 历史数据库 / OWID 能源数据',
+    en: 'Sources: World Bank / Maddison Project / OWID Energy',
+  },
+  advisorTitle: { zh: '产业迁徙顾问', en: 'Migration Advisor' },
+  driverBreakdown: { zh: '四维驱动因子拆解', en: 'Four-Factor Driver Decomposition' },
+  flyToOrigin: { zh: '定位迁出地', en: 'Focus Origin' },
+  flyToDest: { zh: '定位承接地', en: 'Focus Destination' },
+  noFlowsInEra: {
+    zh: '当前筛选镜头与时代下暂无迁徙弧线，可切换镜头或开启“叠加历史迁徙轨”。',
+    en: 'No migration arcs in this lens & epoch. Switch lens or enable Cumulative Trails.',
+  },
+  loadingTitle: {
+    zh: '正在载入全球六边形工业文明图谱…',
+    en: 'Loading Global Hexagonal Industrial Atlas…',
+  },
+  loadingSub: {
+    zh: '正在解析 5,133 个陆地六边形地块、34,742 座发电厂与 260 年宏观序列',
+    en: 'Mounting 5,133 land hexes, 34,742 power plants & 260-year macro series',
+  },
+  regions: {
+    global: { zh: '全球', en: 'Global' },
+    europe: { zh: '欧洲', en: 'Europe' },
+    americas: { zh: '北美', en: 'N. America' },
+    eastAsia: { zh: '东亚', en: 'East Asia' },
+    southSeAsia: { zh: '南亚/东盟', en: 'S/SE Asia' },
+  },
+  explorer: {
+    title: { zh: '全球工业数据探索器', en: 'Global Industrial Data Explorer' },
+    subtitle: {
+      zh: '基于 Maddison 历史GDP（1820–2022）、世界银行制造业增加值与 OWID 能源数据实时联动',
+      en: 'Live empirical view powered by Maddison GDP (1820–2022), World Bank Manufacturing & OWID Energy',
+    },
+    tabShares: { zh: '全球份额变迁', en: 'Global Shares' },
+    tabScatter: { zh: '国家散点图', en: 'Economy Scatter' },
+    tabHubs: { zh: '工业枢纽排行', en: 'Hub Ranking' },
+    shareMetricManf: { zh: '制造业增加值份额 (World Bank, 2004–2022)', en: 'Manufacturing Value Added Share (World Bank, 2004–2022)' },
+    shareMetricGdp: { zh: '实际GDP历史份额 (Maddison, 1820–2022)', en: 'Real GDP Historical Share (Maddison, 1820–2022)' },
+    scatterX: { zh: '人均GDP (Maddison 2011 国际美元, 对数轴)', en: 'GDP per Capita (Maddison 2011 int-$, log scale)' },
+    scatterY: { zh: '制造业占GDP比重 % (World Bank)', en: 'Manufacturing % of GDP (World Bank)' },
+    scatterHint: { zh: '气泡大小 = 制造业增加值规模（十亿美元）；点击国家或枢纽可直接飞跃至地图定位', en: 'Bubble size = Manufacturing Value Added (USD B). Click any row to fly to its hub on the map.' },
+  },
+  provenance: {
+    title: { zh: '多源公开数据溯源与完整性审计', en: 'Public Data Provenance & Integrity Audit' },
+    subtitle: {
+      zh: '借鉴 Karpathy usaciv 工程教训：每次 ETL 构建自动执行覆盖率与引用完整性审计，明确区分实证统计与历史推演层。',
+      en: 'Inspired by Karpathy’s usaciv lessons: every ETL run audits completeness & references, separating empirical statistics from historical synthesis.',
+    },
+    statusPass: { zh: '审计通过 PASS', en: 'AUDIT PASS' },
+    empiricalLayer: { zh: '实证统计数据层（公开权威接口）', en: 'Empirical Statistics Layer (Public APIs)' },
+    curatedLayer: { zh: '结构化历史推演层（城市兴衰与迁徙机制）', en: 'Curated Historical Synthesis Layer' },
+    missingNote: { zh: '缺失与口径透明披露', en: 'Transparent Missing-Data Disclosure' },
+  },
+} as const;
+
+export const LIFECYCLE_LABELS: Record<LifecycleState, { zh: string; en: string; color: string }> = {
+  dormant: { zh: '尚未工业化', en: 'Pre-Industrial', color: '#6b7a8a' },
+  emerging: { zh: '萌芽起飞', en: 'Emerging', color: '#38a3b8' },
+  peak: { zh: '黄金时代', en: 'Peak Era', color: '#e2b144' },
+  rust: { zh: '铁锈衰退', en: 'Rust Belt', color: '#d97742' },
+  reborn: { zh: '转型重生', en: 'Reborn', color: '#3ba57a' },
+};
+
+export const YIELD_META = [
+  { key: 'production', zh: '生产力', en: 'Production', color: '#d97742' },
+  { key: 'gold', zh: '金币', en: 'Gold (GDP)', color: '#e2b144' },
+  { key: 'science', zh: '科技', en: 'Science', color: '#38a3b8' },
+  { key: 'energy', zh: '能源', en: 'Energy', color: '#3ba57a' },
+  { key: 'logistics', zh: '物流', en: 'Logistics', color: '#5b9bd5' },
+] as const;
+
+export const DISTRICT_LABELS: Record<string, { zh: string; en: string }> = {
+  textile_mill: { zh: '纺织工业区', en: 'Textile Mills' },
+  steel_works: { zh: '煤钢冶金区', en: 'Steel Works' },
+  shipyard: { zh: '深水造船厂', en: 'Super Shipyard' },
+  auto_plant: { zh: '汽车总装带', en: 'Auto Assembly' },
+  electronics_park: { zh: '电子智造园', en: 'Electronics Park' },
+  wafer_fab: { zh: '先进晶圆厂', en: 'Wafer Fab' },
+  battery_giga: { zh: '动力电池超级厂', en: 'Battery Gigafactory' },
+  ai_compute: { zh: 'AI算力集群', en: 'AI Compute Corridor' },
+  mega_port: { zh: '国际枢纽港', en: 'Mega Container Port' },
+  campus_rd: { zh: '顶尖科研园区', en: 'R&D Campus' },
+  energy_hub: { zh: '能源重化工区', en: 'Energy & Minerals' },
+};
+
+export const DRIVER_META = [
+  { key: 'labor_cost', zh: '要素与人工成本', en: 'Labor & Cost Arbitrage', color: '#d97742' },
+  { key: 'energy_tech', zh: '能源与技术范式', en: 'Energy & Tech Paradigm', color: '#3ba57a' },
+  { key: 'logistics', zh: '港口物流与区位', en: 'Logistics & Proximity', color: '#5b9bd5' },
+  { key: 'geopolitics', zh: '地缘关税与政策', en: 'Geopolitics & Policy', color: '#e04f44' },
+] as const;
+
+export function pickText(lang: Lang, zh: string, en: string): string {
+  return lang === 'zh' ? zh : en;
+}
