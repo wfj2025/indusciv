@@ -1,4 +1,4 @@
-"""Reconcile multi-source public datasets onto the global hex grid & industrial hubs, and run data audit."""
+"""Reconcile multi-source public datasets onto Natural Earth 50m vector territories & industrial hubs, and run data audit."""
 
 from __future__ import annotations
 
@@ -9,11 +9,11 @@ import time
 from pathlib import Path
 from typing import Any
 
-from build_hexgrid import build_hex_grid, latlon_to_world
+from build_vectormap import build_vector_map, latlon_to_world
 from config import CHAINS, DATA_DIR, ERAS, PUBLIC_SOURCES, RAW_DIR, WEB_PUBLIC_DATA_DIR
 from curated_industrial_atlas import INDUSTRIAL_HUBS, MARITIME_CHOKEPOINTS, MARITIME_ROUTES, MIGRATION_ARCS
 
-# Bilingual country names for top tracked economies in Explorer & City View
+# Bilingual country names for top tracked economies in Explorer, Hover Telemetry & City View
 COUNTRY_NAMES: dict[str, tuple[str, str]] = {
     "GBR": ("United Kingdom", "英国"),
     "USA": ("United States", "美国"),
@@ -71,7 +71,6 @@ TIMELINE_YEARS = [1820, 1870, 1913, 1950, 1970, 1980, 1990, 2000, 2004, 2007, 20
 
 
 def nearest_value(series: dict[int, float], target_year: int, max_gap: int = 12) -> tuple[float | None, int | None]:
-    """Find the closest non-null value within +/- max_gap years."""
     if not series:
         return None, None
     best_y = None
@@ -87,7 +86,6 @@ def nearest_value(series: dict[int, float], target_year: int, max_gap: int = 12)
 
 
 def load_owid_single_metric(path: Path, value_col: str) -> tuple[dict[str, dict[int, float]], int]:
-    """Parse an OWID CSV with columns (entity, code, year, <value_col>)."""
     out: dict[str, dict[int, float]] = {}
     count = 0
     with open(path, "r", encoding="utf-8", errors="ignore") as f:
@@ -109,7 +107,6 @@ def load_owid_single_metric(path: Path, value_col: str) -> tuple[dict[str, dict[
 
 
 def load_owid_energy(path: Path) -> tuple[dict[str, dict[int, dict[str, float]]], int]:
-    """Parse OWID Energy CSV for key industrial energy metrics."""
     cols = [
         "primary_energy_consumption",
         "coal_consumption",
@@ -166,7 +163,6 @@ def build_country_profiles(
     energy: dict[str, dict[int, dict[str, float]]],
     wb: dict[str, dict[str, dict[int, float]]],
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    """Combine Maddison, OWID Population, OWID Energy & World Bank into unified country records."""
     all_isos = sorted(set(COUNTRY_NAMES.keys()))
     profiles: dict[str, Any] = {}
 
@@ -185,7 +181,6 @@ def build_country_profiles(
             wb_rd, _ = nearest_value(wb.get("rd_pct", {}).get(iso3, {}), ay, max_gap=6) if ay >= 1995 else (None, None)
             wb_port, _ = nearest_value(wb.get("port_teu", {}).get(iso3, {}), ay, max_gap=5) if ay >= 2000 else (None, None)
 
-            # Nearest energy snapshot
             e_map = energy.get(iso3, {})
             e_rec = None
             if e_map and ay >= 1900:
@@ -220,7 +215,6 @@ def build_country_profiles(
                 }
             )
 
-        # Latest empirical snapshot (2022–2024)
         latest_manf, latest_manf_y = nearest_value(wb.get("manf_usd", {}).get(iso3, {}), 2023, max_gap=5)
         latest_manf_pct, _ = nearest_value(wb.get("manf_pct", {}).get(iso3, {}), 2023, max_gap=5)
         latest_gdp, _ = nearest_value(wb.get("gdp_usd", {}).get(iso3, {}), 2023, max_gap=5)
@@ -257,13 +251,11 @@ def build_country_profiles(
             },
         }
 
-    # Build global long-run share timeline for Explorer (stacked chart of top industrial powers)
     key_powers = ["GBR", "USA", "DEU", "JPN", "CHN", "IND", "KOR", "MEX", "VNM"]
     global_timeline: list[dict[str, Any]] = []
 
     for yr in TIMELINE_YEARS:
         row: dict[str, Any] = {"year": yr, "gdp_shares": {}, "manf_shares": {}}
-        # Maddison real GDP share (1820..2022)
         tot_gdp = 0.0
         gdp_vals: dict[str, float] = {}
         for iso3 in all_isos:
@@ -281,7 +273,6 @@ def build_country_profiles(
                 used += sh
             row["gdp_shares"]["OTH"] = round(max(0.0, 100.0 - used), 2)
 
-        # World Bank Manufacturing Value Added share (2004..2022: continuous coverage across USA, CHN, DEU, JPN, KOR, IND, MEX, VNM, GBR)
         if yr >= 2004:
             tot_m = 0.0
             m_vals: dict[str, float] = {}
@@ -304,7 +295,6 @@ def build_country_profiles(
 
 
 def compute_hub_yields(hub: dict[str, Any], country_profile: dict[str, Any] | None) -> list[dict[str, int]]:
-    """Translate real economic & curated hub metrics into 5 Civilization-style Yields per era."""
     districts = set(hub.get("districts", []))
     yields_per_era = []
 
@@ -314,18 +304,15 @@ def compute_hub_yields(hub: dict[str, Any], country_profile: dict[str, Any] | No
         state = era_state["state"]
         c_snap = country_profile["eras"][e_idx] if country_profile else {}
 
-        # Production (gears): hub industrial power + country manufacturing ratio boost
         manf_bonus = min(14, int((c_snap.get("manf_pct") or 18) * 0.45)) if p > 25 else 0
         production = min(100, max(2, int(p * 0.92 + manf_bonus * 0.4)))
 
-        # Gold (GDP/wealth): anchored on real Maddison GDP/cap & hub scale
         gdp_pc = c_snap.get("gdp_pc") or 4000
         gdp_factor = min(35, int(math.log10(max(gdp_pc, 400)) * 9))
         gold = min(100, max(4, int(p * 0.65 + gdp_factor)))
         if state == "reborn":
             gold = min(100, gold + 14)
 
-        # Science (beakers): R&D campus, wafers, AI compute, country R&D %
         rd_pct = c_snap.get("rd_pct") or (2.0 if e_idx >= 3 and p >= 65 else 0.6)
         sci = int(p * 0.45 + min(28, rd_pct * 9))
         if "campus_rd" in districts or "wafer_fab" in districts or "ai_compute" in districts:
@@ -334,7 +321,6 @@ def compute_hub_yields(hub: dict[str, Any], country_profile: dict[str, Any] | No
             sci += 12
         science = min(100, max(2, sci))
 
-        # Energy (lightning): power hub, heavy industry, country electricity TWh
         elec_twh = c_snap.get("elec_twh") or 0
         e_boost = min(22, int(math.log10(max(elec_twh, 1) + 1) * 7)) if elec_twh else (12 if p > 60 else 4)
         energy_y = int(p * 0.68 + e_boost)
@@ -342,7 +328,6 @@ def compute_hub_yields(hub: dict[str, Any], country_profile: dict[str, Any] | No
             energy_y += 10
         energy_score = min(100, max(3, energy_y))
 
-        # Logistics (anchor): mega port, coastal hub, container TEU
         port_teu = c_snap.get("port_m_teu") or 0
         port_boost = min(24, int(math.log10(max(port_teu, 0.1) + 1) * 14)) if port_teu else 0
         logi = int(p * 0.58 + port_boost)
@@ -363,13 +348,14 @@ def compute_hub_yields(hub: dict[str, Any], country_profile: dict[str, Any] | No
 
 
 def reconcile_all() -> dict[str, Any]:
-    """Run full ETL reconciliation, hex spatial scoring, and completeness audit."""
+    """Run full ETL reconciliation onto Natural Earth 50m vector polygons & run completeness audit."""
     t0 = time.time()
-    print("=== IndusCiv Reconciliation & Audit ===")
+    print("=== IndusCiv Vector Map Reconciliation & Audit ===")
 
-    hex_data = build_hex_grid()
-    hexes = hex_data["hexes"]
-    grid_meta = hex_data["grid_meta"]
+    vec_data = build_vector_map()
+    vec_meta = vec_data["meta"]
+    vec_countries = vec_data["countries"]
+    power_nodes = vec_data["power_nodes"]
 
     print("[Reconcile] Parsing OWID Maddison GDP, Population, Energy & World Bank API data...")
     maddison, mad_cnt = load_owid_single_metric(RAW_DIR / "owid_maddison_gdp_pc.csv", "gdp_per_capita")
@@ -379,7 +365,7 @@ def reconcile_all() -> dict[str, Any]:
 
     country_profiles, global_timeline = build_country_profiles(maddison, population, energy, wb)
 
-    # Project hubs onto world coordinates and match nearest hex
+    # Enrich industrial hubs with exact vector world coordinates & yields
     print("[Reconcile] Enriching industrial hubs & computing Civilization yields...")
     hub_by_id: dict[str, Any] = {}
     enriched_hubs: list[dict[str, Any]] = []
@@ -387,17 +373,6 @@ def reconcile_all() -> dict[str, Any]:
 
     for hub in INDUSTRIAL_HUBS:
         wx, wy = latlon_to_world(hub["lat"], hub["lon"])
-        # Find nearest hex
-        best_idx = 0
-        best_d2 = 1e9
-        for idx, hx in enumerate(hexes):
-            d2 = (hx["x"] - wx) ** 2 + (hx["y"] - wy) ** 2
-            if d2 < best_d2:
-                best_d2 = d2
-                best_idx = idx
-        if best_d2 > 0.0025:
-            hub_audit_warnings.append(f"Hub {hub['id']} nearest hex distance high ({math.sqrt(best_d2):.4f})")
-
         c_prof = country_profiles.get(hub["iso3"])
         if c_prof is None:
             hub_audit_warnings.append(f"Hub {hub['id']} ISO3 {hub['iso3']} missing from country_profiles")
@@ -407,107 +382,62 @@ def reconcile_all() -> dict[str, Any]:
             **hub,
             "x": round(wx, 5),
             "y": round(wy, 5),
-            "hex_idx": best_idx,
             "yields": yields,
         }
         enriched_hubs.append(eh)
         hub_by_id[hub["id"]] = eh
 
-    # Compute per-hex era industrial intensity & dominant chain (for hex heatmap & chain lenses!)
-    print("[Reconcile] Computing spatio-temporal industrial intensity across all land hexes...")
+    # Attach per-era industrial intensity, rust score & active chains directly onto each vector territory
     chain_ids = [c["id"] for c in CHAINS]
     chain_to_idx = {cid: i for i, cid in enumerate(chain_ids)}
 
-    # Precompute country baseline GDP/cap normalized per era so entire industrial nations subtly shade
-    country_era_base: dict[str, list[float]] = {}
-    for iso3, prof in country_profiles.items():
-        bases = []
-        for snap in prof["eras"]:
-            gpc = snap.get("gdp_pc") or 0
-            mp = snap.get("manf_pct") or 12
-            if gpc > 0:
-                val = min(1.0, (math.log10(max(gpc, 500)) - 2.7) / 2.0) * (0.65 + 0.35 * min(mp / 28.0, 1.0))
-                bases.append(max(0.0, round(val, 3)))
-            else:
-                bases.append(0.08)
-        country_era_base[iso3] = bases
+    hubs_by_iso: dict[str, list[dict[str, Any]]] = {}
+    for h in enriched_hubs:
+        hubs_by_iso.setdefault(h["iso3"], []).append(h)
 
-    # Compact hex output format to keep browser payload small (~500 KB) & parse instant:
-    # Each hex entry:
-    # [x, y, iso3, biome, coastal, pw_mw, pw_coal, pw_ren_pct, era_p[5], era_rust[5], era_dom_chain[5]]
-    compact_hexes = []
-    radius_sq = 0.0022  # ~4.7% of world width spatial influence radius around industrial belts
-
-    for hx in hexes:
-        iso3 = hx["iso3"]
-        c_bases = country_era_base.get(iso3, [0.06, 0.08, 0.12, 0.16, 0.20])
+    for vc in vec_countries:
+        iso3 = vc["iso3"]
+        prof = country_profiles.get(iso3)
+        local_hubs = hubs_by_iso.get(iso3, [])
         era_power = []
         era_rust = []
-        era_dom_chain = []
+        era_chains: list[list[int]] = []
 
         for e_idx in range(len(ERAS)):
-            hub_influence = 0.0
-            rust_influence = 0.0
-            chain_scores = [0.0] * len(chain_ids)
+            # National empirical baseline from Maddison GDP/cap + World Bank Mfg %
+            base = 6.0
+            if prof:
+                snap = prof["eras"][e_idx]
+                gpc = snap.get("gdp_pc") or 0
+                mp = snap.get("manf_pct") or 14
+                if gpc > 0:
+                    base = min(62.0, max(8.0, (math.log10(max(gpc, 500)) - 2.65) * 28.0 * (0.65 + 0.35 * min(mp / 26.0, 1.0))))
+            hub_max = max((h["eras"][e_idx]["power"] for h in local_hubs), default=0)
+            blended = int(round(min(100.0, max(base, base * 0.45 + hub_max * 0.62))))
+            era_power.append(blended)
 
-            for hub in enriched_hubs:
-                dx = hx["x"] - hub["x"]
-                if abs(dx) > 0.095:
-                    continue
-                dy = hx["y"] - hub["y"]
-                if abs(dy) > 0.095:
-                    continue
-                d2 = dx * dx + dy * dy
-                if d2 > 0.0085:
-                    continue
-                es = hub["eras"][e_idx]
-                p_norm = es["power"] / 100.0
-                if p_norm <= 0.12:
-                    continue
-                w = math.exp(-d2 / radius_sq)
-                contrib = w * p_norm
-                if contrib > hub_influence:
-                    hub_influence = contrib
-                if es["state"] == "rust":
-                    rust_influence = max(rust_influence, w * 0.95)
-                elif es["state"] == "reborn":
-                    rust_influence = max(rust_influence, w * 0.32)
-                for ch in es["chains"]:
-                    ci = chain_to_idx.get(ch)
-                    if ci is not None:
-                        chain_scores[ci] += contrib
+            rust_score = 0
+            for h in local_hubs:
+                st = h["eras"][e_idx]["state"]
+                if st == "rust":
+                    rust_score = max(rust_score, 85)
+                elif st == "reborn":
+                    rust_score = max(rust_score, 32)
+            era_rust.append(rust_score)
 
-            # Blend national macro baseline + local industrial cluster kernel
-            blended = min(1.0, c_bases[e_idx] * 0.36 + hub_influence * 0.88)
-            era_power.append(int(round(blended * 100)))
-            era_rust.append(int(round(min(1.0, rust_influence) * 100)))
+            ch_set = set()
+            for h in local_hubs:
+                if h["eras"][e_idx]["power"] >= 28:
+                    for ch in h["eras"][e_idx]["chains"]:
+                        ci = chain_to_idx.get(ch)
+                        if ci is not None:
+                            ch_set.add(ci)
+            era_chains.append(sorted(ch_set))
 
-            max_ch = max(chain_scores)
-            if max_ch >= 0.14:
-                era_dom_chain.append(chain_scores.index(max_ch))
-            else:
-                era_dom_chain.append(-1)
-
-        pw_mw = round(hx["pw_mw"], 1)
-        pw_coal = round(hx["pw_coal"], 1)
-        pw_clean = hx["pw_ren"] + hx["pw_hyd"] + hx["pw_nuc"]
-        pw_clean_pct = int(round((pw_clean / hx["pw_mw"]) * 100)) if hx["pw_mw"] > 0 else 0
-
-        compact_hexes.append(
-            [
-                hx["x"],
-                hx["y"],
-                iso3,
-                hx["biome"],
-                hx["coastal"],
-                pw_mw,
-                pw_coal,
-                pw_clean_pct,
-                era_power,
-                era_rust,
-                era_dom_chain,
-            ]
-        )
+        vc["era_power"] = era_power
+        vc["era_rust"] = era_rust
+        vc["era_chains"] = era_chains
+        vc["low_carbon_pct"] = prof["latest"]["low_carbon_pct"] if prof and prof["latest"]["low_carbon_pct"] is not None else None
 
     # Project maritime chokepoints & trunk routes
     chokepoints_out = []
@@ -520,7 +450,6 @@ def reconcile_all() -> dict[str, Any]:
         pts = [[round(v, 5) for v in latlon_to_world(lat, lon)] for lat, lon in rt["points"]]
         routes_out.append({**rt, "xy": pts})
 
-    # Verify all migration arcs reference valid hubs
     arc_errors: list[str] = []
     arcs_out = []
     chain_arc_counts: dict[str, int] = {c["id"]: 0 for c in CHAINS}
@@ -534,29 +463,28 @@ def reconcile_all() -> dict[str, Any]:
         era_arc_counts[arc["era"]] = era_arc_counts.get(arc["era"], 0) + 1
         arcs_out.append(arc)
 
-    # Automated completeness & provenance audit report (Karpathy usaciv guardrail!)
     countries_with_wb_manf = sorted(
         iso for iso, p in country_profiles.items() if p["latest"]["manf_usd_b"] is not None
     )
     countries_missing_wb_manf = sorted(
         iso for iso, p in country_profiles.items() if p["latest"]["manf_usd_b"] is None
     )
-    hex_isos = sorted({hx["iso3"] for hx in hexes})
 
     audit_report = {
         "generated_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "pipeline_duration_sec": round(time.time() - t0, 2),
         "status": "PASS" if not arc_errors else "WARN",
-        "spatial_backbone": grid_meta,
+        "spatial_backbone": vec_meta,
         "public_sources": PUBLIC_SOURCES,
         "ingested_counts": {
-            "natural_earth_land_hexes": len(hexes),
-            "natural_earth_distinct_iso3": len(hex_isos),
+            "natural_earth_territories": vec_meta["territory_count"],
+            "natural_earth_polygons": vec_meta["polygon_count"],
+            "natural_earth_vertices": vec_meta["vertex_count"],
             "owid_maddison_gdp_points": mad_cnt,
             "owid_population_points": pop_cnt,
             "owid_energy_country_years": eng_cnt,
-            "wri_power_plants_matched": grid_meta["power_plants_matched"],
-            "wri_power_capacity_gw": grid_meta["power_capacity_gw"],
+            "wri_power_plants_matched": vec_meta["power_plants_matched"],
+            "wri_power_capacity_gw": vec_meta["power_capacity_gw"],
             "worldbank_records": wb_counts,
         },
         "atlas_coverage": {
@@ -577,13 +505,15 @@ def reconcile_all() -> dict[str, Any]:
             "hub_spatial_warnings": hub_audit_warnings,
             "data_layers_disclosure": {
                 "official_statistics_en": (
-                    "Country GDP per capita (1760–2022 Maddison), Population (1760–2023 OWID), Energy & Electricity "
-                    "(1900–2023 Energy Institute/OWID), Manufacturing Value Added, R&D & Port TEU (1960–2024 World Bank), "
-                    "and 35,000+ Power Plants (WRI) are ingested directly from public empirical datasets."
+                    "Natural Earth 1:50m Admin-0 vector boundaries, Country GDP per capita (1760–2022 Maddison), "
+                    "Population (1760–2023 OWID), Energy & Electricity (1900–2023 Energy Institute/OWID), "
+                    "Manufacturing Value Added, R&D & Port TEU (1960–2024 World Bank), and 34,900+ Power Plants (WRI) "
+                    "are ingested directly from public empirical datasets."
                 ),
                 "official_statistics_zh": (
-                    "国家级历史人均GDP（1760–2022 Maddison）、历史人口（OWID）、能源与电力结构（1900–2023 Energy Institute/OWID）、"
-                    "制造业增加值/研发投入/港口吞吐量（1960–2024 世界银行）及全球3.5万座发电厂坐标（WRI）均直接由公开权威数据源自动化采集。"
+                    "Natural Earth 1:50m 全球矢量国界底图、国家级历史人均GDP（1760–2022 Maddison）、历史人口（OWID）、"
+                    "能源与电力结构（1900–2023 Energy Institute/OWID）、制造业增加值/研发投入/港口吞吐量（1960–2024 世界银行）"
+                    "及全球3.5万座发电厂坐标（WRI）均直接由公开权威数据源自动化采集。"
                 ),
                 "historical_reconstruction_en": (
                     "Sub-national city lifecycle states (emerging/peak/rust/reborn), Civilization district badges, "
@@ -596,23 +526,23 @@ def reconcile_all() -> dict[str, Any]:
         },
     }
 
-    # Write outputs
     WEB_PUBLIC_DATA_DIR.mkdir(parents=True, exist_ok=True)
     DATA_DIR.mkdir(parents=True, exist_ok=True)
 
-    hex_out_path = WEB_PUBLIC_DATA_DIR / "hexgrid.json"
+    vec_out_path = WEB_PUBLIC_DATA_DIR / "vectormap.json"
     atlas_out_path = WEB_PUBLIC_DATA_DIR / "atlas.json"
     audit_web_path = WEB_PUBLIC_DATA_DIR / "audit_report.json"
     audit_root_path = DATA_DIR / "audit_report.json"
 
-    hex_payload = {
-        "meta": grid_meta,
-        "schema": [
-            "x", "y", "iso3", "biome", "coastal",
-            "pw_mw", "pw_coal", "pw_clean_pct",
-            "era_power", "era_rust", "era_dom_chain",
-        ],
-        "hexes": compact_hexes,
+    # Remove legacy hexgrid.json if present
+    legacy_hex = WEB_PUBLIC_DATA_DIR / "hexgrid.json"
+    if legacy_hex.exists():
+        legacy_hex.unlink()
+
+    vec_payload = {
+        "meta": vec_meta,
+        "countries": vec_countries,
+        "power_nodes": power_nodes,
     }
     atlas_payload = {
         "eras": ERAS,
@@ -625,18 +555,21 @@ def reconcile_all() -> dict[str, Any]:
         "global_timeline": global_timeline,
     }
 
-    hex_out_path.write_text(json.dumps(hex_payload, separators=(",", ":")), encoding="utf-8")
+    vec_out_path.write_text(json.dumps(vec_payload, separators=(",", ":")), encoding="utf-8")
     atlas_out_path.write_text(json.dumps(atlas_payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     audit_text = json.dumps(audit_report, ensure_ascii=False, indent=2)
     audit_web_path.write_text(audit_text, encoding="utf-8")
     audit_root_path.write_text(audit_text, encoding="utf-8")
 
     print(
-        f"[Done] Wrote hexgrid.json ({hex_out_path.stat().st_size / 1024:.1f} KB), "
+        f"[Done] Wrote vectormap.json ({vec_out_path.stat().st_size / 1024:.1f} KB), "
         f"atlas.json ({atlas_out_path.stat().st_size / 1024:.1f} KB), "
         f"audit_report.json in {audit_report['pipeline_duration_sec']}s."
     )
-    print(f"       Audit status: {audit_report['status']} | Hubs: {len(enriched_hubs)} | Arcs: {len(arcs_out)} | Land Hexes: {len(hexes):,}")
+    print(
+        f"       Audit status: {audit_report['status']} | Territories: {vec_meta['territory_count']} "
+        f"| Polygons: {vec_meta['polygon_count']} | Hubs: {len(enriched_hubs)} | Arcs: {len(arcs_out)}"
+    )
     return audit_report
 
 

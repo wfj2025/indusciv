@@ -1,24 +1,13 @@
-import type { AtlasData, AuditReport, HexGridData, HexGridMeta, HexTile } from '../types/atlas';
+import type { AtlasData, AuditReport, PowerNode, VectorCountry, VectorMapData, VectorMapMeta } from '../types/atlas';
 
-interface RawHexGridPayload {
-  meta: HexGridMeta;
-  hexes: [
-    number, // x
-    number, // y
-    string, // iso3
-    number, // biome
-    number, // coastal
-    number, // pw_mw
-    number, // pw_coal
-    number, // pw_clean_pct
-    number[], // era_power
-    number[], // era_rust
-    number[], // era_dom_chain
-  ][];
+interface RawVectorMapPayload {
+  meta: VectorMapMeta;
+  countries: VectorCountry[];
+  power_nodes: [number, number, number, number, number, number][];
 }
 
 export interface LoadedBundle {
-  hexGrid: HexGridData;
+  vectorMap: VectorMapData;
   atlas: AtlasData;
   audit: AuditReport;
 }
@@ -26,60 +15,58 @@ export interface LoadedBundle {
 declare global {
   interface Window {
     __INDUSCIV_BUNDLE__?: {
-      hexGrid: RawHexGridPayload;
+      vectorMap: RawVectorMapPayload;
       atlas: AtlasData;
       audit: AuditReport;
     };
   }
 }
 
-function decodeHexGrid(rawHex: RawHexGridPayload): HexGridData {
-  const tiles: HexTile[] = rawHex.hexes.map((row, idx) => ({
-    idx,
-    x: row[0],
-    y: row[1],
-    iso3: row[2],
-    biome: row[3],
-    coastal: row[4],
-    pw_mw: row[5],
-    pw_coal: row[6],
-    pw_clean_pct: row[7],
-    era_power: row[8],
-    era_rust: row[9],
-    era_dom_chain: row[10],
+function decodeVectorMap(raw: RawVectorMapPayload): VectorMapData {
+  const power_nodes: PowerNode[] = raw.power_nodes.map((n) => ({
+    x: n[0],
+    y: n[1],
+    mw: n[2],
+    clean_pct: n[3],
+    coal_pct: n[4],
+    count: n[5],
   }));
-  return { meta: rawHex.meta, tiles };
+  return {
+    meta: raw.meta,
+    countries: raw.countries,
+    power_nodes,
+  };
 }
 
 export async function loadAtlasBundle(): Promise<LoadedBundle> {
   if (window.__INDUSCIV_BUNDLE__) {
     const inline = window.__INDUSCIV_BUNDLE__;
     return {
-      hexGrid: decodeHexGrid(inline.hexGrid),
+      vectorMap: decodeVectorMap(inline.vectorMap),
       atlas: inline.atlas,
       audit: inline.audit,
     };
   }
 
   const base = import.meta.env.BASE_URL || '/';
-  const [hexRes, atlasRes, auditRes] = await Promise.all([
-    fetch(`${base}data/hexgrid.json`),
+  const [vecRes, atlasRes, auditRes] = await Promise.all([
+    fetch(`${base}data/vectormap.json`),
     fetch(`${base}data/atlas.json`),
     fetch(`${base}data/audit_report.json`),
   ]);
 
-  if (!hexRes.ok || !atlasRes.ok || !auditRes.ok) {
+  if (!vecRes.ok || !atlasRes.ok || !auditRes.ok) {
     throw new Error('Failed to load generated ETL datasets from /data/. Run `python3 etl/run_pipeline.py` first.');
   }
 
-  const [rawHex, atlas, audit] = (await Promise.all([
-    hexRes.json(),
+  const [rawVec, atlas, audit] = (await Promise.all([
+    vecRes.json(),
     atlasRes.json(),
     auditRes.json(),
-  ])) as [RawHexGridPayload, AtlasData, AuditReport];
+  ])) as [RawVectorMapPayload, AtlasData, AuditReport];
 
   return {
-    hexGrid: decodeHexGrid(rawHex),
+    vectorMap: decodeVectorMap(rawVec),
     atlas,
     audit,
   };

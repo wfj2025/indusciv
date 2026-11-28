@@ -25,7 +25,7 @@ def build_standalone(out_path: Path) -> Path:
     css_text = "\n".join(p.read_text(encoding="utf-8") for p in css_files)
     js_text = "\n".join(p.read_text(encoding="utf-8") for p in js_files)
 
-    hex_json = (data_dir / "hexgrid.json").read_text(encoding="utf-8")
+    vec_json = (data_dir / "vectormap.json").read_text(encoding="utf-8")
     atlas_json = (data_dir / "atlas.json").read_text(encoding="utf-8")
     audit_json = (data_dir / "audit_report.json").read_text(encoding="utf-8")
 
@@ -44,7 +44,7 @@ def build_standalone(out_path: Path) -> Path:
     <div id="root"></div>
     <script>
       window.__INDUSCIV_BUNDLE__ = {{
-        hexGrid: {escape_script_tag(hex_json)},
+        vectorMap: {escape_script_tag(vec_json)},
         atlas: {escape_script_tag(atlas_json)},
         audit: {escape_script_tag(audit_json)}
       }};

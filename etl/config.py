@@ -214,12 +214,12 @@ CHAINS = [
 # Public dataset registry for automated download & provenance reporting
 PUBLIC_SOURCES = {
     "natural_earth_countries": {
-        "name": "Natural Earth 110m Admin-0 Countries",
+        "name": "Natural Earth 50m Admin-0 Countries (Vector)",
         "provider": "Natural Earth",
-        "url": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_admin_0_countries.geojson",
-        "filename": "ne_110m_admin_0_countries.geojson",
+        "url": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_admin_0_countries.geojson",
+        "filename": "ne_50m_admin_0_countries.geojson",
         "license": "Public Domain",
-        "coverage": "Global sovereign land boundaries & ISO-A3 codes",
+        "coverage": "High-resolution 1:50m global sovereign vector boundaries, coastlines & ISO-A3 codes",
     },
     "owid_maddison_gdp": {
         "name": "Maddison Project Database — Historical GDP per Capita (1760–2022)",

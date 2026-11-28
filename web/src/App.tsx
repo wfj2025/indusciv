@@ -3,7 +3,7 @@ import { loadAtlasBundle, type LoadedBundle } from './data/loader';
 import { UI_TEXT } from './i18n/translations';
 import { TopBar } from './components/TopBar';
 import { LensRail } from './components/LensRail';
-import { HexMapCanvas, type CameraTarget } from './components/HexMapCanvas';
+import { VectorMapCanvas, type CameraTarget } from './components/VectorMapCanvas';
 import { EraTimeline } from './components/EraTimeline';
 import { RightDrawer } from './components/RightDrawer';
 import { ExplorerModal } from './components/ExplorerModal';
@@ -23,7 +23,7 @@ export const App: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   const [lang, setLang] = useState<Lang>('zh');
-  const [eraIndex, setEraIndex] = useState<number>(4); // Start on Era V (2015-2025+) or let user play from Era I
+  const [eraIndex, setEraIndex] = useState<number>(4);
   const [lens, setLens] = useState<LensId>('overview');
   const [cumulativeTrails, setCumulativeTrails] = useState<boolean>(false);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
@@ -41,7 +41,6 @@ export const App: React.FC = () => {
       .catch((err) => setError(err instanceof Error ? err.message : String(err)));
   }, []);
 
-  // Documentary auto-advance timer
   useEffect(() => {
     if (!isPlaying) return;
     const timer = window.setInterval(() => {
@@ -50,7 +49,6 @@ export const App: React.FC = () => {
     return () => window.clearInterval(timer);
   }, [isPlaying]);
 
-  // Keyboard shortcuts (1-5 epochs, Esc closes modals/drawer)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
@@ -115,7 +113,7 @@ export const App: React.FC = () => {
     );
   }
 
-  const { hexGrid, atlas, audit } = bundle;
+  const { vectorMap, atlas, audit } = bundle;
   const selectedHub = selectedHubId ? atlas.hubs.find((h) => h.id === selectedHubId) ?? null : null;
   const selectedArc = selectedArcId ? atlas.arcs.find((a) => a.id === selectedArcId) ?? null : null;
 
@@ -153,8 +151,8 @@ export const App: React.FC = () => {
         ))}
       </nav>
 
-      <HexMapCanvas
-        hexGrid={hexGrid}
+      <VectorMapCanvas
+        vectorMap={vectorMap}
         atlas={atlas}
         eraIndex={eraIndex}
         lens={lens}

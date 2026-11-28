@@ -16,13 +16,13 @@ export const UI_TEXT = {
   chainsHeader: { zh: '六大产业迁徙链', en: 'Six Industrial Chains' },
   lensOverview: { zh: '工业文明总览', en: 'Industrial Civilization' },
   lensOverviewDesc: {
-    zh: '综合六边形工业热力与全部迁徙航线',
-    en: 'Composite industrial density & all active migrations',
+    zh: 'Natural Earth 1:50m 矢量底图、产业带热力与全部迁徙航线',
+    en: 'Natural Earth 1:50m vector map, industrial belts & active migrations',
   },
   lensEnergy: { zh: '全球电厂与能源转型', en: 'Power Grid & Energy' },
   lensEnergyDesc: {
-    zh: 'WRI 34,742座真实电厂装机与煤电/清洁占比',
-    en: '34,742 WRI power plants: coal vs. clean capacity',
+    zh: 'WRI 34,934座真实电厂空间节点与煤电/低碳占比',
+    en: '34,934 WRI power plants mapped onto vector continents: coal vs. clean',
   },
   lensRust: { zh: '铁锈带与转型重生', en: 'Rust Belt & Reinvention' },
   lensRustDesc: {
@@ -67,12 +67,12 @@ export const UI_TEXT = {
     en: 'No migration arcs in this lens & epoch. Switch lens or enable Cumulative Trails.',
   },
   loadingTitle: {
-    zh: '正在载入全球六边形工业文明图谱…',
-    en: 'Loading Global Hexagonal Industrial Atlas…',
+    zh: '正在载入全球工业文明矢量图谱…',
+    en: 'Loading Global Vector Industrial Atlas…',
   },
   loadingSub: {
-    zh: '正在解析 5,133 个陆地六边形地块、34,742 座发电厂与 260 年宏观序列',
-    en: 'Mounting 5,133 land hexes, 34,742 power plants & 260-year macro series',
+    zh: '正在加载 Natural Earth 1:50m 全球矢量国界、34,934 座电厂与 260 年宏观序列',
+    en: 'Mounting Natural Earth 1:50m vector boundaries, 34,934 power plants & 260-year series',
   },
   regions: {
     global: { zh: '全球', en: 'Global' },

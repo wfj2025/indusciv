@@ -3,12 +3,13 @@ import { LIFECYCLE_LABELS, pickText } from '../i18n/translations';
 import type {
   AtlasData,
   ChainDef,
-  HexGridData,
-  HexTile,
   IndustrialHub,
   Lang,
   LensId,
   MigrationArc,
+  PowerNode,
+  VectorCountry,
+  VectorMapData,
 } from '../types/atlas';
 
 export interface CameraTarget {
@@ -18,8 +19,8 @@ export interface CameraTarget {
   nonce: number;
 }
 
-interface HexMapCanvasProps {
-  hexGrid: HexGridData;
+interface VectorMapCanvasProps {
+  vectorMap: VectorMapData;
   atlas: AtlasData;
   eraIndex: number;
   lens: LensId;
@@ -33,26 +34,17 @@ interface HexMapCanvasProps {
 }
 
 interface CameraState {
-  cx: number; // world x at center of screen
-  cy: number; // world y at center of screen
-  zoom: number; // pixels per world-width unit
+  cx: number;
+  cy: number;
+  zoom: number;
 }
 
 interface HoverInfo {
   screenX: number;
   screenY: number;
-  kind: 'hub' | 'arc' | 'hex' | 'chokepoint';
   title: string;
   lines: string[];
 }
-
-const BIOME_COLORS = [
-  '#19232e', // temperate
-  '#22252a', // arid
-  '#162129', // boreal
-  '#162626', // tropical
-  '#1d242d', // highland
-];
 
 function hexToRgb(hex: string): [number, number, number] {
   const clean = hex.replace('#', '');
@@ -69,22 +61,27 @@ function mixRgbTuple(a: [number, number, number], b: [number, number, number], t
   ];
 }
 
-function rgbStr(rgb: [number, number, number]): string {
-  return `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
-}
-
 function mixRgb(a: [number, number, number], b: [number, number, number], t: number): string {
-  return rgbStr(mixRgbTuple(a, b, t));
+  const [r, g, bl] = mixRgbTuple(a, b, t);
+  return `rgb(${r},${g},${bl})`;
 }
 
-// Precompute pointy-top unit hexagon vertices
-const HEX_UNIT_VERTS: [number, number][] = Array.from({ length: 6 }, (_, i) => {
-  const angle = (Math.PI / 180) * (60 * i - 30);
-  return [Math.cos(angle), Math.sin(angle)];
-});
+// Ray-casting point-in-polygon check in normalized world coordinates
+function pointInRing(wx: number, wy: number, ring: [number, number][]): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = ring[i][0];
+    const yi = ring[i][1];
+    const xj = ring[j][0];
+    const yj = ring[j][1];
+    const intersect = yi > wy !== yj > wy && wx < ((xj - xi) * (wy - yi)) / (yj - yi + 1e-12) + xi;
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
 
-export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
-  hexGrid,
+export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
+  vectorMap,
   atlas,
   eraIndex,
   lens,
@@ -99,38 +96,52 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [hoverInfo, setHoverInfo] = useState<HoverInfo | null>(null);
 
-  const camRef = useRef<CameraState>({ cx: 0.51, cy: 0.22, zoom: 1380 });
+  const camRef = useRef<CameraState>({ cx: 0.565, cy: 0.225, zoom: 980 });
   const targetCamRef = useRef<CameraState | null>(null);
   const dragRef = useRef<{ active: boolean; startX: number; startY: number; cx: number; cy: number; moved: boolean }>({
     active: false,
     startX: 0,
     startY: 0,
-    cx: 0.51,
-    cy: 0.22,
+    cx: 0.565,
+    cy: 0.225,
     moved: false,
   });
+
   const hoveredHubRef = useRef<string | null>(null);
   const hoveredArcRef = useRef<string | null>(null);
+  const hoveredIsoRef = useRef<string | null>(null);
 
-  const hubMap = useMemo(() => {
-    const m = new Map<string, IndustrialHub>();
-    for (const h of atlas.hubs) m.set(h.id, h);
-    return m;
-  }, [atlas.hubs]);
-
-  const chainMap = useMemo(() => {
-    const m = new Map<string, ChainDef>();
-    for (const c of atlas.chains) m.set(c.id, c);
-    return m;
-  }, [atlas.chains]);
-
+  const hubMap = useMemo(() => new Map<string, IndustrialHub>(atlas.hubs.map((h) => [h.id, h])), [atlas.hubs]);
+  const chainMap = useMemo(() => new Map<string, ChainDef>(atlas.chains.map((c) => [c.id, c])), [atlas.chains]);
   const chainIdxMap = useMemo(() => {
     const m = new Map<string, number>();
     atlas.chains.forEach((c, idx) => m.set(c.id, idx));
     return m;
   }, [atlas.chains]);
 
-  // Filter migration arcs visible in current era & lens
+  // Pre-build cached Path2D vector paths in world coordinates for crisp 60fps zooming
+  const { countryPaths, combinedLandPath } = useMemo(() => {
+    const paths: { country: VectorCountry; path: Path2D }[] = [];
+    const land = new Path2D();
+
+    for (const country of vectorMap.countries) {
+      const p = new Path2D();
+      for (const ring of country.rings) {
+        if (ring.length < 3) continue;
+        p.moveTo(ring[0][0], ring[0][1]);
+        land.moveTo(ring[0][0], ring[0][1]);
+        for (let i = 1; i < ring.length; i++) {
+          p.lineTo(ring[i][0], ring[i][1]);
+          land.lineTo(ring[i][0], ring[i][1]);
+        }
+        p.closePath();
+        land.closePath();
+      }
+      paths.push({ country, path: p });
+    }
+    return { countryPaths: paths, combinedLandPath: land };
+  }, [vectorMap.countries]);
+
   const visibleArcs = useMemo(() => {
     const activeChain = lens.startsWith('chain:') ? lens.slice(6) : null;
     return atlas.arcs.filter((arc) => {
@@ -141,7 +152,6 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
     });
   }, [atlas.arcs, eraIndex, lens, cumulativeTrails]);
 
-  // Handle programmatic flyTo camera targets
   useEffect(() => {
     if (!cameraTarget) return;
     const w = window.innerWidth;
@@ -152,109 +162,79 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
     };
   }, [cameraTarget]);
 
-  // Initial responsive fit — centered cleanly inside the open stage between LensRail & RightDrawer
   useEffect(() => {
-    const fitInitial = () => {
-      const w = window.innerWidth;
-      camRef.current = {
-        cx: 0.565,
-        cy: 0.225,
-        zoom: Math.max(780, w * 0.69),
-      };
+    const w = window.innerWidth;
+    camRef.current = {
+      cx: 0.565,
+      cy: 0.225,
+      zoom: Math.max(780, w * 0.69),
     };
-    fitInitial();
   }, []);
 
-  // Helper: project world (wx, wy) -> screen (sx, sy)
-  const worldToScreen = (wx: number, wy: number, w: number, h: number, cam: CameraState): [number, number] => {
-    return [w * 0.5 + (wx - cam.cx) * cam.zoom, h * 0.5 + (wy - cam.cy) * cam.zoom];
-  };
+  const worldToScreen = (wx: number, wy: number, w: number, h: number, cam: CameraState): [number, number] => [
+    w * 0.5 + (wx - cam.cx) * cam.zoom,
+    h * 0.5 + (wy - cam.cy) * cam.zoom,
+  ];
 
-  const screenToWorld = (sx: number, sy: number, w: number, h: number, cam: CameraState): [number, number] => {
-    return [cam.cx + (sx - w * 0.5) / cam.zoom, cam.cy + (sy - h * 0.5) / cam.zoom];
-  };
+  const screenToWorld = (sx: number, sy: number, w: number, h: number, cam: CameraState): [number, number] => [
+    cam.cx + (sx - w * 0.5) / cam.zoom,
+    cam.cy + (sy - h * 0.5) / cam.zoom,
+  ];
 
-  // Compute quadratic Bezier control point for a migration arc in world coordinates
-  const getArcGeometry = (arc: MigrationArc): { x0: number; y0: number; cx: number; cy: number; x1: number; y1: number } | null => {
+  const getArcGeometry = (arc: MigrationArc) => {
     const fromHub = hubMap.get(arc.from);
     const toHub = hubMap.get(arc.to);
     if (!fromHub || !toHub) return null;
-    const x0 = fromHub.x;
-    const y0 = fromHub.y;
-    const x1 = toHub.x;
-    const y1 = toHub.y;
-    const mx = (x0 + x1) * 0.5;
-    const my = (y0 + y1) * 0.5;
-    const dx = x1 - x0;
-    const dy = y1 - y0;
-    const dist = Math.hypot(dx, dy);
-    // Gentle northward arc lift for visual clarity
+    const { x: x0, y: y0 } = fromHub;
+    const { x: x1, y: y1 } = toHub;
+    const dist = Math.hypot(x1 - x0, y1 - y0);
     const lift = Math.min(0.085, dist * 0.24 + 0.014);
-    return { x0, y0, cx: mx, cy: my - lift, x1, y1 };
+    return { x0, y0, cx: (x0 + x1) * 0.5, cy: (y0 + y1) * 0.5 - lift, x1, y1 };
   };
 
-  // Main render loop (smooth 60fps animation for arc particles & camera easing)
+  // Main high-DPI vector render loop
   useEffect(() => {
     let rafId = 0;
     const activeChainId = lens.startsWith('chain:') ? lens.slice(6) : null;
-    const activeChainIndex = activeChainId ? (chainIdxMap.get(activeChainId) ?? -1) : -1;
+    const activeChainIdx = activeChainId ? (chainIdxMap.get(activeChainId) ?? -1) : -1;
     const activeChainRgb = activeChainId ? hexToRgb(chainMap.get(activeChainId)?.color ?? '#e2b144') : null;
 
-    const rgbSlate: [number, number, number] = [24, 34, 46];
-    const rgbBrass: [number, number, number] = [226, 177, 68];
-    const rgbCrimson: [number, number, number] = [217, 94, 58];
-    const rgbCoal: [number, number, number] = [217, 102, 54];
-    const rgbSteel: [number, number, number] = [91, 155, 213];
-    const rgbClean: [number, number, number] = [59, 165, 122];
-    const rgbRust: [number, number, number] = [201, 93, 54];
+    const rgbLandBase: [number, number, number] = [23, 33, 45];
+    const rgbLandDim: [number, number, number] = [19, 27, 37];
+    const rgbWarmSlate: [number, number, number] = [56, 68, 82];
+    const rgbBrass: [number, number, number] = [168, 126, 56];
+    const rgbRust: [number, number, number] = [138, 66, 44];
+    const rgbClean: [number, number, number] = [44, 118, 92];
+    const rgbCoal: [number, number, number] = [142, 74, 46];
+    const rgbMaritime: [number, number, number] = [34, 72, 88];
 
-    const tileColor = (tile: HexTile): string => {
+    const countryFill = (vc: VectorCountry): string => {
+      const p = vc.era_power[eraIndex] / 100;
       if (lens === 'energy') {
-        if (tile.pw_mw <= 0) return '#151e28';
-        const capNorm = Math.min(1, Math.log10(tile.pw_mw + 10) / 4.2);
-        const cleanFrac = tile.pw_clean_pct / 100;
-        const hue =
-          cleanFrac >= 0.5
-            ? mixRgb(rgbSteel, rgbClean, (cleanFrac - 0.5) * 2)
-            : mixRgb(rgbCoal, rgbSteel, cleanFrac * 2);
-        const [hr, hg, hb] = hue.match(/\d+/g)!.map(Number) as [number, number, number];
-        return mixRgb(rgbSlate, [hr, hg, hb], 0.25 + capNorm * 0.72);
+        if (vc.low_carbon_pct == null) return '#16202c';
+        const lc = vc.low_carbon_pct / 100;
+        const base = lc >= 0.45 ? mixRgbTuple(rgbLandBase, rgbClean, (lc - 0.3) * 0.55) : mixRgbTuple(rgbLandBase, rgbCoal, (0.5 - lc) * 0.5);
+        return `rgb(${base[0]},${base[1]},${base[2]})`;
       }
-
       if (lens === 'rust') {
-        const rustVal = tile.era_rust[eraIndex] / 100;
-        const pVal = tile.era_power[eraIndex] / 100;
-        if (rustVal > 0.14) {
-          return mixRgb(rgbSlate, rgbRust, 0.25 + rustVal * 0.72);
-        }
-        return mixRgb(rgbSlate, [46, 72, 92], pVal * 0.5);
+        const rust = vc.era_rust[eraIndex] / 100;
+        if (rust > 0.5) return mixRgb(rgbLandBase, rgbRust, 0.48);
+        if (rust > 0.2) return mixRgb(rgbLandBase, rgbClean, 0.22);
+        return '#161f2b';
       }
-
       if (lens === 'maritime') {
-        if (tile.coastal) {
-          const p = tile.era_power[eraIndex] / 100;
-          return mixRgb([26, 44, 58], [56, 163, 184], 0.2 + p * 0.65);
+        return mixRgb(rgbLandDim, rgbMaritime, p * 0.55);
+      }
+      if (activeChainRgb && activeChainIdx >= 0) {
+        if (vc.era_chains[eraIndex]?.includes(activeChainIdx)) {
+          return mixRgb(rgbLandBase, activeChainRgb, 0.22 + p * 0.28);
         }
-        return '#141c25';
+        return '#151e29';
       }
-
-      if (activeChainRgb && activeChainIndex >= 0) {
-        const p = tile.era_power[eraIndex] / 100;
-        if (tile.era_dom_chain[eraIndex] === activeChainIndex) {
-          return mixRgb(rgbSlate, activeChainRgb, 0.3 + p * 0.68);
-        }
-        return mixRgb(hexToRgb(BIOME_COLORS[tile.biome] ?? '#19232e'), [35, 48, 64], p * 0.35);
-      }
-
-      // Default Overview lens: biome base blended with era industrial power heat
-      const baseRgb = hexToRgb(BIOME_COLORS[tile.biome] ?? '#19232e');
-      const p = tile.era_power[eraIndex] / 100;
-      if (p < 0.14) return BIOME_COLORS[tile.biome] ?? '#19232e';
-      if (p < 0.58) {
-        return mixRgb(baseRgb, rgbBrass, ((p - 0.14) / 0.44) * 0.58);
-      }
-      const midRgb = mixRgbTuple(baseRgb, rgbBrass, 0.58);
-      return mixRgb(midRgb, rgbCrimson, ((p - 0.58) / 0.42) * 0.72);
+      // Overview: refined Economist dark choropleth + brass undertone for major industrial powers
+      if (p < 0.25) return mixRgb(rgbLandDim, rgbLandBase, p * 4);
+      if (p < 0.65) return mixRgb(rgbLandBase, rgbWarmSlate, (p - 0.25) / 0.4);
+      return mixRgb(rgbWarmSlate, rgbBrass, ((p - 0.65) / 0.35) * 0.58);
     };
 
     const draw = (nowMs: number) => {
@@ -270,7 +250,6 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
         canvas.style.height = `${h}px`;
       }
 
-      // Smooth camera interpolation if flyTo target is active
       if (targetCamRef.current) {
         const c = camRef.current;
         const t = targetCamRef.current;
@@ -286,51 +265,139 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
       if (!ctx) return;
       ctx.save();
       ctx.scale(dpr, dpr);
-
-      // Clear ocean canvas
       ctx.clearRect(0, 0, w, h);
+
       const cam = camRef.current;
 
-      // Subtle latitude / meridian graticules (refined editorial cartography)
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.055)';
+      // 1. Subtle cartographic ocean graticules (latitude & meridian hairlines)
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.065)';
       ctx.lineWidth = 1;
-      for (const latNorm of [0.09, 0.21, 0.30, 0.39]) {
+      for (const latNorm of [0.06, 0.15, 0.24, 0.33, 0.42]) {
         const [, sy] = worldToScreen(0.5, latNorm, w, h, cam);
-        if (sy > 50 && sy < h - 90) {
+        if (sy > 52 && sy < h - 96) {
           ctx.beginPath();
           ctx.moveTo(0, sy);
           ctx.lineTo(w, sy);
           ctx.stroke();
         }
       }
-
-      // 1. Draw all 5,133 Natural Earth pointy-top hexes
-      const hexR = hexGrid.meta.hex_r * cam.zoom * 0.96;
-      const strokeHex = cam.zoom > 1050;
-      ctx.lineWidth = 0.65;
-
-      for (let i = 0; i < hexGrid.tiles.length; i++) {
-        const tile = hexGrid.tiles[i];
-        const [sx, sy] = worldToScreen(tile.x, tile.y, w, h, cam);
-        if (sx < -hexR * 2 || sx > w + hexR * 2 || sy < -hexR * 2 || sy > h + hexR * 2) continue;
-
-        ctx.beginPath();
-        for (let v = 0; v < 6; v++) {
-          const vx = sx + HEX_UNIT_VERTS[v][0] * hexR;
-          const vy = sy + HEX_UNIT_VERTS[v][1] * hexR;
-          if (v === 0) ctx.moveTo(vx, vy);
-          else ctx.lineTo(vx, vy);
-        }
-        ctx.closePath();
-        ctx.fillStyle = tileColor(tile);
-        ctx.fill();
-        if (strokeHex) {
-          ctx.strokeStyle = 'rgba(8, 13, 18, 0.45)';
+      for (let m = 0.1; m <= 0.9; m += 0.16) {
+        const [sx] = worldToScreen(m, 0.25, w, h, cam);
+        if (sx > 0 && sx < w) {
+          ctx.beginPath();
+          ctx.moveTo(sx, 54);
+          ctx.lineTo(sx, h - 100);
           ctx.stroke();
         }
       }
 
-      // 2. Draw Maritime Trunk Routes (subtle in overview, prominent in maritime lens)
+      // 2. Render Natural Earth 1:50m Vector Territories in world-transform space
+      ctx.save();
+      ctx.translate(w * 0.5 - cam.cx * cam.zoom, h * 0.5 - cam.cy * cam.zoom);
+      ctx.scale(cam.zoom, cam.zoom);
+
+      // Soft drop glow under continents for maritime depth
+      ctx.save();
+      ctx.fillStyle = '#0c131c';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+      ctx.shadowBlur = 16;
+      ctx.fill(combinedLandPath);
+      ctx.restore();
+
+      // Fill each sovereign country polygon
+      for (let i = 0; i < countryPaths.length; i++) {
+        const { country, path } = countryPaths[i];
+        ctx.fillStyle = countryFill(country);
+        ctx.fill(path);
+      }
+
+      // 3. Clipped Sub-National Industrial Belt Heat Halos (strictly inside real Natural Earth coastlines!)
+      if (lens !== 'energy' && lens !== 'maritime') {
+        ctx.save();
+        ctx.clip(combinedLandPath);
+        for (const hub of atlas.hubs) {
+          const es = hub.eras[eraIndex];
+          if (es.power < 30) continue;
+          if (activeChainId && !es.chains.includes(activeChainId as never)) continue;
+          if (lens === 'rust' && es.state !== 'rust' && es.state !== 'reborn') continue;
+
+          const rad = 0.022 + (es.power / 100) * 0.036;
+          let colorRgb: [number, number, number] = [226, 177, 68];
+          let peakAlpha = 0.24 + (es.power / 100) * 0.28;
+
+          if (lens === 'rust') {
+            colorRgb = es.state === 'rust' ? [217, 102, 54] : [59, 165, 122];
+            peakAlpha = 0.45;
+          } else if (activeChainRgb) {
+            colorRgb = activeChainRgb;
+            peakAlpha = 0.44;
+          } else if (es.state === 'rust') {
+            colorRgb = [201, 93, 54];
+            peakAlpha = 0.28;
+          } else if (es.power >= 84) {
+            colorRgb = [224, 96, 62];
+            peakAlpha = 0.36;
+          }
+
+          const grad = ctx.createRadialGradient(hub.x, hub.y, 0, hub.x, hub.y, rad);
+          grad.addColorStop(0, `rgba(${colorRgb[0]},${colorRgb[1]},${colorRgb[2]},${peakAlpha.toFixed(2)})`);
+          grad.addColorStop(0.55, `rgba(${colorRgb[0]},${colorRgb[1]},${colorRgb[2]},${(peakAlpha * 0.32).toFixed(2)})`);
+          grad.addColorStop(1, `rgba(${colorRgb[0]},${colorRgb[1]},${colorRgb[2]},0)`);
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(hub.x, hub.y, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Crisp international borders & coastline stroke
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 0.72 / cam.zoom;
+      ctx.strokeStyle = 'rgba(155, 173, 194, 0.26)';
+      for (let i = 0; i < countryPaths.length; i++) {
+        const { country, path } = countryPaths[i];
+        if (country.iso3 === hoveredIsoRef.current) continue;
+        ctx.stroke(path);
+      }
+
+      // Highlight hovered sovereign territory border
+      if (hoveredIsoRef.current) {
+        for (let i = 0; i < countryPaths.length; i++) {
+          const { country, path } = countryPaths[i];
+          if (country.iso3 === hoveredIsoRef.current) {
+            ctx.lineWidth = 1.45 / cam.zoom;
+            ctx.strokeStyle = 'rgba(226, 177, 68, 0.85)';
+            ctx.stroke(path);
+          }
+        }
+      }
+
+      ctx.restore(); // Exit world-transform space
+
+      // 4. Energy Lens: Real 34,934 WRI Power Plants (3,845 Spatial Energy Nodes)
+      if (lens === 'energy') {
+        const nodes = vectorMap.power_nodes;
+        for (let i = 0; i < nodes.length; i++) {
+          const nd = nodes[i];
+          const [sx, sy] = worldToScreen(nd.x, nd.y, w, h, cam);
+          if (sx < -12 || sx > w + 12 || sy < -12 || sy > h + 12) continue;
+
+          const r = Math.max(1.5, Math.min(7.5, Math.log10(nd.mw + 10) * (cam.zoom / 1150) * 1.45));
+          let fill = '#5b9bd5';
+          if (nd.coal_pct >= 45) fill = '#e06c38';
+          else if (nd.clean_pct >= 55) fill = '#3ba57a';
+
+          ctx.beginPath();
+          ctx.arc(sx, sy, r, 0, Math.PI * 2);
+          ctx.fillStyle = fill;
+          ctx.globalAlpha = 0.78;
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      // 5. Maritime Trunk Routes
       const maritimeBoost = lens === 'maritime';
       ctx.save();
       for (const rt of atlas.routes) {
@@ -342,33 +409,33 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
           else ctx.lineTo(sx, sy);
         });
         ctx.setLineDash(maritimeBoost ? [6, 5] : [3, 6]);
-        ctx.strokeStyle = maritimeBoost ? 'rgba(56, 163, 184, 0.68)' : 'rgba(91, 155, 213, 0.16)';
-        ctx.lineWidth = maritimeBoost ? 2.0 : 1.0;
+        ctx.strokeStyle = maritimeBoost ? 'rgba(56, 163, 184, 0.78)' : 'rgba(91, 155, 213, 0.18)';
+        ctx.lineWidth = maritimeBoost ? 2.1 : 1.0;
         ctx.stroke();
       }
       ctx.restore();
 
-      // 3. Draw Chokepoint Diamonds (in maritime lens or when open & zoomed)
+      // 6. Maritime Chokepoint Diamonds
       for (const cp of atlas.chokepoints) {
         if (cp.era_open > eraIndex && !maritimeBoost) continue;
         const [sx, sy] = worldToScreen(cp.x, cp.y, w, h, cam);
         if (sx < 0 || sx > w || sy < 0 || sy > h) continue;
-        const sz = maritimeBoost ? 6 : 3.5;
+        const sz = maritimeBoost ? 6.5 : 3.6;
         ctx.save();
         ctx.translate(sx, sy);
         ctx.rotate(Math.PI / 4);
-        ctx.fillStyle = maritimeBoost ? '#38a3b8' : 'rgba(56, 163, 184, 0.45)';
+        ctx.fillStyle = maritimeBoost ? '#38a3b8' : 'rgba(56, 163, 184, 0.5)';
         ctx.fillRect(-sz / 2, -sz / 2, sz, sz);
         ctx.restore();
 
         if (maritimeBoost) {
-          ctx.font = '600 10.5px Inter, "Noto Sans SC", sans-serif';
-          ctx.fillStyle = '#8ad6e4';
-          ctx.fillText(pickText(lang, cp.name_zh, cp.name_en), sx + 9, sy + 3);
+          ctx.font = '600 11px Inter, "Noto Sans SC", sans-serif';
+          ctx.fillStyle = '#9be0ec';
+          ctx.fillText(pickText(lang, cp.name_zh, cp.name_en), sx + 9, sy + 3.5);
         }
       }
 
-      // 4. Draw Animated Industrial Migration Arcs
+      // 7. Animated Bezier Migration Arcs
       const tAnim = (nowMs % 4200) / 4200;
       for (let aIdx = 0; aIdx < visibleArcs.length; aIdx++) {
         const arc = visibleArcs[aIdx];
@@ -388,14 +455,13 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
         ctx.moveTo(sx0, sy0);
         ctx.quadraticCurveTo(scx, scy, sx1, sy1);
 
-        const alpha = isSelected || isHovered ? 0.96 : isCurrentEra ? 0.72 : 0.28;
         ctx.strokeStyle = chainColor;
-        ctx.globalAlpha = alpha;
-        ctx.lineWidth = isSelected ? 3.2 : isHovered ? 2.6 : isCurrentEra ? 1.5 + arc.weight * 0.9 : 1.1;
+        ctx.globalAlpha = isSelected || isHovered ? 0.98 : isCurrentEra ? 0.78 : 0.3;
+        ctx.lineWidth = isSelected ? 3.2 : isHovered ? 2.6 : isCurrentEra ? 1.55 + arc.weight * 0.9 : 1.1;
         if (!isCurrentEra && !isSelected) ctx.setLineDash([4, 4]);
         ctx.stroke();
 
-        // Directional arrowhead near destination (t = 0.93)
+        // Directional arrowhead
         const arrowT = 0.92;
         const ax = (1 - arrowT) ** 2 * sx0 + 2 * (1 - arrowT) * arrowT * scx + arrowT ** 2 * sx1;
         const ay = (1 - arrowT) ** 2 * sy0 + 2 * (1 - arrowT) * arrowT * scy + arrowT ** 2 * sy1;
@@ -413,12 +479,12 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
         ctx.fillStyle = chainColor;
         ctx.fill();
 
-        // Animated flowing pulse dot along active era arcs
+        // Flowing pulse packet
         if (isCurrentEra || isSelected) {
           const pt = (tAnim + aIdx * 0.17) % 1;
           const px = (1 - pt) ** 2 * sx0 + 2 * (1 - pt) * pt * scx + pt ** 2 * sx1;
           const py = (1 - pt) ** 2 * sy0 + 2 * (1 - pt) * pt * scy + pt ** 2 * sy1;
-          ctx.globalAlpha = 0.95;
+          ctx.globalAlpha = 0.96;
           ctx.beginPath();
           ctx.arc(px, py, isSelected ? 3.4 : 2.3, 0, Math.PI * 2);
           ctx.fillStyle = '#f5f2eb';
@@ -427,8 +493,7 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
         ctx.restore();
       }
 
-      // 5. Draw Industrial Hubs (Civilization-inspired clean geometric beacons)
-      // Sort so dormant are behind, high-power & selected on top
+      // 8. Industrial Hub Beacons & Smart Collision-Free Labels
       const sortedHubs = [...atlas.hubs].sort((a, b) => {
         if (a.id === selectedHubId) return 1;
         if (b.id === selectedHubId) return -1;
@@ -447,41 +512,37 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
         const chainMatch = !activeChainId || es.chains.includes(activeChainId as never);
         const stateColor = LIFECYCLE_LABELS[es.state].color;
 
-        const baseR = es.state === 'dormant' ? 2.4 : 3.4 + (es.power / 100) * 5.2;
+        const baseR = es.state === 'dormant' ? 2.4 : 3.4 + (es.power / 100) * 4.8;
         const radius = isSelected ? baseR + 2.2 : isHovered ? baseR + 1.4 : baseR;
 
         ctx.save();
-        ctx.globalAlpha = chainMatch ? (es.state === 'dormant' ? 0.32 : 0.96) : 0.24;
+        ctx.globalAlpha = chainMatch ? (es.state === 'dormant' ? 0.3 : 0.96) : 0.22;
 
-        // Outer halo for peak/selected hubs
-        if (isSelected || (es.state === 'peak' && es.power >= 84 && chainMatch)) {
+        if (isSelected || (es.state === 'peak' && es.power >= 86 && chainMatch)) {
           ctx.beginPath();
-          ctx.arc(sx, sy, radius + 4.5, 0, Math.PI * 2);
+          ctx.arc(sx, sy, radius + 4.4, 0, Math.PI * 2);
           ctx.strokeStyle = isSelected ? '#edeae4' : stateColor;
           ctx.lineWidth = isSelected ? 1.8 : 1.0;
-          ctx.globalAlpha = isSelected ? 0.9 : 0.4;
+          ctx.globalAlpha = isSelected ? 0.92 : 0.38;
           ctx.stroke();
-          ctx.globalAlpha = chainMatch ? 0.96 : 0.24;
+          ctx.globalAlpha = chainMatch ? 0.96 : 0.22;
         }
 
-        // Hub core
         ctx.beginPath();
         ctx.arc(sx, sy, radius, 0, Math.PI * 2);
-        ctx.fillStyle = '#0d131a';
+        ctx.fillStyle = '#0c1219';
         ctx.fill();
-        ctx.lineWidth = es.state === 'rust' ? 2.0 : 1.8;
+        ctx.lineWidth = es.state === 'rust' ? 2.0 : 1.75;
         ctx.strokeStyle = isSelected ? '#ffffff' : stateColor;
         if (es.state === 'rust') ctx.setLineDash([2.5, 2]);
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // Inner dot
         ctx.beginPath();
         ctx.arc(sx, sy, Math.max(1.5, radius * 0.45), 0, Math.PI * 2);
         ctx.fillStyle = isSelected ? '#e3120b' : stateColor;
         ctx.fill();
 
-        // Wonder indicator (crisp brass 4-point diamond above unlocked wonders)
         if (hub.wonder && hub.wonder.era <= eraIndex && chainMatch) {
           const wy = sy - radius - 5.5;
           ctx.fillStyle = '#e2b144';
@@ -494,14 +555,13 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
           ctx.fill();
         }
 
-        // Smart collision-free city label
         const shouldLabel =
           isSelected ||
           isHovered ||
           (chainMatch &&
-            ((cam.zoom < 1700 && es.power >= 76) ||
-              (cam.zoom >= 1700 && cam.zoom < 2600 && es.power >= 52) ||
-              (cam.zoom >= 2600 && es.power >= 28)));
+            ((cam.zoom < 1500 && es.power >= 78) ||
+              (cam.zoom >= 1500 && cam.zoom < 2500 && es.power >= 52) ||
+              (cam.zoom >= 2500 && es.power >= 28)));
 
         if (shouldLabel) {
           const label = pickText(lang, hub.name_zh, hub.name_en).split('（')[0].split(' (')[0];
@@ -511,7 +571,7 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
           const tw = ctx.measureText(label).width;
           const lx = sx + radius + 5;
           const ly = sy + 3.5;
-          const box: [number, number, number, number] = [lx - 2, ly - 11, lx + tw + 3, ly + 3];
+          const box: [number, number, number, number] = [lx - 3, ly - 11, lx + tw + 4, ly + 3];
 
           const overlaps =
             !isSelected &&
@@ -520,9 +580,9 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
 
           if (!overlaps) {
             placedLabels.push(box);
-            ctx.fillStyle = 'rgba(9, 13, 18, 0.78)';
+            ctx.fillStyle = 'rgba(9, 13, 18, 0.80)';
             ctx.fillRect(box[0], box[1], box[2] - box[0], box[3] - box[1]);
-            ctx.fillStyle = isSelected ? '#ffffff' : '#dce3eb';
+            ctx.fillStyle = isSelected ? '#ffffff' : '#e2e8f0';
             ctx.fillText(label, lx, ly);
           }
         }
@@ -535,15 +595,28 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
 
     rafId = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(rafId);
-  }, [hexGrid, atlas, eraIndex, lens, lang, visibleArcs, selectedHubId, selectedArcId, hubMap, chainMap, chainIdxMap]);
+  }, [
+    countryPaths,
+    combinedLandPath,
+    vectorMap.power_nodes,
+    atlas,
+    eraIndex,
+    lens,
+    lang,
+    visibleArcs,
+    selectedHubId,
+    selectedArcId,
+    hubMap,
+    chainMap,
+    chainIdxMap,
+  ]);
 
-  // Hit-testing helper for pointer events
   const pickAtPoint = (sx: number, sy: number) => {
     const w = window.innerWidth;
     const h = window.innerHeight;
     const cam = camRef.current;
 
-    // 1. Check hubs first (nearest within 14px)
+    // 1. Industrial hubs
     let bestHub: IndustrialHub | null = null;
     let bestHubDist = 15;
     for (const hub of atlas.hubs) {
@@ -556,7 +629,7 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
     }
     if (bestHub) return { type: 'hub' as const, hub: bestHub };
 
-    // 2. Check visible migration arcs (sample 16 points along Bezier)
+    // 2. Visible migration arcs
     let bestArc: MigrationArc | null = null;
     let bestArcDist = 11;
     for (const arc of visibleArcs) {
@@ -578,7 +651,22 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
     }
     if (bestArc) return { type: 'arc' as const, arc: bestArc };
 
-    // 3. Check chokepoints
+    // 3. Energy lens power cluster hit
+    if (lens === 'energy') {
+      let bestNode: PowerNode | null = null;
+      let bestDist = 10;
+      for (const nd of vectorMap.power_nodes) {
+        const [nx, ny] = worldToScreen(nd.x, nd.y, w, h, cam);
+        const d = Math.hypot(nx - sx, ny - sy);
+        if (d < bestDist) {
+          bestDist = d;
+          bestNode = nd;
+        }
+      }
+      if (bestNode) return { type: 'power' as const, node: bestNode };
+    }
+
+    // 4. Maritime chokepoints
     if (lens === 'maritime') {
       for (const cp of atlas.chokepoints) {
         const [cx, cy] = worldToScreen(cp.x, cp.y, w, h, cam);
@@ -588,23 +676,18 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
       }
     }
 
-    // 4. Nearest land hex tile
+    // 5. Vector sovereign territory hit-test (bbox fast reject + ray cast)
     const [wx, wy] = screenToWorld(sx, sy, w, h, cam);
-    const maxR2 = (hexGrid.meta.hex_r * 1.15) ** 2;
-    let bestHex: HexTile | null = null;
-    let bestHexD2 = maxR2;
-    for (let i = 0; i < hexGrid.tiles.length; i++) {
-      const t = hexGrid.tiles[i];
-      const dx = t.x - wx;
-      if (Math.abs(dx) > hexGrid.meta.hex_r * 1.2) continue;
-      const dy = t.y - wy;
-      const d2 = dx * dx + dy * dy;
-      if (d2 < bestHexD2) {
-        bestHexD2 = d2;
-        bestHex = t;
+    for (let i = 0; i < vectorMap.countries.length; i++) {
+      const vc = vectorMap.countries[i];
+      const [minx, miny, maxx, maxy] = vc.bbox;
+      if (wx < minx || wx > maxx || wy < miny || wy > maxy) continue;
+      for (const ring of vc.rings) {
+        if (pointInRing(wx, wy, ring)) {
+          return { type: 'country' as const, country: vc };
+        }
       }
     }
-    if (bestHex) return { type: 'hex' as const, hex: bestHex };
 
     return null;
   };
@@ -636,6 +719,7 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
     const hit = pickAtPoint(e.clientX, e.clientY);
     hoveredHubRef.current = hit?.type === 'hub' ? hit.hub.id : null;
     hoveredArcRef.current = hit?.type === 'arc' ? hit.arc.id : null;
+    hoveredIsoRef.current = hit?.type === 'country' ? hit.country.iso3 : null;
 
     const canvas = canvasRef.current;
     if (canvas) {
@@ -654,7 +738,6 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
       setHoverInfo({
         screenX: e.clientX,
         screenY: e.clientY,
-        kind: 'hub',
         title: pickText(lang, h.name_zh, h.name_en),
         lines: [
           pickText(lang, h.tagline_zh, h.tagline_en),
@@ -667,40 +750,56 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
       setHoverInfo({
         screenX: e.clientX,
         screenY: e.clientY,
-        kind: 'arc',
         title: pickText(lang, a.title_zh, a.title_en),
         lines: [
           `${ch ? pickText(lang, ch.name_zh, ch.name_en) : a.chain} · ${a.year_span}`,
           pickText(lang, '点击查看迁徙四维驱动拆解', 'Click for 4-factor driver analysis'),
         ],
       });
+    } else if (hit.type === 'power') {
+      const nd = hit.node;
+      setHoverInfo({
+        screenX: e.clientX,
+        screenY: e.clientY,
+        title: `${pickText(lang, 'WRI 真实电厂集群', 'WRI Power Cluster')} (${nd.count} ${pickText(lang, '座', 'plants')})`,
+        lines: [
+          `${pickText(lang, '装机容量', 'Capacity')}: ${nd.mw >= 1000 ? `${(nd.mw / 1000).toFixed(2)} GW` : `${Math.round(nd.mw)} MW`}`,
+          `${pickText(lang, '低碳占比', 'Low-carbon')}: ${nd.clean_pct}% · ${pickText(lang, '煤电占比', 'Coal')}: ${nd.coal_pct}%`,
+        ],
+      });
     } else if (hit.type === 'chokepoint') {
       setHoverInfo({
         screenX: e.clientX,
         screenY: e.clientY,
-        kind: 'chokepoint',
         title: pickText(lang, hit.cp.name_zh, hit.cp.name_en),
         lines: [pickText(lang, hit.cp.share_zh, hit.cp.share_en)],
       });
-    } else if (hit.type === 'hex') {
-      const hx = hit.hex;
-      const country = atlas.countries[hx.iso3];
-      const cName = country ? pickText(lang, country.name_zh, country.name_en) : hx.iso3;
-      const lines = [
-        `${pickText(lang, '地块工业密度', 'Hex Industrial Index')}: ${hx.era_power[eraIndex]}/100`,
-      ];
-      if (hx.pw_mw > 0) {
-        lines.push(
-          `${pickText(lang, '真实电厂装机', 'WRI Power Grid')}: ${hx.pw_mw >= 1000 ? `${(hx.pw_mw / 1000).toFixed(1)} GW` : `${Math.round(hx.pw_mw)} MW`} (${hx.pw_clean_pct}% ${pickText(lang, '低碳', 'clean')})`
-        );
+    } else if (hit.type === 'country') {
+      const vc = hit.country;
+      const prof = atlas.countries[vc.iso3];
+      const title = prof ? `${pickText(lang, prof.name_zh, prof.name_en)} (${vc.iso3})` : `${vc.name} (${vc.iso3})`;
+      const lines: string[] = [];
+      if (prof) {
+        const snap = prof.eras[eraIndex];
+        if (snap?.gdp_pc) {
+          lines.push(
+            `${pickText(lang, `${snap.year} 人均GDP`, `${snap.year} GDP/cap`)}: $${Math.round(snap.gdp_pc).toLocaleString()}`
+          );
+        }
+        if (prof.latest.manf_usd_b != null) {
+          lines.push(
+            `${pickText(lang, '最新制造业增加值', 'Latest Mfg')}: $${prof.latest.manf_usd_b.toLocaleString()}B (${prof.latest.manf_pct ?? '—'}% GDP)`
+          );
+        }
+        if (prof.latest.elec_twh != null) {
+          lines.push(
+            `${pickText(lang, '发电量', 'Electricity')}: ${Math.round(prof.latest.elec_twh).toLocaleString()} TWh (${prof.latest.low_carbon_pct ?? '—'}% ${pickText(lang, '低碳', 'clean')})`
+          );
+        }
+      } else {
+        lines.push(`${pickText(lang, '工业综合指数', 'Industrial Index')}: ${vc.era_power[eraIndex]}/100`);
       }
-      setHoverInfo({
-        screenX: e.clientX,
-        screenY: e.clientY,
-        kind: 'hex',
-        title: `${cName} (${hx.iso3})`,
-        lines,
-      });
+      setHoverInfo({ screenX: e.clientX, screenY: e.clientY, title, lines });
     }
   };
 
@@ -727,7 +826,7 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
     const cam = camRef.current;
     const [wxBefore, wyBefore] = screenToWorld(e.clientX, e.clientY, w, h, cam);
     const factor = e.deltaY < 0 ? 1.18 : 0.85;
-    const nextZoom = Math.max(820, Math.min(8200, cam.zoom * factor));
+    const nextZoom = Math.max(760, Math.min(9500, cam.zoom * factor));
     cam.zoom = nextZoom;
     cam.cx = Math.max(0.05, Math.min(0.95, wxBefore - (e.clientX - w * 0.5) / nextZoom));
     cam.cy = Math.max(0.02, Math.min(0.49, wyBefore - (e.clientY - h * 0.5) / nextZoom));
@@ -737,7 +836,7 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
     targetCamRef.current = {
       cx: camRef.current.cx,
       cy: camRef.current.cy,
-      zoom: Math.max(820, Math.min(8200, camRef.current.zoom * factor)),
+      zoom: Math.max(760, Math.min(9500, camRef.current.zoom * factor)),
     };
   };
 
@@ -745,12 +844,13 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
     <>
       <canvas
         ref={canvasRef}
-        id="indusciv-hex-canvas"
+        id="indusciv-vector-canvas"
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
         onMouseLeave={() => {
           dragRef.current.active = false;
+          hoveredIsoRef.current = null;
           setHoverInfo(null);
         }}
         onWheel={handleWheel}
@@ -781,7 +881,7 @@ export const HexMapCanvas: React.FC<HexMapCanvasProps> = ({
           className="map-tooltip"
           style={{
             left: Math.min(window.innerWidth - 280, hoverInfo.screenX + 14),
-            top: Math.min(window.innerHeight - 130, hoverInfo.screenY + 14),
+            top: Math.min(window.innerHeight - 140, hoverInfo.screenY + 14),
           }}
         >
           <div className="tooltip-title">{hoverInfo.title}</div>

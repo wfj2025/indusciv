@@ -7,13 +7,13 @@ Inspired by Andrej Karpathy's [`usaciv`](https://karpathy.ai/usaciv/) methodolog
 
 ## 核心特性 / Key Features
 
-- **全球六边形战略底座 / Global Hexagonal Backbone**: 5,133 Natural Earth land hexes (188-column pointy-top lattice) with smooth Canvas 2D pan/zoom, biome shading, and coastal detection.
+- **全球矢量战略底座 / Natural Earth 1:50m Vector Backbone**: 206 sovereign territories (967 crisp vector polygons, 22,483 vertices) rendered at 60fps via HiDPI Canvas 2D `Path2D`, with clipped sub-national industrial belt heat halos and country hover telemetry.
 - **真实多源公开数据管线 / Real Public Data Python ETL (`etl/`)**:
-  - **Natural Earth 110m Admin-0**: Global sovereign land polygons & ISO-A3 mapping.
+  - **Natural Earth 50m Admin-0**: High-resolution global sovereign vector boundaries, coastlines & ISO-A3 codes.
   - **Maddison Project Database (via OWID)**: 17,368 country-year real GDP per capita points (1760–2022).
   - **Our World in Data Population**: 48,407 historical population points (1760–2023).
   - **Energy Institute / OWID Energy**: 10,895 country-year primary energy, coal, oil, gas, nuclear, renewables & electricity records (1900–2023).
-  - **WRI Global Power Plant Database v1.3**: 34,742 / 34,934 real power plants (**5,698.3 GW**) spatially aggregated directly onto individual hex tiles.
+  - **WRI Global Power Plant Database v1.3**: 34,934 / 34,934 real power plants (**5,707.0 GW**) aggregated into 3,845 pinpoint spatial energy nodes over the vector continents.
   - **World Bank Open Data API**: 10,277 records across Manufacturing Value Added (`NV.IND.MANF.CD`, `NV.IND.MANF.ZS`), GDP (`NY.GDP.MKTP.CD`), R&D % GDP (`GB.XPD.RSDV.GD.ZS`), and Container Port Traffic (`IS.SHP.GOOD.TU`).
 - **5 大工业时代 × 6 条核心产业迁徙链 / 5 Industrial Epochs × 6 Chains**:
   - Eras: `1760–1850` (Steam & Textiles) → `1850–1945` (Steel, Rail & Electrification) → `1945–1990` (Mass Production & East Asian Flying Geese) → `1990–2015` (Hyper-Globalization & World's Factory) → `2015–2025+` (Clean Tech, Semiconductors & AI Compute).

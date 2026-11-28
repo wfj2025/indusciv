@@ -40,9 +40,9 @@ export const ProvenanceModal: React.FC<ProvenanceModalProps> = ({ audit, lang, o
             }}
           >
             <div className="stat-cell">
-              <div className="stat-cell-label">{pickText(lang, '全球陆地六边形网格', 'Land Hex Tiles')}</div>
+              <div className="stat-cell-label">{pickText(lang, 'Natural Earth 50m 矢量国界', 'Natural Earth 50m Vector')}</div>
               <div className="stat-cell-value tabular">
-                {audit.ingested_counts.natural_earth_land_hexes.toLocaleString()}
+                {audit.ingested_counts.natural_earth_territories} ({audit.ingested_counts.natural_earth_polygons.toLocaleString()} {pickText(lang, '面', 'polys')})
               </div>
             </div>
             <div className="stat-cell">

@@ -186,38 +186,44 @@ export interface AtlasData {
   global_timeline: GlobalTimelinePoint[];
 }
 
-export interface HexTile {
-  idx: number;
-  x: number;
-  y: number;
+export interface VectorCountry {
   iso3: string;
-  biome: number;
-  coastal: number;
-  pw_mw: number;
-  pw_coal: number;
-  pw_clean_pct: number;
+  name: string;
+  bbox: [number, number, number, number];
+  rings: [number, number][][];
   era_power: number[];
   era_rust: number[];
-  era_dom_chain: number[];
+  era_chains: number[][];
+  low_carbon_pct: number | null;
 }
 
-export interface HexGridMeta {
-  cols: number;
-  rows: number;
-  dx: number;
-  dy: number;
-  hex_r: number;
+export interface PowerNode {
+  x: number;
+  y: number;
+  mw: number;
+  clean_pct: number;
+  coal_pct: number;
+  count: number;
+}
+
+export interface VectorMapMeta {
+  source: string;
+  projection: string;
   lat_min: number;
   lat_max: number;
-  land_hex_count: number;
+  territory_count: number;
+  polygon_count: number;
+  vertex_count: number;
   power_plants_total: number;
   power_plants_matched: number;
   power_capacity_gw: number;
+  power_node_count: number;
 }
 
-export interface HexGridData {
-  meta: HexGridMeta;
-  tiles: HexTile[];
+export interface VectorMapData {
+  meta: VectorMapMeta;
+  countries: VectorCountry[];
+  power_nodes: PowerNode[];
 }
 
 export interface PublicSourceMeta {
@@ -233,11 +239,12 @@ export interface AuditReport {
   generated_at_utc: string;
   pipeline_duration_sec: number;
   status: 'PASS' | 'WARN';
-  spatial_backbone: HexGridMeta;
+  spatial_backbone: VectorMapMeta;
   public_sources: Record<string, PublicSourceMeta>;
   ingested_counts: {
-    natural_earth_land_hexes: number;
-    natural_earth_distinct_iso3: number;
+    natural_earth_territories: number;
+    natural_earth_polygons: number;
+    natural_earth_vertices: number;
     owid_maddison_gdp_points: number;
     owid_population_points: number;
     owid_energy_country_years: number;
