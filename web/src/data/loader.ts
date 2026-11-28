@@ -23,7 +23,44 @@ export interface LoadedBundle {
   audit: AuditReport;
 }
 
+declare global {
+  interface Window {
+    __INDUSCIV_BUNDLE__?: {
+      hexGrid: RawHexGridPayload;
+      atlas: AtlasData;
+      audit: AuditReport;
+    };
+  }
+}
+
+function decodeHexGrid(rawHex: RawHexGridPayload): HexGridData {
+  const tiles: HexTile[] = rawHex.hexes.map((row, idx) => ({
+    idx,
+    x: row[0],
+    y: row[1],
+    iso3: row[2],
+    biome: row[3],
+    coastal: row[4],
+    pw_mw: row[5],
+    pw_coal: row[6],
+    pw_clean_pct: row[7],
+    era_power: row[8],
+    era_rust: row[9],
+    era_dom_chain: row[10],
+  }));
+  return { meta: rawHex.meta, tiles };
+}
+
 export async function loadAtlasBundle(): Promise<LoadedBundle> {
+  if (window.__INDUSCIV_BUNDLE__) {
+    const inline = window.__INDUSCIV_BUNDLE__;
+    return {
+      hexGrid: decodeHexGrid(inline.hexGrid),
+      atlas: inline.atlas,
+      audit: inline.audit,
+    };
+  }
+
   const base = import.meta.env.BASE_URL || '/';
   const [hexRes, atlasRes, auditRes] = await Promise.all([
     fetch(`${base}data/hexgrid.json`),
@@ -41,23 +78,8 @@ export async function loadAtlasBundle(): Promise<LoadedBundle> {
     auditRes.json(),
   ])) as [RawHexGridPayload, AtlasData, AuditReport];
 
-  const tiles: HexTile[] = rawHex.hexes.map((row, idx) => ({
-    idx,
-    x: row[0],
-    y: row[1],
-    iso3: row[2],
-    biome: row[3],
-    coastal: row[4],
-    pw_mw: row[5],
-    pw_coal: row[6],
-    pw_clean_pct: row[7],
-    era_power: row[8],
-    era_rust: row[9],
-    era_dom_chain: row[10],
-  }));
-
   return {
-    hexGrid: { meta: rawHex.meta, tiles },
+    hexGrid: decodeHexGrid(rawHex),
     atlas,
     audit,
   };

@@ -1,4 +1,4 @@
-.PHONY: etl etl-cached dev build verify
+.PHONY: etl etl-cached dev build standalone verify
 
 etl:
 	python3 etl/run_pipeline.py
@@ -12,5 +12,8 @@ dev:
 build:
 	cd web && npm run build
 
-verify: etl-cached build
-	@echo "IndusCiv ETL + Frontend production build verified."
+standalone: build
+	python3 etl/build_standalone.py
+
+verify: etl-cached standalone
+	@echo "IndusCiv ETL + Frontend + Standalone HTML verified."
