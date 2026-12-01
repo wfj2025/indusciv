@@ -19,6 +19,18 @@ export const UI_TEXT = {
     zh: 'Natural Earth 1:50m 矢量底图、产业带热力与全部迁徙航线',
     en: 'Natural Earth 1:50m vector map, industrial belts & active migrations',
   },
+  lensTrade: { zh: 'UN Comtrade 双边贸易流', en: 'UN Comtrade Trade Flows' },
+  lensTradeDesc: {
+    zh: '联合国真实 HS 编码双边出口金额（2010 vs 2023，$B 按线宽映射）',
+    en: 'Real UN bilateral HS-code export corridors (2010 vs 2023, width scaled to USD B)',
+  },
+  tradeDossier: { zh: 'UN Comtrade 真实贸易走廊', en: 'UN Comtrade Trade Corridor' },
+  tradeYearLabel: { zh: '贸易年份', en: 'Trade Year' },
+  tradeChainAll: { zh: '全部6大HS产业', en: 'All 6 HS Chains' },
+  tradeMirrorNote: {
+    zh: '注：部分非直报地区（如台湾/孟加拉）采用主要贸易伙伴官方镜像进口数据（Mirror Import）补齐。',
+    en: 'Note: Non-reporting territories (e.g. TWN/BGD) use official partner Mirror Import data.',
+  },
   lensEnergy: { zh: '全球电厂与能源转型', en: 'Power Grid & Energy' },
   lensEnergyDesc: {
     zh: 'WRI 34,934座真实电厂空间节点与煤电/低碳占比',
@@ -99,9 +111,14 @@ export const UI_TEXT = {
       en: 'Live empirical view powered by Maddison GDP (1820–2022), World Bank Manufacturing & OWID Energy',
     },
     tabShares: { zh: '全球份额变迁', en: 'Global Shares' },
+    tabTrade: { zh: 'UN Comtrade 双边贸易', en: 'UN Comtrade Matrix' },
     tabScatter: { zh: '国家散点图', en: 'Economy Scatter' },
     tabEnergy: { zh: '全球电力与低碳', en: 'Power & Clean Grid' },
     tabHubs: { zh: '工业枢纽排行', en: 'Hub Ranking' },
+    tradeHint: {
+      zh: '数据直接采自 UN Comtrade Public v1 API（HS 61+62 服装、HS 72 钢铁、HS 87 汽车、HS 8517+8471 电子/服务器、HS 8542 芯片、HS 8507+8541 锂电光伏）。点击任意走廊直接在地图上高亮追踪。',
+      en: 'Direct empirical flows from UN Comtrade Public v1 API across 6 HS industrial chains (2010 vs 2023). Click any corridor to highlight it on the vector map.',
+    },
     shareMetricManf: { zh: '制造业增加值份额 (World Bank, 2004–2022)', en: 'Manufacturing Value Added Share (World Bank, 2004–2022)' },
     shareMetricGdp: { zh: '实际GDP历史份额 (Maddison, 1820–2022)', en: 'Real GDP Historical Share (Maddison, 1820–2022)' },
     scatterX: { zh: '人均GDP (Maddison 2011 国际美元, 对数轴)', en: 'GDP per Capita (Maddison 2011 int-$, log scale)' },

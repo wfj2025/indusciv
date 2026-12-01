@@ -157,6 +157,140 @@ def load_worldbank(path: Path) -> tuple[dict[str, dict[str, dict[int, float]]], 
     return parsed, raw.get("record_counts", {})
 
 
+# Flagship industrial anchor hub per UN Comtrade tracked economy for crisp map arc routing
+TRADE_ANCHOR_HUB: dict[str, str] = {
+    "CHN": "shanghai_suzhou",
+    "USA": "chicago",
+    "DEU": "ruhr",
+    "JPN": "tokyo_yokohama",
+    "KOR": "seoul_pyeongtaek",
+    "TWN": "hsinchu_tainan",
+    "VNM": "bac_ninh_haiphong",
+    "MEX": "monterrey",
+    "IND": "mumbai_pune",
+    "GBR": "london",
+    "FRA": "lyon_lille",
+    "NLD": "rotterdam",
+    "SGP": "singapore",
+    "MYS": "penang",
+    "THA": "bangkok_rayong",
+    "BGD": "dhaka",
+    "POL": "silesia_prague",
+    "ITA": "milan_turin",
+}
+
+
+def build_comtrade_payload(
+    path: Path,
+    hub_by_id: dict[str, Any],
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Aggregate raw UN Comtrade HS bilateral records into compact 2010 vs 2023 trade corridors."""
+    if not path.exists():
+        return {"corridors": [], "anchors": {}, "hs_labels": {}}, {"raw_records": 0, "corridors": 0}
+
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    records = raw.get("records", [])
+
+    # Deduplicate & sum by (chain, from, to, bucket)
+    agg: dict[tuple[str, str, str], dict[str, Any]] = {}
+    for r in records:
+        key = (r["chain"], r["from"], r["to"])
+        entry = agg.get(key)
+        if entry is None:
+            entry = {
+                "id": f"ct_{r['chain']}_{r['from']}_{r['to']}",
+                "chain": r["chain"],
+                "from": r["from"],
+                "to": r["to"],
+                "usd_2010": 0.0,
+                "usd_2023": 0.0,
+                "y2010": None,
+                "y2023": None,
+                "hs": set(),
+                "mode": r.get("mode", "direct_export"),
+            }
+            agg[key] = entry
+        if r["bucket"] == "modern":
+            entry["usd_2023"] += float(r["usd"])
+            entry["y2023"] = r["year"]
+        else:
+            entry["usd_2010"] += float(r["usd"])
+            entry["y2010"] = r["year"]
+        entry["hs"].add(str(r["hs"]))
+
+    # Keep top ~38 corridors per chain (min $0.4B in either 2010 or 2023)
+    by_chain: dict[str, list[dict[str, Any]]] = {}
+    for entry in agg.values():
+        u10 = round(entry["usd_2010"] / 1e9, 2)
+        u23 = round(entry["usd_2023"] / 1e9, 2)
+        if max(u10, u23) < 0.4:
+            continue
+        pct = round(((u23 - u10) / u10) * 100.0, 1) if u10 >= 0.1 else None
+        by_chain.setdefault(entry["chain"], []).append(
+            {
+                "id": entry["id"],
+                "chain": entry["chain"],
+                "from": entry["from"],
+                "to": entry["to"],
+                "usd_2010_b": u10,
+                "usd_2023_b": u23,
+                "y2010": entry["y2010"] or 2010,
+                "y2023": entry["y2023"] or 2023,
+                "pct_change": pct,
+                "hs": sorted(entry["hs"]),
+                "mode": entry["mode"],
+            }
+        )
+
+    corridors: list[dict[str, Any]] = []
+    chain_totals_2023: dict[str, float] = {}
+    for ch, items in by_chain.items():
+        items.sort(key=lambda x: max(x["usd_2023_b"], x["usd_2010_b"]), reverse=True)
+        top_items = items[:38]
+        corridors.extend(top_items)
+        chain_totals_2023[ch] = round(sum(x["usd_2023_b"] for x in items), 1)
+
+    corridors.sort(key=lambda x: x["usd_2023_b"], reverse=True)
+
+    anchors: dict[str, Any] = {}
+    for iso3, hid in TRADE_ANCHOR_HUB.items():
+        h = hub_by_id.get(hid)
+        if not h:
+            continue
+        exp_23 = round(sum(c["usd_2023_b"] for c in corridors if c["from"] == iso3), 1)
+        imp_23 = round(sum(c["usd_2023_b"] for c in corridors if c["to"] == iso3), 1)
+        anchors[iso3] = {
+            "hub_id": hid,
+            "x": h["x"],
+            "y": h["y"],
+            "exp_2023_b": exp_23,
+            "imp_2023_b": imp_23,
+        }
+
+    hs_labels = {
+        "textiles": {"code": "HS 61+62", "zh": "针织与梭织服装", "en": "Apparel & Clothing"},
+        "steel_ship": {"code": "HS 72", "zh": "钢铁制品", "en": "Iron & Steel"},
+        "automotive": {"code": "HS 87", "zh": "汽车及核心零部件", "en": "Vehicles & Auto Parts"},
+        "electronics": {"code": "HS 8517+8471", "zh": "智能手机、通信与计算机/AI服务器", "en": "Phones, Telecom & Computers/Servers"},
+        "semiconductors": {"code": "HS 8542", "zh": "集成电路与芯片", "en": "Electronic Integrated Circuits"},
+        "cleantech_ai": {"code": "HS 8507+8541", "zh": "锂离子动力电池与光伏组件", "en": "Li-ion Batteries & Solar PV"},
+    }
+
+    payload = {
+        "fetched_at_utc": raw.get("fetched_at_utc"),
+        "hs_labels": hs_labels,
+        "anchors": anchors,
+        "corridors": corridors,
+    }
+    stats = {
+        "raw_records": len(records),
+        "corridors_published": len(corridors),
+        "economies_covered": len(anchors),
+        "chain_totals_2023_b": chain_totals_2023,
+    }
+    return payload, stats
+
+
 def build_country_profiles(
     maddison: dict[str, dict[int, float]],
     population: dict[str, dict[int, float]],
@@ -467,6 +601,11 @@ def reconcile_all() -> dict[str, Any]:
         ye = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else ERAS[arc["era"]]["year_end"]
         arcs_out.append({**arc, "year_start": ys, "year_end": ye})
 
+    comtrade_payload, comtrade_stats = build_comtrade_payload(
+        RAW_DIR / "un_comtrade_bilateral.json",
+        hub_by_id,
+    )
+
     countries_with_wb_manf = sorted(
         iso for iso, p in country_profiles.items() if p["latest"]["manf_usd_b"] is not None
     )
@@ -490,6 +629,8 @@ def reconcile_all() -> dict[str, Any]:
             "wri_power_plants_matched": vec_meta["power_plants_matched"],
             "wri_power_capacity_gw": vec_meta["power_capacity_gw"],
             "worldbank_records": wb_counts,
+            "un_comtrade_records": comtrade_stats["raw_records"],
+            "un_comtrade_corridors": comtrade_stats["corridors_published"],
         },
         "atlas_coverage": {
             "eras": len(ERAS),
@@ -503,6 +644,7 @@ def reconcile_all() -> dict[str, Any]:
             "tracked_economies": len(country_profiles),
             "economies_with_worldbank_manf": len(countries_with_wb_manf),
             "economies_without_worldbank_manf": countries_missing_wb_manf,
+            "comtrade_summary": comtrade_stats,
         },
         "integrity_checks": {
             "arc_reference_errors": arc_errors,
@@ -511,13 +653,13 @@ def reconcile_all() -> dict[str, Any]:
                 "official_statistics_en": (
                     "Natural Earth 1:50m Admin-0 vector boundaries, Country GDP per capita (1760–2022 Maddison), "
                     "Population (1760–2023 OWID), Energy & Electricity (1900–2023 Energy Institute/OWID), "
-                    "Manufacturing Value Added, R&D & Port TEU (1960–2024 World Bank), and 34,900+ Power Plants (WRI) "
-                    "are ingested directly from public empirical datasets."
+                    "Manufacturing Value Added, R&D & Port TEU (1960–2024 World Bank), 34,900+ Power Plants (WRI), "
+                    "and UN Comtrade bilateral HS-code export/mirror trade flows (2010 vs 2023) are ingested directly from public empirical datasets."
                 ),
                 "official_statistics_zh": (
                     "Natural Earth 1:50m 全球矢量国界底图、国家级历史人均GDP（1760–2022 Maddison）、历史人口（OWID）、"
-                    "能源与电力结构（1900–2023 Energy Institute/OWID）、制造业增加值/研发投入/港口吞吐量（1960–2024 世界银行）"
-                    "及全球3.5万座发电厂坐标（WRI）均直接由公开权威数据源自动化采集。"
+                    "能源与电力结构（1900–2023 Energy Institute/OWID）、制造业增加值/研发投入/港口吞吐量（1960–2024 世界银行）、"
+                    "全球3.5万座发电厂坐标（WRI）及 UN Comtrade 双边 HS 编码真实贸易流（2010 vs 2023）均直接由公开权威数据源自动化采集。"
                 ),
                 "historical_reconstruction_en": (
                     "Sub-national city lifecycle states (emerging/peak/rust/reborn), Civilization district badges, "
@@ -538,7 +680,6 @@ def reconcile_all() -> dict[str, Any]:
     audit_web_path = WEB_PUBLIC_DATA_DIR / "audit_report.json"
     audit_root_path = DATA_DIR / "audit_report.json"
 
-    # Remove legacy hexgrid.json if present
     legacy_hex = WEB_PUBLIC_DATA_DIR / "hexgrid.json"
     if legacy_hex.exists():
         legacy_hex.unlink()
@@ -557,6 +698,7 @@ def reconcile_all() -> dict[str, Any]:
         "routes": routes_out,
         "countries": country_profiles,
         "global_timeline": global_timeline,
+        "comtrade": comtrade_payload,
     }
 
     vec_out_path.write_text(json.dumps(vec_payload, separators=(",", ":")), encoding="utf-8")

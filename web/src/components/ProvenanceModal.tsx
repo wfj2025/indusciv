@@ -67,6 +67,12 @@ export const ProvenanceModal: React.FC<ProvenanceModalProps> = ({ audit, lang, o
               </div>
             </div>
             <div className="stat-cell">
+              <div className="stat-cell-label">{pickText(lang, 'UN Comtrade 双边贸易流', 'UN Comtrade Trade Flows')}</div>
+              <div className="stat-cell-value tabular">
+                {(audit.ingested_counts.un_comtrade_records ?? 0).toLocaleString()} ({audit.ingested_counts.un_comtrade_corridors ?? 0} {pickText(lang, '走廊', 'arcs')})
+              </div>
+            </div>
+            <div className="stat-cell">
               <div className="stat-cell-label">{pickText(lang, '工业枢纽 / 迁徙弧线', 'Hubs / Migration Arcs')}</div>
               <div className="stat-cell-value tabular">
                 {audit.atlas_coverage.industrial_hubs} / {audit.atlas_coverage.migration_arcs}

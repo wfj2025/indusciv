@@ -10,6 +10,7 @@ from typing import Any
 import requests
 
 from config import PUBLIC_SOURCES, RAW_DIR, WB_COUNTRIES, WB_INDICATORS
+from fetch_comtrade import fetch_comtrade_bilateral
 
 HEADERS = {"User-Agent": "IndusCiv-ETL/1.0 (Global Industrial Civilization Atlas)"}
 
@@ -114,6 +115,8 @@ def fetch_all(force: bool = False) -> dict[str, Any]:
         print(f"[Fetch] {info['name']} -> {dest.name}")
         if key == "worldbank_indicators":
             report[key] = fetch_worldbank_indicators(dest, force=force)
+        elif key == "un_comtrade_bilateral":
+            report[key] = fetch_comtrade_bilateral(dest, force=force)
         else:
             report[key] = download_file(info["url"], dest, force=force)
         print(f"  -> {report[key]['status']} ({report[key]['bytes'] / 1024:.1f} KB)")

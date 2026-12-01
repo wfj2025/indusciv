@@ -15,12 +15,13 @@ Inspired by Andrej Karpathy's [`usaciv`](https://karpathy.ai/usaciv/) methodolog
   - **Energy Institute / OWID Energy**: 10,895 country-year primary energy, coal, oil, gas, nuclear, renewables & electricity records (1900–2023).
   - **WRI Global Power Plant Database v1.3**: 34,934 / 34,934 real power plants (**5,707.0 GW**) aggregated into 3,845 pinpoint spatial energy nodes over the vector continents.
   - **World Bank Open Data API**: 10,277 records across Manufacturing Value Added (`NV.IND.MANF.CD`, `NV.IND.MANF.ZS`), GDP (`NY.GDP.MKTP.CD`), R&D % GDP (`GB.XPD.RSDV.GD.ZS`), and Container Port Traffic (`IS.SHP.GOOD.TU`).
+  - **UN Comtrade Public v1 API**: 4,983 real bilateral HS-code trade records (2010 vs 2023) across 18 core industrial economies covering HS `61+62`, `72`, `87`, `8517+8471`, `8542`, and `8507+8541` (228 bilateral corridors + mirror-import coverage for TWN/BGD).
 - **5 大工业时代 × 6 条核心产业迁徙链 / 5 Industrial Epochs × 6 Chains**:
   - Eras: `1760–1850` (Steam & Textiles) → `1850–1945` (Steel, Rail & Electrification) → `1945–1990` (Mass Production & East Asian Flying Geese) → `1990–2015` (Hyper-Globalization & World's Factory) → `2015–2025+` (Clean Tech, Semiconductors & AI Compute).
   - Chains: Textiles & Apparel · Steel & Shipbuilding · Automotive & EVs · Consumer Electronics · Semiconductors · Clean Energy & AI Compute.
   - **82 Flagship Industrial Hubs** · **53 Animated Migration Arcs** with 4-factor driver decomposition · **20 Industrial Wonders** · **6 Maritime Chokepoints & Trunk Corridors**.
 - **交互视图 / Interactive Views**:
-  - 11 tactical lenses (`Overview`, `WRI Power Grid & Energy`, `World Bank R&D & Tech Frontier`, `Rust Belt & Reinvention`, `Maritime Arteries`, plus 6 dedicated industrial chain lenses) + **Focus Map (`F`)** theater mode.
+  - 12 tactical lenses (`Overview`, `UN Comtrade Bilateral Trade Flows (2010 vs 2023)`, `WRI Power Grid & Energy`, `World Bank R&D & Tech Frontier`, `Rust Belt & Reinvention`, `Maritime Arteries`, plus 6 dedicated industrial chain lenses) + **Focus Map (`F`)** theater mode.
   - **Continuous Year Scrubber (1760–2025)** with `1x/2x` documentary playback & chronological migration reveal.
   - Civilization-style **City / Hub View** & **Dual-Hub Comparator** (overlaid 260-year trajectory SVG, side-by-side 5-yield bars, 1-click classic matchups like Detroit vs. Shenzhen, and live World Bank/Maddison/OWID national benchmarks).
   - **Migration Advisor** (4-factor decomposition: Labor Cost, Energy/Tech, Logistics, Geopolitics).

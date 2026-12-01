@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import { LIFECYCLE_LABELS, UI_TEXT, pickText } from '../i18n/translations';
-import type { AtlasData, IndustrialHub, Lang } from '../types/atlas';
+import type { AtlasData, ChainId, ComtradeCorridor, IndustrialHub, Lang } from '../types/atlas';
 
 interface ExplorerModalProps {
   atlas: AtlasData;
@@ -9,6 +9,7 @@ interface ExplorerModalProps {
   lang: Lang;
   onClose: () => void;
   onJumpToHub: (hub: IndustrialHub) => void;
+  onInspectTrade: (corridor: ComtradeCorridor) => void;
 }
 
 const POWER_COLORS: Record<string, { color: string; zh: string; en: string }> = {
@@ -32,9 +33,11 @@ export const ExplorerModal: React.FC<ExplorerModalProps> = ({
   lang,
   onClose,
   onJumpToHub,
+  onInspectTrade,
 }) => {
-  const [tab, setTab] = useState<'shares' | 'scatter' | 'energy' | 'hubs'>('shares');
+  const [tab, setTab] = useState<'shares' | 'trade' | 'scatter' | 'energy' | 'hubs'>('shares');
   const [shareMode, setShareMode] = useState<'manf' | 'gdp'>('manf');
+  const [tradeFilter, setTradeFilter] = useState<'all' | ChainId>('all');
   const [sortCol, setSortCol] = useState<'power' | 'production' | 'science' | 'gold'>('power');
 
   const energyRows = useMemo(() => {
@@ -357,6 +360,109 @@ export const ExplorerModal: React.FC<ExplorerModalProps> = ({
     );
   };
 
+  const renderTradeMatrix = () => {
+    const corridors = (atlas.comtrade?.corridors ?? [])
+      .filter((c) => tradeFilter === 'all' || c.chain === tradeFilter)
+      .slice(0, 50);
+    const chainMap = new Map(atlas.chains.map((c) => [c.id, c]));
+
+    return (
+      <div>
+        <p style={{ margin: '0 0 12px', fontSize: 12, color: '#9ba8b6' }}>
+          {UI_TEXT.explorer.tradeHint[lang]}
+        </p>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
+          <button
+            className={`btn-editorial ${tradeFilter === 'all' ? 'active' : ''}`}
+            style={{ height: 28, fontSize: 11.5 }}
+            onClick={() => setTradeFilter('all')}
+          >
+            {UI_TEXT.tradeChainAll[lang]}
+          </button>
+          {atlas.chains.map((ch) => {
+            const hs = atlas.comtrade?.hs_labels[ch.id]?.code ?? '';
+            return (
+              <button
+                key={ch.id}
+                className={`btn-editorial ${tradeFilter === ch.id ? 'active' : ''}`}
+                style={{ height: 28, fontSize: 11.5 }}
+                onClick={() => setTradeFilter(ch.id)}
+              >
+                <span className="lens-swatch" style={{ background: ch.color }} />
+                {pickText(lang, ch.short_zh, ch.short_en)} ({hs})
+              </button>
+            );
+          })}
+        </div>
+
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>{pickText(lang, '出口方 → 进口方', 'Exporter → Importer')}</th>
+              <th>{pickText(lang, '产业链 / HS 编码', 'Chain / HS')}</th>
+              <th>2010 ($B)</th>
+              <th>2023 ($B)</th>
+              <th>{pickText(lang, '13年变化', '2010→2023 Δ')}</th>
+              <th>{pickText(lang, '统计口径', 'Source')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {corridors.map((tr) => {
+              const fc = atlas.countries[tr.from];
+              const tc = atlas.countries[tr.to];
+              const ch = chainMap.get(tr.chain);
+              const hs = atlas.comtrade?.hs_labels[tr.chain];
+              return (
+                <tr
+                  key={tr.id}
+                  onClick={() => {
+                    onInspectTrade(tr);
+                    onClose();
+                  }}
+                >
+                  <td style={{ fontWeight: 600 }}>
+                    {fc ? pickText(lang, fc.name_zh, fc.name_en) : tr.from} →{' '}
+                    {tc ? pickText(lang, tc.name_zh, tc.name_en) : tr.to}
+                  </td>
+                  <td>
+                    <span style={{ color: ch?.color, fontWeight: 600 }}>
+                      {ch ? pickText(lang, ch.short_zh, ch.short_en) : tr.chain}
+                    </span>{' '}
+                    <span className="tabular" style={{ fontSize: 11, color: '#687686' }}>
+                      {hs?.code}
+                    </span>
+                  </td>
+                  <td className="tabular" style={{ color: '#9ba8b6' }}>
+                    ${tr.usd_2010_b.toFixed(1)}B
+                  </td>
+                  <td className="tabular" style={{ fontWeight: 600 }}>
+                    ${tr.usd_2023_b.toFixed(1)}B
+                  </td>
+                  <td
+                    className="tabular"
+                    style={{
+                      color:
+                        tr.pct_change == null
+                          ? '#9ba8b6'
+                          : tr.pct_change >= 0
+                            ? '#3ba57a'
+                            : '#e04f44',
+                    }}
+                  >
+                    {tr.pct_change != null ? `${tr.pct_change >= 0 ? '+' : ''}${tr.pct_change}%` : '—'}
+                  </td>
+                  <td style={{ fontSize: 11, color: '#687686' }}>
+                    {tr.mode === 'mirror_import' ? 'Mirror' : 'Direct'}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    );
+  };
+
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
@@ -380,6 +486,13 @@ export const ExplorerModal: React.FC<ExplorerModalProps> = ({
               {UI_TEXT.explorer.tabShares[lang]}
             </button>
             <button
+              id="explorer-tab-trade"
+              className={`btn-editorial ${tab === 'trade' ? 'active' : ''}`}
+              onClick={() => setTab('trade')}
+            >
+              {UI_TEXT.explorer.tabTrade[lang]}
+            </button>
+            <button
               className={`btn-editorial ${tab === 'scatter' ? 'active' : ''}`}
               onClick={() => setTab('scatter')}
             >
@@ -401,6 +514,7 @@ export const ExplorerModal: React.FC<ExplorerModalProps> = ({
           </div>
 
           {tab === 'shares' && renderSharesChart()}
+          {tab === 'trade' && renderTradeMatrix()}
           {tab === 'scatter' && renderScatter()}
           {tab === 'energy' && renderEnergyChart()}
 

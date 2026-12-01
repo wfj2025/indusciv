@@ -10,6 +10,8 @@ import {
 } from '../i18n/translations';
 import type {
   AtlasData,
+  ChainId,
+  ComtradeCorridor,
   IndustrialHub,
   Lang,
   LensId,
@@ -23,14 +25,18 @@ interface RightDrawerProps {
   lens: LensId;
   lang: Lang;
   cumulativeTrails: boolean;
+  tradeYear: 2010 | 2023;
+  tradeChainFilter: 'all' | ChainId;
   selectedHub: IndustrialHub | null;
   compareHub: IndustrialHub | null;
   selectedArc: MigrationArc | null;
+  selectedTrade: ComtradeCorridor | null;
   onCloseSelection: () => void;
   onSelectEra: (idx: number) => void;
   onSelectHub: (hubId: string) => void;
   onSelectCompareHub: (hubId: string | null) => void;
   onSelectArc: (arcId: string) => void;
+  onSelectTrade: (tradeId: string | null) => void;
   onFlyToHub: (hub: IndustrialHub) => void;
 }
 
@@ -48,14 +54,18 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
   lens,
   lang,
   cumulativeTrails,
+  tradeYear,
+  tradeChainFilter,
   selectedHub,
   compareHub,
   selectedArc,
+  selectedTrade,
   onCloseSelection,
   onSelectEra,
   onSelectHub,
   onSelectCompareHub,
   onSelectArc,
+  onSelectTrade,
   onFlyToHub,
 }) => {
   const hubMap = new Map(atlas.hubs.map((h) => [h.id, h]));
@@ -64,6 +74,163 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
 
   const shortName = (h: IndustrialHub) =>
     pickText(lang, h.name_zh, h.name_en).split('（')[0].split(' (')[0];
+
+  // ==================== 0. UN COMTRADE TRADE CORRIDOR DOSSIER ====================
+  if (selectedTrade && atlas.comtrade) {
+    const fromC = atlas.countries[selectedTrade.from];
+    const toC = atlas.countries[selectedTrade.to];
+    const ch = chainMap.get(selectedTrade.chain);
+    const hsMeta = atlas.comtrade.hs_labels[selectedTrade.chain];
+    const fName = fromC ? pickText(lang, fromC.name_zh, fromC.name_en) : selectedTrade.from;
+    const tName = toC ? pickText(lang, toC.name_zh, toC.name_en) : selectedTrade.to;
+    const maxV = Math.max(selectedTrade.usd_2010_b, selectedTrade.usd_2023_b, 1);
+
+    const fromHubId = atlas.comtrade.anchors[selectedTrade.from]?.hub_id;
+    const toHubId = atlas.comtrade.anchors[selectedTrade.to]?.hub_id;
+    const fromHub = fromHubId ? hubMap.get(fromHubId) : null;
+    const toHub = toHubId ? hubMap.get(toHubId) : null;
+
+    const peerCorridors = atlas.comtrade.corridors
+      .filter((c) => c.id !== selectedTrade.id && c.chain === selectedTrade.chain && (c.from === selectedTrade.from || c.to === selectedTrade.to))
+      .slice(0, 6);
+
+    return (
+      <aside className="right-drawer" aria-label="UN Comtrade Trade Corridor">
+        <div className="drawer-header">
+          <div>
+            <div className="drawer-kicker" style={{ color: ch?.color ?? '#e04f44' }}>
+              {UI_TEXT.tradeDossier[lang]} · {hsMeta?.code ?? selectedTrade.hs.join('+')}
+            </div>
+            <h2 className="drawer-title">
+              {fName} → {tName}
+            </h2>
+            <p className="drawer-subtitle">
+              {hsMeta ? pickText(lang, hsMeta.zh, hsMeta.en) : selectedTrade.chain}
+            </p>
+          </div>
+          <button className="icon-close-btn" onClick={onCloseSelection} aria-label="Close">
+            <X size={15} />
+          </button>
+        </div>
+
+        <div className="drawer-section" style={{ borderTop: 'none', paddingTop: 6 }}>
+          <div className="stat-grid">
+            <div className="stat-cell">
+              <div className="stat-cell-label">{selectedTrade.y2023} {pickText(lang, '双边出口额', 'Export Value')}</div>
+              <div className="stat-cell-value tabular" style={{ color: ch?.color ?? '#e2b144' }}>
+                ${selectedTrade.usd_2023_b.toLocaleString()}B
+              </div>
+            </div>
+            <div className="stat-cell">
+              <div className="stat-cell-label">{selectedTrade.y2010} → {selectedTrade.y2023} {pickText(lang, '增幅', 'Change')}</div>
+              <div
+                className="stat-cell-value tabular"
+                style={{
+                  color:
+                    selectedTrade.pct_change == null
+                      ? '#9ba8b6'
+                      : selectedTrade.pct_change >= 0
+                        ? '#3ba57a'
+                        : '#e04f44',
+                }}
+              >
+                {selectedTrade.pct_change != null
+                  ? `${selectedTrade.pct_change >= 0 ? '+' : ''}${selectedTrade.pct_change}%`
+                  : 'New'}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* 2010 vs 2023 Visual Bar Comparison */}
+        <div className="drawer-section">
+          <div className="drawer-section-label">
+            {pickText(lang, '2010 vs 2023 实证出口规模对比 (UN Comtrade)', '2010 vs 2023 Empirical Scale (UN Comtrade)')}
+          </div>
+          <div className="yield-row" style={{ gridTemplateColumns: '52px 1fr 64px' }}>
+            <span className="yield-name tabular">{selectedTrade.y2010}</span>
+            <div className="bar-track" style={{ height: 9 }}>
+              <div
+                className="bar-fill"
+                style={{ width: `${(selectedTrade.usd_2010_b / maxV) * 100}%`, background: '#687686' }}
+              />
+            </div>
+            <span className="yield-val tabular">${selectedTrade.usd_2010_b}B</span>
+          </div>
+          <div className="yield-row" style={{ gridTemplateColumns: '52px 1fr 64px' }}>
+            <span className="yield-name tabular">{selectedTrade.y2023}</span>
+            <div className="bar-track" style={{ height: 9 }}>
+              <div
+                className="bar-fill"
+                style={{ width: `${(selectedTrade.usd_2023_b / maxV) * 100}%`, background: ch?.color ?? '#e2b144' }}
+              />
+            </div>
+            <span className="yield-val tabular">${selectedTrade.usd_2023_b}B</span>
+          </div>
+          <div style={{ marginTop: 8, fontSize: 11, color: '#687686' }}>
+            {pickText(lang, 'HS 编码', 'HS Codes')}: <span className="tabular">{selectedTrade.hs.join(', ')}</span> ·{' '}
+            {selectedTrade.mode === 'mirror_import'
+              ? pickText(lang, '镜像进口数据 (Mirror Import)', 'Mirror Import Record')
+              : pickText(lang, '官方直报出口 (Direct Export)', 'Direct Export Filing')}
+          </div>
+        </div>
+
+        {fromHub && toHub && (
+          <div className="drawer-section">
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button
+                className="btn-editorial"
+                onClick={() => {
+                  onSelectTrade(null);
+                  onSelectHub(fromHub.id);
+                  onFlyToHub(fromHub);
+                }}
+              >
+                <Compass size={13} />
+                {shortName(fromHub)}
+              </button>
+              <button
+                className="btn-editorial"
+                onClick={() => {
+                  onSelectTrade(null);
+                  onSelectHub(toHub.id);
+                  onFlyToHub(toHub);
+                }}
+              >
+                <Compass size={13} />
+                {shortName(toHub)}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {peerCorridors.length > 0 && (
+          <div className="drawer-section">
+            <div className="drawer-section-label">
+              {pickText(lang, '同产业链关联走廊', 'Related HS Trade Corridors')}
+            </div>
+            {peerCorridors.map((pc) => {
+              const fc = atlas.countries[pc.from];
+              const tc = atlas.countries[pc.to];
+              return (
+                <button key={pc.id} className="flow-link-btn" onClick={() => onSelectTrade(pc.id)}>
+                  <div className="flow-link-top">
+                    <span>
+                      {fc ? pickText(lang, fc.name_zh, fc.name_en) : pc.from} →{' '}
+                      {tc ? pickText(lang, tc.name_zh, tc.name_en) : pc.to}
+                    </span>
+                    <span className="tabular" style={{ color: '#e2b144' }}>
+                      ${pc.usd_2023_b}B
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </aside>
+    );
+  }
 
   // ==================== 1. DUAL-HUB COMPARISON VIEW ====================
   if (selectedHub && compareHub) {
@@ -540,7 +707,67 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
     );
   }
 
-  // ==================== 4. DEFAULT EPOCH BRIEFING + CLASSIC MATCHUPS ====================
+  // ==================== 4. UN COMTRADE TRADE LENS FEED ====================
+  if (lens === 'trade' && atlas.comtrade) {
+    const ranked = atlas.comtrade.corridors
+      .filter((c) => tradeChainFilter === 'all' || c.chain === tradeChainFilter)
+      .sort((a, b) =>
+        tradeYear === 2023 ? b.usd_2023_b - a.usd_2023_b : b.usd_2010_b - a.usd_2010_b
+      )
+      .slice(0, 18);
+
+    return (
+      <aside className="right-drawer" aria-label="UN Comtrade Trade Feed">
+        <div className="drawer-header">
+          <div>
+            <div className="drawer-kicker" style={{ color: '#e04f44' }}>
+              UN COMTRADE PUBLIC API · {tradeYear}
+            </div>
+            <h2 className="drawer-title">{UI_TEXT.lensTrade[lang]}</h2>
+            <p className="drawer-subtitle">{UI_TEXT.lensTradeDesc[lang]}</p>
+          </div>
+        </div>
+
+        <div className="drawer-section" style={{ borderTop: 'none', paddingTop: 6 }}>
+          <div className="drawer-section-label">
+            {pickText(lang, `TOP ${ranked.length} 真实双边贸易走廊 (${tradeYear})`, `Top ${ranked.length} Bilateral Corridors (${tradeYear})`)}
+          </div>
+          {ranked.map((tr) => {
+            const ch = chainMap.get(tr.chain);
+            const hs = atlas.comtrade?.hs_labels[tr.chain];
+            const fc = atlas.countries[tr.from];
+            const tc = atlas.countries[tr.to];
+            const val = tradeYear === 2023 ? tr.usd_2023_b : tr.usd_2010_b;
+            return (
+              <button key={tr.id} className="flow-link-btn" onClick={() => onSelectTrade(tr.id)}>
+                <div className="flow-link-top">
+                  <span style={{ color: ch?.color, fontWeight: 600 }}>
+                    {ch ? pickText(lang, ch.short_zh, ch.short_en) : tr.chain} · {hs?.code}
+                  </span>
+                  <span className="tabular" style={{ color: '#edeae4', fontWeight: 600 }}>
+                    ${val}B
+                  </span>
+                </div>
+                <div className="flow-link-title">
+                  {fc ? pickText(lang, fc.name_zh, fc.name_en) : tr.from} →{' '}
+                  {tc ? pickText(lang, tc.name_zh, tc.name_en) : tr.to}
+                </div>
+                <div style={{ fontSize: 11, color: '#9ba8b6' }} className="tabular">
+                  {tr.y2010}: ${tr.usd_2010_b}B → {tr.y2023}: ${tr.usd_2023_b}B
+                  {tr.pct_change != null ? ` (${tr.pct_change >= 0 ? '+' : ''}${tr.pct_change}%)` : ''}
+                </div>
+              </button>
+            );
+          })}
+          <p style={{ marginTop: 8, fontSize: 10.5, color: '#687686', lineHeight: 1.45 }}>
+            {UI_TEXT.tradeMirrorNote[lang]}
+          </p>
+        </div>
+      </aside>
+    );
+  }
+
+  // ==================== 5. DEFAULT EPOCH BRIEFING + CLASSIC MATCHUPS ====================
   const activeChainId = lens.startsWith('chain:') ? lens.slice(6) : null;
   const feedArcs = atlas.arcs.filter((arc) => {
     if (activeChainId && arc.chain !== activeChainId) return false;

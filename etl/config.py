@@ -261,6 +261,14 @@ PUBLIC_SOURCES = {
         "license": "CC BY 4.0",
         "coverage": "NV.IND.MANF.CD, NV.IND.MANF.ZS, NY.GDP.MKTP.CD, GB.XPD.RSDV.GD.ZS, IS.SHP.GOOD.TU",
     },
+    "un_comtrade_bilateral": {
+        "name": "UN Comtrade Public v1 — Bilateral HS Commodity Trade Flows (2010 vs 2023)",
+        "provider": "United Nations Statistics Division (UNSD)",
+        "url": "https://comtradeapi.un.org/public/v1/preview/C/A/HS",
+        "filename": "un_comtrade_bilateral.json",
+        "license": "UN Open Data",
+        "coverage": "Real bilateral exports across 18 core industrial economies for HS 61/62, 72, 87, 8517/8471, 8542 & 8507/8541",
+    },
 }
 
 # Hex grid spatial resolution (projected width in hex units)

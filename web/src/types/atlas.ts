@@ -12,6 +12,7 @@ export type ChainId =
 
 export type LensId =
   | 'overview'
+  | 'trade'
   | 'energy'
   | 'rd'
   | 'rust'
@@ -178,6 +179,35 @@ export interface GlobalTimelinePoint {
   manf_shares: Record<string, number>;
 }
 
+export interface ComtradeCorridor {
+  id: string;
+  chain: ChainId;
+  from: string;
+  to: string;
+  usd_2010_b: number;
+  usd_2023_b: number;
+  y2010: number;
+  y2023: number;
+  pct_change: number | null;
+  hs: string[];
+  mode: 'direct_export' | 'mirror_import';
+}
+
+export interface ComtradeAnchor {
+  hub_id: string;
+  x: number;
+  y: number;
+  exp_2023_b: number;
+  imp_2023_b: number;
+}
+
+export interface ComtradePayload {
+  fetched_at_utc?: string;
+  hs_labels: Record<string, { code: string; zh: string; en: string }>;
+  anchors: Record<string, ComtradeAnchor>;
+  corridors: ComtradeCorridor[];
+}
+
 export interface AtlasData {
   eras: EraDef[];
   chains: ChainDef[];
@@ -187,6 +217,7 @@ export interface AtlasData {
   routes: MaritimeRoute[];
   countries: Record<string, CountryProfile>;
   global_timeline: GlobalTimelinePoint[];
+  comtrade?: ComtradePayload;
 }
 
 export interface VectorCountry {
@@ -255,6 +286,8 @@ export interface AuditReport {
     wri_power_plants_matched: number;
     wri_power_capacity_gw: number;
     worldbank_records: Record<string, number>;
+    un_comtrade_records?: number;
+    un_comtrade_corridors?: number;
   };
   atlas_coverage: {
     eras: number;

@@ -1,7 +1,7 @@
 import React from 'react';
-import { Anchor, Cpu, Flame, Globe2, Zap } from 'lucide-react';
+import { Anchor, ArrowLeftRight, Cpu, Flame, Globe2, Zap } from 'lucide-react';
 import { LIFECYCLE_LABELS, UI_TEXT, pickText } from '../i18n/translations';
-import type { AtlasData, Lang, LensId } from '../types/atlas';
+import type { AtlasData, ChainId, Lang, LensId } from '../types/atlas';
 
 interface LensRailProps {
   atlas: AtlasData;
@@ -10,7 +10,11 @@ interface LensRailProps {
   lens: LensId;
   lang: Lang;
   cumulativeTrails: boolean;
+  tradeYear: 2010 | 2023;
+  tradeChainFilter: 'all' | ChainId;
   onSelectLens: (lens: LensId) => void;
+  onChangeTradeYear: (year: 2010 | 2023) => void;
+  onChangeTradeChain: (chain: 'all' | ChainId) => void;
 }
 
 export const LensRail: React.FC<LensRailProps> = ({
@@ -20,7 +24,11 @@ export const LensRail: React.FC<LensRailProps> = ({
   lens,
   lang,
   cumulativeTrails,
+  tradeYear,
+  tradeChainFilter,
   onSelectLens,
+  onChangeTradeYear,
+  onChangeTradeChain,
 }) => {
   const arcCountForChain = (chainId: string) =>
     atlas.arcs.filter((a) => {
@@ -36,6 +44,12 @@ export const LensRail: React.FC<LensRailProps> = ({
       label: UI_TEXT.lensOverview[lang],
       icon: <Globe2 size={14} color="#e2b144" />,
       desc: UI_TEXT.lensOverviewDesc[lang],
+    },
+    {
+      id: 'trade',
+      label: UI_TEXT.lensTrade[lang],
+      icon: <ArrowLeftRight size={14} color="#e04f44" />,
+      desc: UI_TEXT.lensTradeDesc[lang],
     },
     {
       id: 'energy',
@@ -85,6 +99,61 @@ export const LensRail: React.FC<LensRailProps> = ({
         ))}
       </div>
 
+      {/* Inline UN Comtrade Year & HS Filter when Trade lens is active */}
+      {lens === 'trade' && (
+        <div
+          style={{
+            marginBottom: 12,
+            padding: '8px 9px',
+            borderRadius: 5,
+            background: '#16202b',
+            border: '1px solid rgba(226,232,240,0.12)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 7 }}>
+            <span style={{ fontSize: 10.5, color: '#9ba8b6', fontWeight: 600 }}>
+              {UI_TEXT.tradeYearLabel[lang]}
+            </span>
+            <div className="lang-toggle" style={{ height: 24 }}>
+              <button
+                id="trade-year-2010"
+                className={tradeYear === 2010 ? 'active' : ''}
+                style={{ fontSize: 11, padding: '0 7px' }}
+                onClick={() => onChangeTradeYear(2010)}
+              >
+                2010
+              </button>
+              <button
+                id="trade-year-2023"
+                className={tradeYear === 2023 ? 'active' : ''}
+                style={{ fontSize: 11, padding: '0 7px' }}
+                onClick={() => onChangeTradeYear(2023)}
+              >
+                2023
+              </button>
+            </div>
+          </div>
+
+          <select
+            id="trade-chain-select"
+            className="compare-select"
+            style={{ height: 28, fontSize: 11.5 }}
+            value={tradeChainFilter}
+            onChange={(e) => onChangeTradeChain(e.target.value as 'all' | ChainId)}
+          >
+            <option value="all">{UI_TEXT.tradeChainAll[lang]}</option>
+            {atlas.chains.map((ch) => {
+              const hs = atlas.comtrade?.hs_labels[ch.id]?.code ?? '';
+              return (
+                <option key={ch.id} value={ch.id}>
+                  {pickText(lang, ch.short_zh, ch.short_en)} ({hs})
+                </option>
+              );
+            })}
+          </select>
+        </div>
+      )}
+
       <div className="rail-section-title">{UI_TEXT.chainsHeader[lang]}</div>
       <div className="lens-list">
         {atlas.chains.map((chain) => {
@@ -114,7 +183,18 @@ export const LensRail: React.FC<LensRailProps> = ({
               : ''}
         </div>
 
-        {lens === 'energy' ? (
+        {lens === 'trade' ? (
+          <>
+            <div className="legend-row">
+              <span className="legend-dot" style={{ background: '#e04f44' }} />
+              <span>{pickText(lang, '弧线粗细 = 实际出口额 ($B)', 'Arc thickness = Export USD B')}</span>
+            </div>
+            <div className="legend-row">
+              <span className="legend-dot" style={{ background: '#e2b144' }} />
+              <span>{pickText(lang, '点击弧线查看 2010→2023 变化', 'Click arc for 2010→2023 delta')}</span>
+            </div>
+          </>
+        ) : lens === 'energy' ? (
           <>
             <div className="legend-row">
               <span className="legend-dot" style={{ background: '#e06c38' }} />
@@ -133,15 +213,15 @@ export const LensRail: React.FC<LensRailProps> = ({
           <>
             <div className="legend-row">
               <span className="legend-dot" style={{ background: '#56c4d8' }} />
-              <span>{pickText(lang, 'R&D > 3.0% GDP (以色列/韩/美/日/瑞)', 'R&D > 3.0% GDP (ISR/KOR/USA/JPN/SWE)')}</span>
+              <span>{pickText(lang, 'R&D > 3.0% GDP', 'R&D > 3.0% GDP')}</span>
             </div>
             <div className="legend-row">
               <span className="legend-dot" style={{ background: '#2d7a94' }} />
-              <span>{pickText(lang, 'R&D 1.5%–3.0% GDP (德/中/法/英)', 'R&D 1.5%–3.0% GDP (DEU/CHN/FRA/GBR)')}</span>
+              <span>{pickText(lang, 'R&D 1.5%–3.0% GDP', 'R&D 1.5%–3.0% GDP')}</span>
             </div>
             <div className="legend-row">
               <span className="legend-dot" style={{ background: '#1e3244' }} />
-              <span>{pickText(lang, 'R&D < 1.5% GDP (成本承接型经济体)', 'R&D < 1.5% GDP (Cost-arbitrage hubs)')}</span>
+              <span>{pickText(lang, 'R&D < 1.5% GDP', 'R&D < 1.5% GDP')}</span>
             </div>
           </>
         ) : (

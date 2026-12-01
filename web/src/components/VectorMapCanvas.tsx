@@ -3,6 +3,8 @@ import { LIFECYCLE_LABELS, pickText } from '../i18n/translations';
 import type {
   AtlasData,
   ChainDef,
+  ChainId,
+  ComtradeCorridor,
   IndustrialHub,
   Lang,
   LensId,
@@ -27,12 +29,16 @@ interface VectorMapCanvasProps {
   lens: LensId;
   lang: Lang;
   cumulativeTrails: boolean;
+  tradeYear: 2010 | 2023;
+  tradeChainFilter: 'all' | ChainId;
   selectedHubId: string | null;
   compareHubId: string | null;
   selectedArcId: string | null;
+  selectedTradeId: string | null;
   cameraTarget: CameraTarget | null;
   onSelectHub: (hubId: string | null) => void;
   onSelectArc: (arcId: string | null) => void;
+  onSelectTrade: (tradeId: string | null) => void;
 }
 
 interface CameraState {
@@ -90,12 +96,16 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
   lens,
   lang,
   cumulativeTrails,
+  tradeYear,
+  tradeChainFilter,
   selectedHubId,
   compareHubId,
   selectedArcId,
+  selectedTradeId,
   cameraTarget,
   onSelectHub,
   onSelectArc,
+  onSelectTrade,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [hoverInfo, setHoverInfo] = useState<HoverInfo | null>(null);
@@ -113,6 +123,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
 
   const hoveredHubRef = useRef<string | null>(null);
   const hoveredArcRef = useRef<string | null>(null);
+  const hoveredTradeRef = useRef<string | null>(null);
   const hoveredIsoRef = useRef<string | null>(null);
 
   const hubMap = useMemo(() => new Map<string, IndustrialHub>(atlas.hubs.map((h) => [h.id, h])), [atlas.hubs]);
@@ -147,6 +158,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
   }, [vectorMap.countries]);
 
   const visibleArcs = useMemo(() => {
+    if (lens === 'trade') return [];
     const activeChain = lens.startsWith('chain:') ? lens.slice(6) : null;
     return atlas.arcs.filter((arc) => {
       if (activeChain && arc.chain !== activeChain) return false;
@@ -155,6 +167,21 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
       return arc.era === eraIndex && ys <= currentYear + 8;
     });
   }, [atlas.arcs, atlas.eras, eraIndex, currentYear, lens, cumulativeTrails]);
+
+  const visibleTradeFlows = useMemo(() => {
+    if (lens !== 'trade' || !atlas.comtrade) return [];
+    const list = atlas.comtrade.corridors.filter((c) => {
+      if (tradeChainFilter !== 'all' && c.chain !== tradeChainFilter) return false;
+      const val = tradeYear === 2023 ? c.usd_2023_b : c.usd_2010_b;
+      return val >= (tradeChainFilter === 'all' ? 4.5 : 0.8);
+    });
+    list.sort((a, b) => {
+      const va = tradeYear === 2023 ? a.usd_2023_b : a.usd_2010_b;
+      const vb = tradeYear === 2023 ? b.usd_2023_b : b.usd_2010_b;
+      return vb - va;
+    });
+    return list.slice(0, tradeChainFilter === 'all' ? 48 : 34);
+  }, [lens, atlas.comtrade, tradeYear, tradeChainFilter]);
 
   useEffect(() => {
     if (!cameraTarget) return;
@@ -196,6 +223,26 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     return { x0, y0, cx: (x0 + x1) * 0.5, cy: (y0 + y1) * 0.5 - lift, x1, y1 };
   };
 
+  const getTradeGeometry = (tr: ComtradeCorridor) => {
+    const anchors = atlas.comtrade?.anchors;
+    if (!anchors) return null;
+    const a0 = anchors[tr.from];
+    const a1 = anchors[tr.to];
+    if (!a0 || !a1) return null;
+    const dist = Math.hypot(a1.x - a0.x, a1.y - a0.y);
+    // Offset control point slightly differently for eastbound vs westbound so bilateral pairs never overlap!
+    const dirSign = a1.x >= a0.x ? -1 : 1;
+    const lift = Math.min(0.095, dist * 0.22 + 0.018) * dirSign;
+    return {
+      x0: a0.x,
+      y0: a0.y,
+      cx: (a0.x + a1.x) * 0.5,
+      cy: (a0.y + a1.y) * 0.5 + lift,
+      x1: a1.x,
+      y1: a1.y,
+    };
+  };
+
   // Main high-DPI vector render loop
   useEffect(() => {
     let rafId = 0;
@@ -216,6 +263,12 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
 
     const countryFill = (vc: VectorCountry): string => {
       const p = vc.era_power[eraIndex] / 100;
+      if (lens === 'trade') {
+        const anchor = atlas.comtrade?.anchors[vc.iso3];
+        if (!anchor) return '#141c26';
+        const expNorm = Math.min(1, Math.log10(anchor.exp_2023_b + 10) / 3.1);
+        return mixRgb(rgbLandBase, [68, 86, 108], expNorm * 0.85);
+      }
       if (lens === 'energy') {
         if (vc.low_carbon_pct == null) return '#16202c';
         const lc = vc.low_carbon_pct / 100;
@@ -324,7 +377,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
       }
 
       // 3. Clipped Sub-National Industrial Belt Heat Halos (strictly inside real Natural Earth coastlines!)
-      if (lens !== 'energy' && lens !== 'maritime') {
+      if (lens !== 'energy' && lens !== 'maritime' && lens !== 'trade') {
         ctx.save();
         ctx.clip(combinedLandPath);
         for (const hub of atlas.hubs) {
@@ -505,6 +558,63 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
         ctx.restore();
       }
 
+      // 7b. Draw Real UN Comtrade Bilateral Trade Corridors (thickness scaled by actual USD $B!)
+      if (lens === 'trade' && visibleTradeFlows.length > 0) {
+        for (let tIdx = 0; tIdx < visibleTradeFlows.length; tIdx++) {
+          const tr = visibleTradeFlows[tIdx];
+          const geom = getTradeGeometry(tr);
+          if (!geom) continue;
+          const [sx0, sy0] = worldToScreen(geom.x0, geom.y0, w, h, cam);
+          const [scx, scy] = worldToScreen(geom.cx, geom.cy, w, h, cam);
+          const [sx1, sy1] = worldToScreen(geom.x1, geom.y1, w, h, cam);
+
+          const usdB = tradeYear === 2023 ? tr.usd_2023_b : tr.usd_2010_b;
+          const chainColor = chainMap.get(tr.chain)?.color ?? '#e04f44';
+          const isSel = tr.id === selectedTradeId;
+          const isHov = tr.id === hoveredTradeRef.current;
+          const lw = Math.max(1.2, Math.min(7.0, 0.8 + Math.sqrt(usdB) * 0.56));
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(sx0, sy0);
+          ctx.quadraticCurveTo(scx, scy, sx1, sy1);
+          ctx.strokeStyle = chainColor;
+          ctx.globalAlpha = isSel || isHov ? 0.98 : selectedTradeId ? 0.22 : 0.68;
+          ctx.lineWidth = isSel ? lw + 2.0 : isHov ? lw + 1.2 : lw;
+          ctx.stroke();
+
+          // Arrowhead at t=0.90
+          const at = 0.9;
+          const ax = (1 - at) ** 2 * sx0 + 2 * (1 - at) * at * scx + at ** 2 * sx1;
+          const ay = (1 - at) ** 2 * sy0 + 2 * (1 - at) * at * scy + at ** 2 * sy1;
+          const tx = 2 * (1 - at) * (scx - sx0) + 2 * at * (sx1 - scx);
+          const ty = 2 * (1 - at) * (scy - sy0) + 2 * at * (sy1 - scy);
+          const ang = Math.atan2(ty, tx);
+          const hl = Math.max(6.5, Math.min(12, 5 + lw * 0.9));
+
+          ctx.beginPath();
+          ctx.moveTo(ax, ay);
+          ctx.lineTo(ax - hl * Math.cos(ang - 0.42), ay - hl * Math.sin(ang - 0.42));
+          ctx.lineTo(ax - hl * Math.cos(ang + 0.42), ay - hl * Math.sin(ang + 0.42));
+          ctx.closePath();
+          ctx.fillStyle = chainColor;
+          ctx.fill();
+
+          // Animated cargo pulse packet
+          if (isSel || isHov || tIdx < 24) {
+            const pt = (tAnim + tIdx * 0.13) % 1;
+            const px = (1 - pt) ** 2 * sx0 + 2 * (1 - pt) * pt * scx + pt ** 2 * sx1;
+            const py = (1 - pt) ** 2 * sy0 + 2 * (1 - pt) * pt * scy + pt ** 2 * sy1;
+            ctx.globalAlpha = 0.96;
+            ctx.beginPath();
+            ctx.arc(px, py, isSel ? 3.8 : 2.3, 0, Math.PI * 2);
+            ctx.fillStyle = '#f5f2eb';
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+
       // 8. Industrial Hub Beacons & Smart Collision-Free Labels
       const sortedHubs = [...atlas.hubs].sort((a, b) => {
         if (a.id === selectedHubId) return 1;
@@ -618,9 +728,12 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     lens,
     lang,
     visibleArcs,
+    visibleTradeFlows,
+    tradeYear,
     selectedHubId,
     compareHubId,
     selectedArcId,
+    selectedTradeId,
     hubMap,
     chainMap,
     chainIdxMap,
@@ -665,6 +778,30 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
       }
     }
     if (bestArc) return { type: 'arc' as const, arc: bestArc };
+
+    // 2b. Visible UN Comtrade real bilateral trade corridors
+    if (lens === 'trade' && visibleTradeFlows.length > 0) {
+      let bestTr: ComtradeCorridor | null = null;
+      let bestTrDist = 12;
+      for (const tr of visibleTradeFlows) {
+        const geom = getTradeGeometry(tr);
+        if (!geom) continue;
+        const [x0, y0] = worldToScreen(geom.x0, geom.y0, w, h, cam);
+        const [cx, cy] = worldToScreen(geom.cx, geom.cy, w, h, cam);
+        const [x1, y1] = worldToScreen(geom.x1, geom.y1, w, h, cam);
+        for (let s = 1; s <= 15; s++) {
+          const t = s / 16;
+          const px = (1 - t) ** 2 * x0 + 2 * (1 - t) * t * cx + t ** 2 * x1;
+          const py = (1 - t) ** 2 * y0 + 2 * (1 - t) * t * cy + t ** 2 * y1;
+          const d = Math.hypot(px - sx, py - sy);
+          if (d < bestTrDist) {
+            bestTrDist = d;
+            bestTr = tr;
+          }
+        }
+      }
+      if (bestTr) return { type: 'trade' as const, trade: bestTr };
+    }
 
     // 3. Energy lens power cluster hit
     if (lens === 'energy') {
@@ -734,11 +871,13 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     const hit = pickAtPoint(e.clientX, e.clientY);
     hoveredHubRef.current = hit?.type === 'hub' ? hit.hub.id : null;
     hoveredArcRef.current = hit?.type === 'arc' ? hit.arc.id : null;
+    hoveredTradeRef.current = hit?.type === 'trade' ? hit.trade.id : null;
     hoveredIsoRef.current = hit?.type === 'country' ? hit.country.iso3 : null;
 
     const canvas = canvasRef.current;
     if (canvas) {
-      canvas.style.cursor = hit?.type === 'hub' || hit?.type === 'arc' ? 'pointer' : 'grab';
+      canvas.style.cursor =
+        hit?.type === 'hub' || hit?.type === 'arc' || hit?.type === 'trade' ? 'pointer' : 'grab';
     }
 
     if (!hit) {
@@ -746,7 +885,25 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
       return;
     }
 
-    if (hit.type === 'hub') {
+    if (hit.type === 'trade') {
+      const tr = hit.trade;
+      const fromC = atlas.countries[tr.from];
+      const toC = atlas.countries[tr.to];
+      const hsMeta = atlas.comtrade?.hs_labels[tr.chain];
+      const fName = fromC ? pickText(lang, fromC.name_zh, fromC.name_en) : tr.from;
+      const tName = toC ? pickText(lang, toC.name_zh, toC.name_en) : tr.to;
+      const deltaStr =
+        tr.pct_change != null ? ` (${tr.pct_change >= 0 ? '+' : ''}${tr.pct_change}%)` : '';
+      setHoverInfo({
+        screenX: e.clientX,
+        screenY: e.clientY,
+        title: `${fName} → ${tName}`,
+        lines: [
+          `${hsMeta ? `${hsMeta.code} · ${pickText(lang, hsMeta.zh, hsMeta.en)}` : tr.chain}`,
+          `${tr.y2023}: $${tr.usd_2023_b}B · ${tr.y2010}: $${tr.usd_2010_b}B${deltaStr}`,
+        ],
+      });
+    } else if (hit.type === 'hub') {
       const h = hit.hub;
       const es = h.eras[eraIndex];
       const st = LIFECYCLE_LABELS[es.state];
@@ -829,11 +986,17 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     if (wasMoved) return;
 
     const hit = pickAtPoint(e.clientX, e.clientY);
-    if (hit?.type === 'hub') {
+    if (hit?.type === 'trade') {
+      onSelectHub(null);
       onSelectArc(null);
+      onSelectTrade(hit.trade.id);
+    } else if (hit?.type === 'hub') {
+      onSelectArc(null);
+      onSelectTrade(null);
       onSelectHub(hit.hub.id);
     } else if (hit?.type === 'arc') {
       onSelectHub(null);
+      onSelectTrade(null);
       onSelectArc(hit.arc.id);
     }
   };

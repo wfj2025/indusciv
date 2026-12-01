@@ -8,7 +8,7 @@ import { EraTimeline } from './components/EraTimeline';
 import { RightDrawer } from './components/RightDrawer';
 import { ExplorerModal } from './components/ExplorerModal';
 import { ProvenanceModal } from './components/ProvenanceModal';
-import type { IndustrialHub, Lang, LensId } from './types/atlas';
+import type { ChainId, ComtradeCorridor, IndustrialHub, Lang, LensId } from './types/atlas';
 
 const REGION_PRESETS: { id: keyof typeof UI_TEXT.regions; x: number; y: number; zoom: number }[] = [
   { id: 'global', x: 0.565, y: 0.225, zoom: 965 },
@@ -40,9 +40,13 @@ export const App: React.FC = () => {
   const [playSpeed, setPlaySpeed] = useState<1 | 2>(1);
   const [focusMode, setFocusMode] = useState<boolean>(false);
 
+  const [tradeYear, setTradeYear] = useState<2010 | 2023>(2023);
+  const [tradeChainFilter, setTradeChainFilter] = useState<'all' | ChainId>('all');
+
   const [selectedHubId, setSelectedHubId] = useState<string | null>(null);
   const [compareHubId, setCompareHubId] = useState<string | null>(null);
   const [selectedArcId, setSelectedArcId] = useState<string | null>(null);
+  const [selectedTradeId, setSelectedTradeId] = useState<string | null>(null);
   const [cameraTarget, setCameraTarget] = useState<CameraTarget | null>(null);
 
   const [showExplorer, setShowExplorer] = useState<boolean>(false);
@@ -56,7 +60,6 @@ export const App: React.FC = () => {
       .catch((err) => setError(err instanceof Error ? err.message : String(err)));
   }, []);
 
-  // Continuous chronological documentary playback (1760 -> 2025)
   useEffect(() => {
     if (!isPlaying) return;
     const stepMs = playSpeed === 2 ? 75 : 150;
@@ -69,7 +72,6 @@ export const App: React.FC = () => {
     return () => window.clearInterval(timer);
   }, [isPlaying, playSpeed]);
 
-  // Keyboard shortcuts (1-5 epochs, F focus map, Space play/pause, Esc close)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) {
@@ -82,6 +84,7 @@ export const App: React.FC = () => {
         else {
           setSelectedHubId(null);
           setSelectedArcId(null);
+          setSelectedTradeId(null);
         }
       } else if (['1', '2', '3', '4', '5'].includes(e.key)) {
         setIsPlaying(false);
@@ -109,6 +112,7 @@ export const App: React.FC = () => {
   const handleJumpToHub = useCallback(
     (hub: IndustrialHub) => {
       setSelectedArcId(null);
+      setSelectedTradeId(null);
       setCompareHubId(null);
       setSelectedHubId(hub.id);
       setFocusMode(false);
@@ -120,6 +124,7 @@ export const App: React.FC = () => {
   const handleSelectArc = useCallback(
     (arcId: string | null) => {
       setSelectedArcId(arcId);
+      setSelectedTradeId(null);
       setCompareHubId(null);
       if (!arcId || !bundle) return;
       setFocusMode(false);
@@ -132,6 +137,21 @@ export const App: React.FC = () => {
       }
     },
     [bundle, cumulativeTrails, currentYear]
+  );
+
+  const handleInspectTrade = useCallback(
+    (corridor: ComtradeCorridor) => {
+      setLens('trade');
+      setTradeChainFilter(corridor.chain);
+      setTradeYear(2023);
+      setSelectedHubId(null);
+      setCompareHubId(null);
+      setSelectedArcId(null);
+      setSelectedTradeId(corridor.id);
+      setFocusMode(false);
+      flyTo(0.565, 0.225, 965);
+    },
+    [flyTo]
   );
 
   if (error) {
@@ -158,6 +178,10 @@ export const App: React.FC = () => {
   const selectedHub = selectedHubId ? atlas.hubs.find((h) => h.id === selectedHubId) ?? null : null;
   const compareHub = compareHubId ? atlas.hubs.find((h) => h.id === compareHubId) ?? null : null;
   const selectedArc = selectedArcId ? atlas.arcs.find((a) => a.id === selectedArcId) ?? null : null;
+  const selectedTrade =
+    selectedTradeId && atlas.comtrade
+      ? atlas.comtrade.corridors.find((c) => c.id === selectedTradeId) ?? null
+      : null;
 
   return (
     <div className="atlas-shell">
@@ -181,7 +205,20 @@ export const App: React.FC = () => {
           lens={lens}
           lang={lang}
           cumulativeTrails={cumulativeTrails}
-          onSelectLens={setLens}
+          tradeYear={tradeYear}
+          tradeChainFilter={tradeChainFilter}
+          onSelectLens={(nextLens) => {
+            setLens(nextLens);
+            if (nextLens === 'trade') {
+              setSelectedHubId(null);
+              setCompareHubId(null);
+              setSelectedArcId(null);
+            } else {
+              setSelectedTradeId(null);
+            }
+          }}
+          onChangeTradeYear={setTradeYear}
+          onChangeTradeChain={setTradeChainFilter}
         />
       )}
 
@@ -206,16 +243,27 @@ export const App: React.FC = () => {
         lens={lens}
         lang={lang}
         cumulativeTrails={cumulativeTrails}
+        tradeYear={tradeYear}
+        tradeChainFilter={tradeChainFilter}
         selectedHubId={selectedHubId}
         compareHubId={compareHubId}
         selectedArcId={selectedArcId}
+        selectedTradeId={selectedTradeId}
         cameraTarget={cameraTarget}
         onSelectHub={(id) => {
           setCompareHubId(null);
+          setSelectedTradeId(null);
           setSelectedHubId(id);
           if (id) setFocusMode(false);
         }}
         onSelectArc={handleSelectArc}
+        onSelectTrade={(id) => {
+          setSelectedHubId(null);
+          setCompareHubId(null);
+          setSelectedArcId(null);
+          setSelectedTradeId(id);
+          if (id) setFocusMode(false);
+        }}
       />
 
       {!focusMode && (
@@ -226,23 +274,35 @@ export const App: React.FC = () => {
           lens={lens}
           lang={lang}
           cumulativeTrails={cumulativeTrails}
+          tradeYear={tradeYear}
+          tradeChainFilter={tradeChainFilter}
           selectedHub={selectedHub}
           compareHub={compareHub}
           selectedArc={selectedArc}
+          selectedTrade={selectedTrade}
           onCloseSelection={() => {
             setSelectedHubId(null);
             setCompareHubId(null);
             setSelectedArcId(null);
+            setSelectedTradeId(null);
           }}
           onSelectEra={handleSelectEra}
           onSelectHub={(id) => {
             setSelectedArcId(null);
+            setSelectedTradeId(null);
             setSelectedHubId(id);
           }}
           onSelectCompareHub={setCompareHubId}
           onSelectArc={(id) => {
             setSelectedHubId(null);
+            setSelectedTradeId(null);
             handleSelectArc(id);
+          }}
+          onSelectTrade={(id) => {
+            setSelectedHubId(null);
+            setCompareHubId(null);
+            setSelectedArcId(null);
+            setSelectedTradeId(id);
           }}
           onFlyToHub={(hub) => flyTo(hub.x, hub.y, 3300)}
         />
@@ -278,6 +338,7 @@ export const App: React.FC = () => {
           lang={lang}
           onClose={() => setShowExplorer(false)}
           onJumpToHub={handleJumpToHub}
+          onInspectTrade={handleInspectTrade}
         />
       )}
 
