@@ -14,6 +14,8 @@ import type {
   VectorMapData,
 } from '../types/atlas';
 
+import type { ShockDisruptedFlow, ShockReroutedFlow, ShockResult } from '../utils/shockEngine';
+
 export interface CameraTarget {
   x: number;
   y: number;
@@ -31,6 +33,7 @@ interface VectorMapCanvasProps {
   cumulativeTrails: boolean;
   tradeYear: 2010 | 2023;
   tradeChainFilter: 'all' | ChainId;
+  shockResult: ShockResult | null;
   selectedHubId: string | null;
   compareHubId: string | null;
   selectedArcId: string | null;
@@ -98,6 +101,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
   cumulativeTrails,
   tradeYear,
   tradeChainFilter,
+  shockResult,
   selectedHubId,
   compareHubId,
   selectedArcId,
@@ -158,7 +162,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
   }, [vectorMap.countries]);
 
   const visibleArcs = useMemo(() => {
-    if (lens === 'trade') return [];
+    if (lens === 'trade' || lens === 'shock') return [];
     const activeChain = lens.startsWith('chain:') ? lens.slice(6) : null;
     return atlas.arcs.filter((arc) => {
       if (activeChain && arc.chain !== activeChain) return false;
@@ -263,6 +267,18 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
 
     const countryFill = (vc: VectorCountry): string => {
       const p = vc.era_power[eraIndex] / 100;
+      if (lens === 'shock' && shockResult) {
+        const delta = shockResult.country_net_delta[vc.iso3] ?? 0;
+        if (delta < -0.5) {
+          const t = Math.min(1, Math.log10(Math.abs(delta) + 1) / 2.2);
+          return mixRgb(rgbLandBase, [196, 38, 34], 0.25 + t * 0.65);
+        }
+        if (delta > 0.3) {
+          const t = Math.min(1, Math.log10(delta + 1) / 1.8);
+          return mixRgb(rgbLandBase, [44, 152, 110], 0.22 + t * 0.65);
+        }
+        return '#141c26';
+      }
       if (lens === 'trade') {
         const anchor = atlas.comtrade?.anchors[vc.iso3];
         if (!anchor) return '#141c26';
@@ -377,7 +393,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
       }
 
       // 3. Clipped Sub-National Industrial Belt Heat Halos (strictly inside real Natural Earth coastlines!)
-      if (lens !== 'energy' && lens !== 'maritime' && lens !== 'trade') {
+      if (lens !== 'energy' && lens !== 'maritime' && lens !== 'trade' && lens !== 'shock') {
         ctx.save();
         ctx.clip(combinedLandPath);
         for (const hub of atlas.hubs) {
@@ -615,6 +631,81 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
         }
       }
 
+      // 7c. Tariff & Supply-Chain Shock Simulator Overlay (Crimson Disrupted + Emerald Rerouted)
+      if (lens === 'shock' && shockResult && atlas.comtrade) {
+        const anchors = atlas.comtrade.anchors;
+        const drawAnchorArc = (
+          fromIso: string,
+          toIso: string,
+          liftSign: number,
+          color: string,
+          lw: number,
+          dashed: boolean,
+          animatePulse: boolean,
+          phaseOffset: number
+        ) => {
+          const a0 = anchors[fromIso];
+          const a1 = anchors[toIso];
+          if (!a0 || !a1) return;
+          const dist = Math.hypot(a1.x - a0.x, a1.y - a0.y);
+          const lift = Math.min(0.105, dist * 0.24 + 0.022) * liftSign;
+          const [sx0, sy0] = worldToScreen(a0.x, a0.y, w, h, cam);
+          const [scx, scy] = worldToScreen((a0.x + a1.x) * 0.5, (a0.y + a1.y) * 0.5 + lift, w, h, cam);
+          const [sx1, sy1] = worldToScreen(a1.x, a1.y, w, h, cam);
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(sx0, sy0);
+          ctx.quadraticCurveTo(scx, scy, sx1, sy1);
+          ctx.strokeStyle = color;
+          ctx.globalAlpha = dashed ? 0.85 : 0.9;
+          ctx.lineWidth = lw;
+          if (dashed) ctx.setLineDash([7, 5]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Directional arrowhead
+          const at = 0.9;
+          const ax = (1 - at) ** 2 * sx0 + 2 * (1 - at) * at * scx + at ** 2 * sx1;
+          const ay = (1 - at) ** 2 * sy0 + 2 * (1 - at) * at * scy + at ** 2 * sy1;
+          const tx = 2 * (1 - at) * (scx - sx0) + 2 * at * (sx1 - scx);
+          const ty = 2 * (1 - at) * (scy - sy0) + 2 * at * (sy1 - scy);
+          const ang = Math.atan2(ty, tx);
+          const hl = Math.max(7, Math.min(12, 5 + lw * 0.9));
+          ctx.beginPath();
+          ctx.moveTo(ax, ay);
+          ctx.lineTo(ax - hl * Math.cos(ang - 0.42), ay - hl * Math.sin(ang - 0.42));
+          ctx.lineTo(ax - hl * Math.cos(ang + 0.42), ay - hl * Math.sin(ang + 0.42));
+          ctx.closePath();
+          ctx.fillStyle = color;
+          ctx.fill();
+
+          if (animatePulse) {
+            const pt = (tAnim + phaseOffset) % 1;
+            const px = (1 - pt) ** 2 * sx0 + 2 * (1 - pt) * pt * scx + pt ** 2 * sx1;
+            const py = (1 - pt) ** 2 * sy0 + 2 * (1 - pt) * pt * scy + pt ** 2 * sy1;
+            ctx.globalAlpha = 0.98;
+            ctx.beginPath();
+            ctx.arc(px, py, 3.0, 0, Math.PI * 2);
+            ctx.fillStyle = '#e7fff5';
+            ctx.fill();
+          }
+          ctx.restore();
+        };
+
+        // Disrupted corridors in crimson dashed arcs (arch north)
+        shockResult.disrupted_flows.slice(0, 18).forEach((df, idx) => {
+          const lw = Math.max(1.8, Math.min(7.0, 1.2 + Math.sqrt(df.displaced_b) * 0.65));
+          drawAnchorArc(df.from, df.to, -1, '#e3120b', lw, true, false, idx * 0.11);
+        });
+
+        // Rerouted substitute corridors in emerald solid glowing arcs (arch south)
+        shockResult.rerouted_flows.slice(0, 22).forEach((rf, idx) => {
+          const lw = Math.max(1.5, Math.min(6.2, 1.0 + Math.sqrt(rf.gain_b) * 0.72));
+          drawAnchorArc(rf.from, rf.to, 1, '#3ba57a', lw, false, true, idx * 0.14);
+        });
+      }
+
       // 8. Industrial Hub Beacons & Smart Collision-Free Labels
       const sortedHubs = [...atlas.hubs].sort((a, b) => {
         if (a.id === selectedHubId) return 1;
@@ -730,6 +821,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     visibleArcs,
     visibleTradeFlows,
     tradeYear,
+    shockResult,
     selectedHubId,
     compareHubId,
     selectedArcId,
@@ -801,6 +893,52 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
         }
       }
       if (bestTr) return { type: 'trade' as const, trade: bestTr };
+    }
+
+    // 2c. Visible Shock Simulator disrupted & rerouted corridors
+    if (lens === 'shock' && shockResult && atlas.comtrade) {
+      const anchors = atlas.comtrade.anchors;
+      const hitAnchorArc = (fromIso: string, toIso: string, liftSign: number): number => {
+        const a0 = anchors[fromIso];
+        const a1 = anchors[toIso];
+        if (!a0 || !a1) return 999;
+        const dist = Math.hypot(a1.x - a0.x, a1.y - a0.y);
+        const lift = Math.min(0.105, dist * 0.24 + 0.022) * liftSign;
+        const [x0, y0] = worldToScreen(a0.x, a0.y, w, h, cam);
+        const [cx, cy] = worldToScreen((a0.x + a1.x) * 0.5, (a0.y + a1.y) * 0.5 + lift, w, h, cam);
+        const [x1, y1] = worldToScreen(a1.x, a1.y, w, h, cam);
+        let minD = 999;
+        for (let s = 1; s <= 15; s++) {
+          const t = s / 16;
+          const px = (1 - t) ** 2 * x0 + 2 * (1 - t) * t * cx + t ** 2 * x1;
+          const py = (1 - t) ** 2 * y0 + 2 * (1 - t) * t * cy + t ** 2 * y1;
+          const d = Math.hypot(px - sx, py - sy);
+          if (d < minD) minD = d;
+        }
+        return minD;
+      };
+
+      let bestRer: ShockReroutedFlow | null = null;
+      let bestRerD = 12;
+      for (const rf of shockResult.rerouted_flows.slice(0, 22)) {
+        const d = hitAnchorArc(rf.from, rf.to, 1);
+        if (d < bestRerD) {
+          bestRerD = d;
+          bestRer = rf;
+        }
+      }
+      if (bestRer) return { type: 'shock_rerouted' as const, flow: bestRer };
+
+      let bestDis: ShockDisruptedFlow | null = null;
+      let bestDisD = 12;
+      for (const df of shockResult.disrupted_flows.slice(0, 18)) {
+        const d = hitAnchorArc(df.from, df.to, -1);
+        if (d < bestDisD) {
+          bestDisD = d;
+          bestDis = df;
+        }
+      }
+      if (bestDis) return { type: 'shock_disrupted' as const, flow: bestDis };
     }
 
     // 3. Energy lens power cluster hit
@@ -885,7 +1023,35 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
       return;
     }
 
-    if (hit.type === 'trade') {
+    if (hit.type === 'shock_disrupted') {
+      const df = hit.flow;
+      const fc = atlas.countries[df.from];
+      const tc = atlas.countries[df.to];
+      const hs = atlas.comtrade?.hs_labels[df.chain];
+      setHoverInfo({
+        screenX: e.clientX,
+        screenY: e.clientY,
+        title: `${pickText(lang, '受冲击走廊', 'Disrupted')}: ${fc ? pickText(lang, fc.name_zh, fc.name_en) : df.from} → ${tc ? pickText(lang, tc.name_zh, tc.name_en) : df.to}`,
+        lines: [
+          `${hs ? hs.code : df.chain} · ${pickText(lang, '2023基数', '2023 Base')}: $${df.baseline_b}B`,
+          `${pickText(lang, '预计收缩', 'Displaced')}: -$${df.displaced_b}B (${pickText(lang, '缺口', 'Gap')} $${df.unmet_b}B)`,
+        ],
+      });
+    } else if (hit.type === 'shock_rerouted') {
+      const rf = hit.flow;
+      const fc = atlas.countries[rf.from];
+      const tc = atlas.countries[rf.to];
+      const hs = atlas.comtrade?.hs_labels[rf.chain];
+      setHoverInfo({
+        screenX: e.clientX,
+        screenY: e.clientY,
+        title: `${pickText(lang, '潜在替代承接', 'Rerouted Gain')}: ${fc ? pickText(lang, fc.name_zh, fc.name_en) : rf.from} → ${tc ? pickText(lang, tc.name_zh, tc.name_en) : rf.to}`,
+        lines: [
+          `${hs ? hs.code : rf.chain} · ${pickText(lang, '预计新增承接', 'Diverted Gain')}: +$${rf.gain_b}B`,
+          `${pickText(lang, '原2023基数', '2023 Base')}: $${rf.baseline_b}B`,
+        ],
+      });
+    } else if (hit.type === 'trade') {
       const tr = hit.trade;
       const fromC = atlas.countries[tr.from];
       const toC = atlas.countries[tr.to];

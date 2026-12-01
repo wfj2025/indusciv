@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { loadAtlasBundle, type LoadedBundle } from './data/loader';
 import { UI_TEXT } from './i18n/translations';
 import { TopBar } from './components/TopBar';
@@ -8,6 +8,12 @@ import { EraTimeline } from './components/EraTimeline';
 import { RightDrawer } from './components/RightDrawer';
 import { ExplorerModal } from './components/ExplorerModal';
 import { ProvenanceModal } from './components/ProvenanceModal';
+import {
+  SHOCK_PRESETS,
+  runShockSimulation,
+  type ShockConfig,
+  type TargetImporter,
+} from './utils/shockEngine';
 import type { ChainId, ComtradeCorridor, IndustrialHub, Lang, LensId } from './types/atlas';
 
 const REGION_PRESETS: { id: keyof typeof UI_TEXT.regions; x: number; y: number; zoom: number }[] = [
@@ -42,6 +48,10 @@ export const App: React.FC = () => {
 
   const [tradeYear, setTradeYear] = useState<2010 | 2023>(2023);
   const [tradeChainFilter, setTradeChainFilter] = useState<'all' | ChainId>('all');
+  const [shockConfig, setShockConfig] = useState<ShockConfig>({
+    presetId: SHOCK_PRESETS[0].id,
+    ...SHOCK_PRESETS[0].config,
+  });
 
   const [selectedHubId, setSelectedHubId] = useState<string | null>(null);
   const [compareHubId, setCompareHubId] = useState<string | null>(null);
@@ -53,6 +63,11 @@ export const App: React.FC = () => {
   const [showProvenance, setShowProvenance] = useState<boolean>(false);
 
   const eraIndex = yearToEraIndex(currentYear);
+
+  const shockResult = useMemo(() => {
+    if (!bundle) return null;
+    return runShockSimulation(bundle.atlas, shockConfig);
+  }, [bundle, shockConfig]);
 
   useEffect(() => {
     loadAtlasBundle()
@@ -245,6 +260,7 @@ export const App: React.FC = () => {
         cumulativeTrails={cumulativeTrails}
         tradeYear={tradeYear}
         tradeChainFilter={tradeChainFilter}
+        shockResult={shockResult}
         selectedHubId={selectedHubId}
         compareHubId={compareHubId}
         selectedArcId={selectedArcId}
@@ -276,6 +292,8 @@ export const App: React.FC = () => {
           cumulativeTrails={cumulativeTrails}
           tradeYear={tradeYear}
           tradeChainFilter={tradeChainFilter}
+          shockConfig={shockConfig}
+          shockResult={shockResult}
           selectedHub={selectedHub}
           compareHub={compareHub}
           selectedArc={selectedArc}
@@ -303,6 +321,22 @@ export const App: React.FC = () => {
             setCompareHubId(null);
             setSelectedArcId(null);
             setSelectedTradeId(id);
+          }}
+          onChangeShockConfig={setShockConfig}
+          onLaunchCorridorShock={(exporter: string, importer: TargetImporter, chain: ChainId) => {
+            setShockConfig({
+              presetId: null,
+              mode: 'tariff',
+              exporter,
+              importer,
+              chain,
+              intensity: 45,
+            });
+            setSelectedHubId(null);
+            setCompareHubId(null);
+            setSelectedArcId(null);
+            setSelectedTradeId(null);
+            setLens('shock');
           }}
           onFlyToHub={(hub) => flyTo(hub.x, hub.y, 3300)}
         />

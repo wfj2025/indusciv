@@ -1,5 +1,5 @@
 import React from 'react';
-import { Anchor, ArrowLeftRight, Cpu, Flame, Globe2, Zap } from 'lucide-react';
+import { AlertTriangle, Anchor, ArrowLeftRight, Cpu, Flame, Globe2, Zap } from 'lucide-react';
 import { LIFECYCLE_LABELS, UI_TEXT, pickText } from '../i18n/translations';
 import type { AtlasData, ChainId, Lang, LensId } from '../types/atlas';
 
@@ -50,6 +50,12 @@ export const LensRail: React.FC<LensRailProps> = ({
       label: UI_TEXT.lensTrade[lang],
       icon: <ArrowLeftRight size={14} color="#e04f44" />,
       desc: UI_TEXT.lensTradeDesc[lang],
+    },
+    {
+      id: 'shock',
+      label: UI_TEXT.lensShock[lang],
+      icon: <AlertTriangle size={14} color="#e2b144" />,
+      desc: UI_TEXT.lensShockDesc[lang],
     },
     {
       id: 'energy',
@@ -183,7 +189,18 @@ export const LensRail: React.FC<LensRailProps> = ({
               : ''}
         </div>
 
-        {lens === 'trade' ? (
+        {lens === 'shock' ? (
+          <>
+            <div className="legend-row">
+              <span className="legend-dot" style={{ background: '#e3120b' }} />
+              <span>{pickText(lang, '红色虚线：受加税/断链冲击走廊', 'Red dashed: Disrupted / taxed flow')}</span>
+            </div>
+            <div className="legend-row">
+              <span className="legend-dot" style={{ background: '#3ba57a' }} />
+              <span>{pickText(lang, '绿色实线：潜在替代迁徙承接地', 'Emerald solid: Rerouted gain')}</span>
+            </div>
+          </>
+        ) : lens === 'trade' ? (
           <>
             <div className="legend-row">
               <span className="legend-dot" style={{ background: '#e04f44' }} />

@@ -21,7 +21,8 @@ Inspired by Andrej Karpathy's [`usaciv`](https://karpathy.ai/usaciv/) methodolog
   - Chains: Textiles & Apparel · Steel & Shipbuilding · Automotive & EVs · Consumer Electronics · Semiconductors · Clean Energy & AI Compute.
   - **82 Flagship Industrial Hubs** · **53 Animated Migration Arcs** with 4-factor driver decomposition · **20 Industrial Wonders** · **6 Maritime Chokepoints & Trunk Corridors**.
 - **交互视图 / Interactive Views**:
-  - 12 tactical lenses (`Overview`, `UN Comtrade Bilateral Trade Flows (2010 vs 2023)`, `WRI Power Grid & Energy`, `World Bank R&D & Tech Frontier`, `Rust Belt & Reinvention`, `Maritime Arteries`, plus 6 dedicated industrial chain lenses) + **Focus Map (`F`)** theater mode.
+  - 13 tactical lenses (`Overview`, `UN Comtrade Bilateral Trade Flows (2010 vs 2023)`, `Tariff & Supply-Chain Shock Simulator`, `WRI Power Grid & Energy`, `World Bank R&D & Tech Frontier`, `Rust Belt & Reinvention`, `Maritime Arteries`, plus 6 dedicated industrial chain lenses) + **Focus Map (`F`)** theater mode.
+  - **Tariff & Supply-Chain Shock Simulator**: Stress-test bilateral tariffs (`+5%–100%`) or node disruptions (`10%–95%`) on real UN Comtrade 2023 corridors using sector Armington elasticities to visualize crimson disrupted corridors, emerald rerouting beneficiaries, unmet short-run supply gaps, and price pass-through shocks.
   - **Continuous Year Scrubber (1760–2025)** with `1x/2x` documentary playback & chronological migration reveal.
   - Civilization-style **City / Hub View** & **Dual-Hub Comparator** (overlaid 260-year trajectory SVG, side-by-side 5-yield bars, 1-click classic matchups like Detroit vs. Shenzhen, and live World Bank/Maddison/OWID national benchmarks).
   - **Migration Advisor** (4-factor decomposition: Labor Cost, Energy/Tech, Logistics, Geopolitics).

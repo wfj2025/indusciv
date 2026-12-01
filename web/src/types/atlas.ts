@@ -13,6 +13,7 @@ export type ChainId =
 export type LensId =
   | 'overview'
   | 'trade'
+  | 'shock'
   | 'energy'
   | 'rd'
   | 'rust'

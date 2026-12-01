@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, Compass, GitCompareArrows, Sparkles, X } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Compass, GitCompareArrows, Sparkles, X } from 'lucide-react';
 import {
   DISTRICT_LABELS,
   DRIVER_META,
@@ -8,6 +8,8 @@ import {
   YIELD_META,
   pickText,
 } from '../i18n/translations';
+import { ShockWorkbench } from './ShockWorkbench';
+import type { ShockConfig, ShockResult, TargetImporter } from '../utils/shockEngine';
 import type {
   AtlasData,
   ChainId,
@@ -27,6 +29,8 @@ interface RightDrawerProps {
   cumulativeTrails: boolean;
   tradeYear: 2010 | 2023;
   tradeChainFilter: 'all' | ChainId;
+  shockConfig: ShockConfig;
+  shockResult: ShockResult | null;
   selectedHub: IndustrialHub | null;
   compareHub: IndustrialHub | null;
   selectedArc: MigrationArc | null;
@@ -37,6 +41,8 @@ interface RightDrawerProps {
   onSelectCompareHub: (hubId: string | null) => void;
   onSelectArc: (arcId: string) => void;
   onSelectTrade: (tradeId: string | null) => void;
+  onChangeShockConfig: (cfg: ShockConfig) => void;
+  onLaunchCorridorShock: (exporter: string, importer: TargetImporter, chain: ChainId) => void;
   onFlyToHub: (hub: IndustrialHub) => void;
 }
 
@@ -56,6 +62,8 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
   cumulativeTrails,
   tradeYear,
   tradeChainFilter,
+  shockConfig,
+  shockResult,
   selectedHub,
   compareHub,
   selectedArc,
@@ -66,6 +74,8 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
   onSelectCompareHub,
   onSelectArc,
   onSelectTrade,
+  onChangeShockConfig,
+  onLaunchCorridorShock,
   onFlyToHub,
 }) => {
   const hubMap = new Map(atlas.hubs.map((h) => [h.id, h]));
@@ -74,6 +84,20 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
 
   const shortName = (h: IndustrialHub) =>
     pickText(lang, h.name_zh, h.name_en).split('（')[0].split(' (')[0];
+
+  // ==================== -1. TARIFF & SUPPLY-CHAIN SHOCK SIMULATOR ====================
+  if (lens === 'shock' && shockResult) {
+    return (
+      <ShockWorkbench
+        atlas={atlas}
+        lang={lang}
+        config={shockConfig}
+        result={shockResult}
+        onChangeConfig={onChangeShockConfig}
+        onFlyToHub={onFlyToHub}
+      />
+    );
+  }
 
   // ==================== 0. UN COMTRADE TRADE CORRIDOR DOSSIER ====================
   if (selectedTrade && atlas.comtrade) {
@@ -199,6 +223,21 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
               >
                 <Compass size={13} />
                 {shortName(toHub)}
+              </button>
+              <button
+                className="btn-editorial"
+                style={{ borderColor: 'rgba(227,18,11,0.55)', color: '#edeae4' }}
+                onClick={() => {
+                  const imp: TargetImporter = ['USA', 'CHN', 'JPN', 'GBR'].includes(selectedTrade.to)
+                    ? (selectedTrade.to as TargetImporter)
+                    : ['DEU', 'FRA', 'NLD', 'ITA', 'POL'].includes(selectedTrade.to)
+                      ? 'EU'
+                      : 'ALL';
+                  onLaunchCorridorShock(selectedTrade.from, imp, selectedTrade.chain);
+                }}
+              >
+                <AlertTriangle size={12} color="#e2b144" />
+                {UI_TEXT.shockSimulateBtn[lang]}
               </button>
             </div>
           </div>

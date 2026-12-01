@@ -24,6 +24,18 @@ export const UI_TEXT = {
     zh: '联合国真实 HS 编码双边出口金额（2010 vs 2023，$B 按线宽映射）',
     en: 'Real UN bilateral HS-code export corridors (2010 vs 2023, width scaled to USD B)',
   },
+  lensShock: { zh: '关税/断链冲击模拟器', en: 'Tariff & Shock Simulator' },
+  lensShockDesc: {
+    zh: '基于 UN Comtrade 真实贸易基数，动态测算加税或断链的冲击缺口与替代迁徙承接地',
+    en: 'Stress-test tariffs or disruptions on real UN Comtrade flows to model rerouting & supply gaps',
+  },
+  shockModeTariff: { zh: '加征关税', en: 'Tariff Shock' },
+  shockModeDisrupt: { zh: '节点断链', en: 'Node Disruption' },
+  shockSimulateBtn: { zh: '模拟该走廊加税', en: 'Stress-Test Tariff' },
+  shockMethodologyNote: {
+    zh: '模型说明：基于 UN Comtrade 2023 实证双边贸易基数与分行业 Armington 替代弹性（纺织 3.2 → 芯片 1.1）进行短期情景推演，用于结构性敏感度分析。',
+    en: 'Methodology: Scenario stress-test built on UN Comtrade 2023 empirical corridors using sector Armington elasticities (Textiles 3.2 → Silicon 1.1).',
+  },
   tradeDossier: { zh: 'UN Comtrade 真实贸易走廊', en: 'UN Comtrade Trade Corridor' },
   tradeYearLabel: { zh: '贸易年份', en: 'Trade Year' },
   tradeChainAll: { zh: '全部6大HS产业', en: 'All 6 HS Chains' },
