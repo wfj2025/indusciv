@@ -43,9 +43,15 @@ def normalize_iso3(props: dict[str, Any]) -> tuple[str, str]:
     return iso3, name
 
 
-def project_ring(coords: Any) -> list[list[float]]:
-    """Project a polygon exterior ring into compact [x, y] pairs rounded to 4 decimals."""
-    ring: list[list[float]] = []
+RING_SCALE = 10000
+
+
+def project_ring_delta(coords: Any) -> tuple[list[int], list[float]]:
+    """Project polygon exterior ring into compact flat delta-encoded integers [x0, y0, dx1, dy1, ...].
+    Scale=10000 gives ~3.6 km precision across the globe at 3.5x smaller JSON size.
+    """
+    pts: list[tuple[int, int]] = []
+    minx, miny, maxx, maxy = 1.0, 1.0, 0.0, 0.0
     prev_x = None
     prev_y = None
     for pt in coords:
@@ -53,13 +59,30 @@ def project_ring(coords: Any) -> list[list[float]]:
         if lat < HEX_LAT_MIN - 2.0 or lat > HEX_LAT_MAX + 4.0:
             lat = max(HEX_LAT_MIN, min(HEX_LAT_MAX, lat))
         wx, wy = latlon_to_world(lat, lon)
-        rx = round(wx, 4)
-        ry = round(wy, 4)
-        if prev_x is not None and abs(rx - prev_x) < 0.0002 and abs(ry - prev_y) < 0.0002:
+        ix = int(round(wx * RING_SCALE))
+        iy = int(round(wy * RING_SCALE))
+        if prev_x is not None and ix == prev_x and iy == prev_y:
             continue
-        ring.append([rx, ry])
-        prev_x, prev_y = rx, ry
-    return ring
+        pts.append((ix, iy))
+        fx, fy = ix / RING_SCALE, iy / RING_SCALE
+        if fx < minx:
+            minx = fx
+        if fx > maxx:
+            maxx = fx
+        if fy < miny:
+            miny = fy
+        if fy > maxy:
+            maxy = fy
+        prev_x, prev_y = ix, iy
+
+    if len(pts) < 3:
+        return [], [minx, miny, maxx, maxy]
+
+    flat: list[int] = [pts[0][0], pts[0][1]]
+    for i in range(1, len(pts)):
+        flat.append(pts[i][0] - pts[i - 1][0])
+        flat.append(pts[i][1] - pts[i - 1][1])
+    return flat, [minx, miny, maxx, maxy]
 
 
 def normalize_fuel(raw: str) -> str:
@@ -96,37 +119,31 @@ def build_vector_map() -> dict[str, Any]:
             continue
 
         geom = shape(feat["geometry"])
-        # Simplify lightly in degrees (0.065 deg ~ 7 km) for crisp 1:50m coastlines & fast Canvas rendering
-        simp = geom.simplify(0.065, preserve_topology=True)
+        # 0.085 deg (~9 km) preserves crisp 1:50m coastlines while keeping standalone HTML < 650 KB
+        simp = geom.simplify(0.085, preserve_topology=True)
         polys: list[Polygon] = []
         if isinstance(simp, Polygon):
             polys = [simp]
         elif isinstance(simp, MultiPolygon):
             polys = list(simp.geoms)
 
-        rings: list[list[list[float]]] = []
+        drings: list[list[int]] = []
         minx, miny, maxx, maxy = 1.0, 1.0, 0.0, 0.0
         for poly in polys:
-            if poly.area < 0.012:
-                # Keep tiny strategic territories (Singapore, Hong Kong, Bahrain, Malta, etc.)
+            if poly.area < 0.018:
                 if iso3 not in ("SGP", "HKG", "MAC", "BHR", "MLT", "LUX"):
                     continue
-            ring = project_ring(poly.exterior.coords)
-            if len(ring) >= 3:
-                rings.append(ring)
+            flat, rb = project_ring_delta(poly.exterior.coords)
+            if len(flat) >= 6:
+                drings.append(flat)
                 total_rings += 1
-                total_vertices += len(ring)
-                for rx, ry in ring:
-                    if rx < minx:
-                        minx = rx
-                    if rx > maxx:
-                        maxx = rx
-                    if ry < miny:
-                        miny = ry
-                    if ry > maxy:
-                        maxy = ry
+                total_vertices += len(flat) // 2
+                minx = min(minx, rb[0])
+                miny = min(miny, rb[1])
+                maxx = max(maxx, rb[2])
+                maxy = max(maxy, rb[3])
 
-        if not rings:
+        if not drings:
             continue
 
         countries_vec.append(
@@ -134,16 +151,16 @@ def build_vector_map() -> dict[str, Any]:
                 "iso3": iso3,
                 "name": name,
                 "bbox": [round(minx, 4), round(miny, 4), round(maxx, 4), round(maxy, 4)],
-                "rings": rings,
+                "drings": drings,
             }
         )
 
     print(
         f"[VectorMap] Projected {len(countries_vec)} vector territories "
-        f"({total_rings:,} polygons, {total_vertices:,} vertices)."
+        f"({total_rings:,} polygons, {total_vertices:,} vertices, delta-encoded)."
     )
 
-    # Spatially bin ~35,000 real WRI power plants onto crisp 1.1° geo-cells for the Energy Transition lens
+    # Spatially bin ~35,000 real WRI power plants onto crisp 1.35° geo-cells for the Energy Transition lens
     power_cells: dict[tuple[int, int], dict[str, float]] = {}
     plants_total = 0
     plants_matched = 0
@@ -151,7 +168,7 @@ def build_vector_map() -> dict[str, Any]:
 
     if gppd_path.exists():
         print("[VectorMap] Binning WRI Global Power Plant Database into spatial energy nodes...")
-        cell_deg = 1.15
+        cell_deg = 1.35
         with open(gppd_path, "r", encoding="utf-8", errors="ignore") as f:
             reader = csv.DictReader(f)
             for row in reader:
@@ -181,20 +198,27 @@ def build_vector_map() -> dict[str, Any]:
                 plants_matched += 1
                 total_mw += cap
 
-    # Compact power node tuples: [x, y, mw, clean_pct, coal_pct, count]
-    power_nodes: list[list[float]] = []
+    # Compact power node tuples: [x*10000, y*10000, mw_int, clean_pct, coal_pct, count]
+    power_nodes: list[list[int]] = []
     for cell in power_cells.values():
         mw = cell["mw"]
-        if mw < 15.0:
+        if mw < 45.0:
             continue
         clat = cell["lat_w"] / mw
         clon = cell["lon_w"] / mw
         wx, wy = latlon_to_world(clat, clon)
         clean_pct = int(round((cell["clean"] / mw) * 100))
         coal_pct = int(round((cell["coal"] / mw) * 100))
-        power_nodes.append([round(wx, 4), round(wy, 4), round(mw, 1), clean_pct, coal_pct, int(cell["cnt"])])
+        power_nodes.append([
+            int(round(wx * RING_SCALE)),
+            int(round(wy * RING_SCALE)),
+            int(round(mw)),
+            clean_pct,
+            coal_pct,
+            int(cell["cnt"]),
+        ])
 
-    power_nodes.sort(key=lambda n: n[2])  # Smallest first so major plants render cleanly on top
+    power_nodes.sort(key=lambda n: n[2])
     print(
         f"  -> Aggregated {plants_matched:,}/{plants_total:,} plants ({total_mw / 1000:,.1f} GW) "
         f"into {len(power_nodes):,} spatial energy nodes."
@@ -204,6 +228,7 @@ def build_vector_map() -> dict[str, Any]:
         "meta": {
             "source": "Natural Earth 1:50m Admin-0 Countries",
             "projection": "Pseudocylindrical Equal-Balance (Natural Earth Style)",
+            "ring_scale": RING_SCALE,
             "lat_min": HEX_LAT_MIN,
             "lat_max": HEX_LAT_MAX,
             "territory_count": len(countries_vec),

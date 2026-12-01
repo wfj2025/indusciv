@@ -29,7 +29,8 @@ def build_standalone(out_path: Path) -> Path:
     atlas_json = (data_dir / "atlas.json").read_text(encoding="utf-8")
     audit_json = (data_dir / "audit_report.json").read_text(encoding="utf-8")
 
-    # Zero external CDN dependencies so it renders cleanly under strict CSP or completely offline
+    # Zero external CDN dependencies & classic inline <script> (no type="module")
+    # so it renders and reloads reliably under strict CSP, srcdoc iframes, WebViews, or file://
     html = f"""<!doctype html>
 <html lang="zh-CN">
   <head>
@@ -43,14 +44,22 @@ def build_standalone(out_path: Path) -> Path:
   <body>
     <div id="root"></div>
     <script>
+      window.addEventListener('error', function (ev) {{
+        var r = document.getElementById('root');
+        if (r && !r.childElementCount) {{
+          r.innerHTML = '<div style="padding:24px;color:#edeae4;font-family:sans-serif"><h3>IndusCiv Render Error</h3><pre style="color:#e04f44;white-space:pre-wrap">' + (ev.message || String(ev)) + '</pre></div>';
+        }}
+      }});
       window.__INDUSCIV_BUNDLE__ = {{
         vectorMap: {escape_script_tag(vec_json)},
         atlas: {escape_script_tag(atlas_json)},
         audit: {escape_script_tag(audit_json)}
       }};
     </script>
-    <script type="module">
+    <script>
+(function(){{
 {escape_script_tag(js_text)}
+}})();
     </script>
   </body>
 </html>

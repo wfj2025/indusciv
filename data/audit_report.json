@@ -1,19 +1,20 @@
 {
-  "generated_at_utc": "2026-11-28T15:02:09Z",
-  "pipeline_duration_sec": 2.26,
+  "generated_at_utc": "2026-12-01T01:36:42Z",
+  "pipeline_duration_sec": 2.46,
   "status": "PASS",
   "spatial_backbone": {
     "source": "Natural Earth 1:50m Admin-0 Countries",
     "projection": "Pseudocylindrical Equal-Balance (Natural Earth Style)",
+    "ring_scale": 10000,
     "lat_min": -56.0,
     "lat_max": 74.0,
-    "territory_count": 206,
-    "polygon_count": 967,
-    "vertex_count": 22483,
+    "territory_count": 204,
+    "polygon_count": 835,
+    "vertex_count": 18694,
     "power_plants_total": 34934,
     "power_plants_matched": 34934,
     "power_capacity_gw": 5707.0,
-    "power_node_count": 3845
+    "power_node_count": 2888
   },
   "public_sources": {
     "natural_earth_countries": {
@@ -66,9 +67,9 @@
     }
   },
   "ingested_counts": {
-    "natural_earth_territories": 206,
-    "natural_earth_polygons": 967,
-    "natural_earth_vertices": 22483,
+    "natural_earth_territories": 204,
+    "natural_earth_polygons": 835,
+    "natural_earth_vertices": 18694,
     "owid_maddison_gdp_points": 17368,
     "owid_population_points": 48407,
     "owid_energy_country_years": 10895,
