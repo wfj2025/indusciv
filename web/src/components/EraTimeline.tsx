@@ -6,22 +6,30 @@ import type { EraDef, Lang } from '../types/atlas';
 interface EraTimelineProps {
   eras: EraDef[];
   eraIndex: number;
+  currentYear: number;
   lang: Lang;
   isPlaying: boolean;
+  playSpeed: 1 | 2;
   cumulativeTrails: boolean;
   onSelectEra: (index: number) => void;
+  onScrubYear: (year: number) => void;
   onTogglePlay: () => void;
+  onToggleSpeed: () => void;
   onToggleCumulative: () => void;
 }
 
 export const EraTimeline: React.FC<EraTimelineProps> = ({
   eras,
   eraIndex,
+  currentYear,
   lang,
   isPlaying,
+  playSpeed,
   cumulativeTrails,
   onSelectEra,
+  onScrubYear,
   onTogglePlay,
+  onToggleSpeed,
   onToggleCumulative,
 }) => {
   const current = eras[eraIndex];
@@ -33,6 +41,16 @@ export const EraTimeline: React.FC<EraTimelineProps> = ({
           <button id="play-epochs-btn" className="play-btn" onClick={onTogglePlay}>
             {isPlaying ? <Pause size={13} /> : <Play size={13} />}
             <span>{isPlaying ? UI_TEXT.pauseDocumentary[lang] : UI_TEXT.playDocumentary[lang]}</span>
+          </button>
+
+          <button
+            id="speed-toggle-btn"
+            className="btn-editorial tabular"
+            style={{ height: 30, padding: '0 8px' }}
+            onClick={onToggleSpeed}
+            title="Playback Speed"
+          >
+            {playSpeed}x
           </button>
 
           <button
@@ -52,6 +70,25 @@ export const EraTimeline: React.FC<EraTimelineProps> = ({
           </strong>
           <span>— {pickText(lang, current.headline_stat_zh, current.headline_stat_en)}</span>
         </div>
+      </div>
+
+      {/* Continuous 1760–2025 Year Scrubber */}
+      <div className="year-scrubber-row">
+        <span className="year-badge tabular">{currentYear}</span>
+        <input
+          id="year-scrubber-input"
+          className="year-slider"
+          type="range"
+          min={1760}
+          max={2025}
+          step={1}
+          value={currentYear}
+          onChange={(e) => onScrubYear(Number(e.target.value))}
+          aria-label="Historical Year Scrubber (1760–2025)"
+        />
+        <span className="tabular" style={{ fontSize: 11, color: '#687686', whiteSpace: 'nowrap' }}>
+          1760 → 2025
+        </span>
       </div>
 
       <div className="era-strip" role="tablist">

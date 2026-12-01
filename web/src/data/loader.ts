@@ -56,6 +56,7 @@ function decodeVectorMap(raw: RawVectorMapPayload): VectorMapData {
       era_rust: c.era_rust,
       era_chains: c.era_chains,
       low_carbon_pct: c.low_carbon_pct,
+      rd_pct: c.rd_pct ?? null,
     };
   });
 

@@ -33,9 +33,16 @@ export const ExplorerModal: React.FC<ExplorerModalProps> = ({
   onClose,
   onJumpToHub,
 }) => {
-  const [tab, setTab] = useState<'shares' | 'scatter' | 'hubs'>('shares');
+  const [tab, setTab] = useState<'shares' | 'scatter' | 'energy' | 'hubs'>('shares');
   const [shareMode, setShareMode] = useState<'manf' | 'gdp'>('manf');
   const [sortCol, setSortCol] = useState<'power' | 'production' | 'science' | 'gold'>('power');
+
+  const energyRows = useMemo(() => {
+    return Object.values(atlas.countries)
+      .filter((c) => c.latest.elec_twh != null && c.latest.elec_twh > 150)
+      .sort((a, b) => (b.latest.elec_twh ?? 0) - (a.latest.elec_twh ?? 0))
+      .slice(0, 14);
+  }, [atlas.countries]);
 
   const countryPrimaryHub = useMemo(() => {
     const map = new Map<string, IndustrialHub>();
@@ -284,6 +291,72 @@ export const ExplorerModal: React.FC<ExplorerModalProps> = ({
     );
   };
 
+  const renderEnergyChart = () => {
+    const maxElec = Math.max(...energyRows.map((c) => c.latest.elec_twh ?? 1), 1);
+    return (
+      <div>
+        <p style={{ margin: '0 0 14px', fontSize: 12, color: '#9ba8b6' }}>
+          {UI_TEXT.explorer.energyHint[lang]}
+        </p>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+          {energyRows.map((c) => {
+            const total = c.latest.elec_twh ?? 0;
+            const lc = c.latest.low_carbon_pct ?? 0;
+            const widthPct = Math.max(2, (total / maxElec) * 100);
+            const hub = countryPrimaryHub.get(c.iso3);
+            return (
+              <div
+                key={c.iso3}
+                onClick={() => {
+                  if (hub) {
+                    onJumpToHub(hub);
+                    onClose();
+                  }
+                }}
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '124px 1fr 148px',
+                  alignItems: 'center',
+                  gap: 12,
+                  cursor: hub ? 'pointer' : 'default',
+                  padding: '4px 6px',
+                  borderRadius: 4,
+                  background: 'rgba(255,255,255,0.02)',
+                }}
+              >
+                <span style={{ fontSize: 12.5, fontWeight: 600 }}>
+                  {pickText(lang, c.name_zh, c.name_en)}
+                </span>
+                <div style={{ height: 14, background: '#0c1219', borderRadius: 2, overflow: 'hidden' }}>
+                  <div
+                    style={{
+                      width: `${widthPct}%`,
+                      height: '100%',
+                      display: 'flex',
+                      background: '#d96b38',
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: `${Math.min(100, Math.max(0, lc))}%`,
+                        height: '100%',
+                        background: '#3ba57a',
+                      }}
+                    />
+                  </div>
+                </div>
+                <span className="tabular" style={{ fontSize: 11.5, textAlign: 'right', color: '#cdd6df' }}>
+                  {Math.round(total).toLocaleString()} TWh ·{' '}
+                  <span style={{ color: '#3ba57a' }}>{lc.toFixed(0)}%</span>
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
@@ -313,6 +386,13 @@ export const ExplorerModal: React.FC<ExplorerModalProps> = ({
               {UI_TEXT.explorer.tabScatter[lang]}
             </button>
             <button
+              id="explorer-tab-energy"
+              className={`btn-editorial ${tab === 'energy' ? 'active' : ''}`}
+              onClick={() => setTab('energy')}
+            >
+              {UI_TEXT.explorer.tabEnergy[lang]}
+            </button>
+            <button
               className={`btn-editorial ${tab === 'hubs' ? 'active' : ''}`}
               onClick={() => setTab('hubs')}
             >
@@ -322,6 +402,7 @@ export const ExplorerModal: React.FC<ExplorerModalProps> = ({
 
           {tab === 'shares' && renderSharesChart()}
           {tab === 'scatter' && renderScatter()}
+          {tab === 'energy' && renderEnergyChart()}
 
           {tab === 'hubs' && (
             <table className="data-table">

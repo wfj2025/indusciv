@@ -13,6 +13,7 @@ export type ChainId =
 export type LensId =
   | 'overview'
   | 'energy'
+  | 'rd'
   | 'rust'
   | 'maritime'
   | `chain:${ChainId}`;
@@ -96,6 +97,8 @@ export interface MigrationArc {
   chain: ChainId;
   era: number;
   year_span: string;
+  year_start?: number;
+  year_end?: number;
   from: string;
   to: string;
   weight: number;
@@ -195,6 +198,7 @@ export interface VectorCountry {
   era_rust: number[];
   era_chains: number[][];
   low_carbon_pct: number | null;
+  rd_pct: number | null;
 }
 
 export interface PowerNode {

@@ -23,10 +23,12 @@ interface VectorMapCanvasProps {
   vectorMap: VectorMapData;
   atlas: AtlasData;
   eraIndex: number;
+  currentYear: number;
   lens: LensId;
   lang: Lang;
   cumulativeTrails: boolean;
   selectedHubId: string | null;
+  compareHubId: string | null;
   selectedArcId: string | null;
   cameraTarget: CameraTarget | null;
   onSelectHub: (hubId: string | null) => void;
@@ -84,10 +86,12 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
   vectorMap,
   atlas,
   eraIndex,
+  currentYear,
   lens,
   lang,
   cumulativeTrails,
   selectedHubId,
+  compareHubId,
   selectedArcId,
   cameraTarget,
   onSelectHub,
@@ -145,12 +149,12 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
   const visibleArcs = useMemo(() => {
     const activeChain = lens.startsWith('chain:') ? lens.slice(6) : null;
     return atlas.arcs.filter((arc) => {
-      const eraMatch = cumulativeTrails ? arc.era <= eraIndex : arc.era === eraIndex;
-      if (!eraMatch) return false;
       if (activeChain && arc.chain !== activeChain) return false;
-      return true;
+      const ys = arc.year_start ?? atlas.eras[arc.era].year_start;
+      if (cumulativeTrails) return ys <= currentYear;
+      return arc.era === eraIndex && ys <= currentYear + 8;
     });
-  }, [atlas.arcs, eraIndex, lens, cumulativeTrails]);
+  }, [atlas.arcs, atlas.eras, eraIndex, currentYear, lens, cumulativeTrails]);
 
   useEffect(() => {
     if (!cameraTarget) return;
@@ -207,6 +211,8 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     const rgbClean: [number, number, number] = [44, 118, 92];
     const rgbCoal: [number, number, number] = [142, 74, 46];
     const rgbMaritime: [number, number, number] = [34, 72, 88];
+    const rgbRdMid: [number, number, number] = [45, 122, 148];
+    const rgbRdTop: [number, number, number] = [86, 196, 216];
 
     const countryFill = (vc: VectorCountry): string => {
       const p = vc.era_power[eraIndex] / 100;
@@ -215,6 +221,13 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
         const lc = vc.low_carbon_pct / 100;
         const base = lc >= 0.45 ? mixRgbTuple(rgbLandBase, rgbClean, (lc - 0.3) * 0.55) : mixRgbTuple(rgbLandBase, rgbCoal, (0.5 - lc) * 0.5);
         return `rgb(${base[0]},${base[1]},${base[2]})`;
+      }
+      if (lens === 'rd') {
+        const rd = vc.rd_pct;
+        if (rd == null) return '#151e29';
+        if (rd < 1.5) return mixRgb(rgbLandDim, rgbRdMid, (rd / 1.5) * 0.45);
+        if (rd < 3.0) return mixRgb(rgbLandBase, rgbRdMid, 0.35 + ((rd - 1.5) / 1.5) * 0.65);
+        return mixRgb(rgbRdMid, rgbRdTop, Math.min(1, (rd - 3.0) / 2.2));
       }
       if (lens === 'rust') {
         const rust = vc.era_rust[eraIndex] / 100;
@@ -231,7 +244,6 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
         }
         return '#151e29';
       }
-      // Overview: refined Economist dark choropleth + brass undertone for major industrial powers
       if (p < 0.25) return mixRgb(rgbLandDim, rgbLandBase, p * 4);
       if (p < 0.65) return mixRgb(rgbLandBase, rgbWarmSlate, (p - 0.25) / 0.4);
       return mixRgb(rgbWarmSlate, rgbBrass, ((p - 0.65) / 0.35) * 0.58);
@@ -508,24 +520,25 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
         if (sx < -20 || sx > w + 20 || sy < -20 || sy > h + 20) continue;
 
         const isSelected = hub.id === selectedHubId;
+        const isCompared = hub.id === compareHubId;
         const isHovered = hub.id === hoveredHubRef.current;
         const chainMatch = !activeChainId || es.chains.includes(activeChainId as never);
         const stateColor = LIFECYCLE_LABELS[es.state].color;
 
         const baseR = es.state === 'dormant' ? 2.4 : 3.4 + (es.power / 100) * 4.8;
-        const radius = isSelected ? baseR + 2.2 : isHovered ? baseR + 1.4 : baseR;
+        const radius = isSelected || isCompared ? baseR + 2.2 : isHovered ? baseR + 1.4 : baseR;
 
         ctx.save();
-        ctx.globalAlpha = chainMatch ? (es.state === 'dormant' ? 0.3 : 0.96) : 0.22;
+        ctx.globalAlpha = chainMatch || isSelected || isCompared ? (es.state === 'dormant' ? 0.3 : 0.96) : 0.22;
 
-        if (isSelected || (es.state === 'peak' && es.power >= 86 && chainMatch)) {
+        if (isSelected || isCompared || (es.state === 'peak' && es.power >= 86 && chainMatch)) {
           ctx.beginPath();
           ctx.arc(sx, sy, radius + 4.4, 0, Math.PI * 2);
-          ctx.strokeStyle = isSelected ? '#edeae4' : stateColor;
-          ctx.lineWidth = isSelected ? 1.8 : 1.0;
-          ctx.globalAlpha = isSelected ? 0.92 : 0.38;
+          ctx.strokeStyle = isSelected ? '#edeae4' : isCompared ? '#38a3b8' : stateColor;
+          ctx.lineWidth = isSelected || isCompared ? 2.0 : 1.0;
+          ctx.globalAlpha = isSelected || isCompared ? 0.95 : 0.38;
           ctx.stroke();
-          ctx.globalAlpha = chainMatch ? 0.96 : 0.22;
+          ctx.globalAlpha = chainMatch || isSelected || isCompared ? 0.96 : 0.22;
         }
 
         ctx.beginPath();
@@ -533,14 +546,14 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
         ctx.fillStyle = '#0c1219';
         ctx.fill();
         ctx.lineWidth = es.state === 'rust' ? 2.0 : 1.75;
-        ctx.strokeStyle = isSelected ? '#ffffff' : stateColor;
+        ctx.strokeStyle = isSelected ? '#ffffff' : isCompared ? '#38a3b8' : stateColor;
         if (es.state === 'rust') ctx.setLineDash([2.5, 2]);
         ctx.stroke();
         ctx.setLineDash([]);
 
         ctx.beginPath();
         ctx.arc(sx, sy, Math.max(1.5, radius * 0.45), 0, Math.PI * 2);
-        ctx.fillStyle = isSelected ? '#e3120b' : stateColor;
+        ctx.fillStyle = isSelected ? '#e3120b' : isCompared ? '#38a3b8' : stateColor;
         ctx.fill();
 
         if (hub.wonder && hub.wonder.era <= eraIndex && chainMatch) {
@@ -557,6 +570,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
 
         const shouldLabel =
           isSelected ||
+          isCompared ||
           isHovered ||
           (chainMatch &&
             ((cam.zoom < 1500 && es.power >= 78) ||
@@ -605,6 +619,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     lang,
     visibleArcs,
     selectedHubId,
+    compareHubId,
     selectedArcId,
     hubMap,
     chainMap,
@@ -789,6 +804,11 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
         if (prof.latest.manf_usd_b != null) {
           lines.push(
             `${pickText(lang, '最新制造业增加值', 'Latest Mfg')}: $${prof.latest.manf_usd_b.toLocaleString()}B (${prof.latest.manf_pct ?? '—'}% GDP)`
+          );
+        }
+        if (prof.latest.rd_pct != null) {
+          lines.push(
+            `${pickText(lang, '研发投入 R&D', 'R&D Expenditure')}: ${prof.latest.rd_pct}% GDP`
           );
         }
         if (prof.latest.elec_twh != null) {

@@ -263,7 +263,7 @@ select {
   top: 66px;
   left: 14px;
   width: 234px;
-  max-height: calc(100vh - 188px);
+  max-height: calc(100vh - 234px);
   overflow-y: auto;
   z-index: 30;
   background: var(--bg-surface);
@@ -389,7 +389,7 @@ select {
 
 .zoom-stack {
   position: fixed;
-  bottom: 126px;
+  bottom: 158px;
   left: 14px;
   z-index: 28;
   display: flex;
@@ -419,7 +419,7 @@ select {
   top: 66px;
   right: 14px;
   width: 372px;
-  max-height: calc(100vh - 188px);
+  max-height: calc(100vh - 234px);
   overflow-y: auto;
   z-index: 32;
   background: var(--bg-surface);
@@ -879,6 +879,98 @@ select {
   width: 48px;
   height: 2px;
   background: var(--accent-economist);
+}
+
+/* ==================== YEAR SLIDER & COMPARE MODE ==================== */
+.year-scrubber-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.year-badge {
+  min-width: 58px;
+  padding: 2px 8px;
+  border-radius: 3px;
+  background: rgba(227, 18, 11, 0.16);
+  border: 1px solid rgba(227, 18, 11, 0.45);
+  color: #edeae4;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.year-slider {
+  flex: 1;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(226, 232, 240, 0.16);
+  outline: none;
+  cursor: pointer;
+}
+
+.year-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent-brass);
+  border: 2px solid #0b1017;
+  cursor: pointer;
+}
+
+.compare-select {
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-inset);
+  color: var(--ink-primary);
+  font-size: 12px;
+  outline: none;
+}
+
+.compare-dual-row {
+  display: grid;
+  grid-template-columns: 62px 1fr 56px;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 11.5px;
+}
+
+.dual-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.matchup-chip {
+  padding: 4px 8px;
+  border-radius: 3px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-inset);
+  color: var(--ink-secondary);
+  font-size: 11px;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.matchup-chip:hover {
+  border-color: var(--accent-brass);
+  color: var(--ink-primary);
+}
+
+.map-controls-bar.rail-collapsed {
+  left: 14px;
+}
+
+.zoom-stack.timeline-open {
+  bottom: 152px;
 }
 
 /* Custom thin scrollbars */

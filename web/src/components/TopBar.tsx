@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { BarChart3, Search, ShieldCheck } from 'lucide-react';
+import { BarChart3, Maximize2, Minimize2, Search, ShieldCheck } from 'lucide-react';
 import { UI_TEXT, pickText } from '../i18n/translations';
 import type { AtlasData, AuditReport, IndustrialHub, Lang } from '../types/atlas';
 
@@ -7,7 +7,9 @@ interface TopBarProps {
   atlas: AtlasData;
   audit: AuditReport;
   lang: Lang;
+  focusMode: boolean;
   onChangeLang: (lang: Lang) => void;
+  onToggleFocusMode: () => void;
   onOpenExplorer: () => void;
   onOpenProvenance: () => void;
   onJumpToHub: (hub: IndustrialHub) => void;
@@ -17,7 +19,9 @@ export const TopBar: React.FC<TopBarProps> = ({
   atlas,
   audit,
   lang,
+  focusMode,
   onChangeLang,
+  onToggleFocusMode,
   onOpenExplorer,
   onOpenProvenance,
   onJumpToHub,
@@ -93,6 +97,16 @@ export const TopBar: React.FC<TopBarProps> = ({
       </div>
 
       <div className="topbar-actions">
+        <button
+          id="toggle-focus-btn"
+          className={`btn-editorial ${focusMode ? 'active' : ''}`}
+          onClick={onToggleFocusMode}
+          title="Shortcut: F"
+        >
+          {focusMode ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+          <span>{focusMode ? UI_TEXT.showPanels[lang] : UI_TEXT.focusMode[lang]}</span>
+        </button>
+
         <button id="open-explorer-btn" className="btn-editorial" onClick={onOpenExplorer}>
           <BarChart3 size={14} />
           <span>{UI_TEXT.explorerBtn[lang]}</span>

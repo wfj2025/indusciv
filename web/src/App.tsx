@@ -18,22 +18,37 @@ const REGION_PRESETS: { id: keyof typeof UI_TEXT.regions; x: number; y: number; 
   { id: 'southSeAsia', x: 0.765, y: 0.245, zoom: 3000 },
 ];
 
+const ERA_END_YEARS = [1848, 1938, 1988, 2014, 2025];
+
+function yearToEraIndex(year: number): number {
+  if (year < 1850) return 0;
+  if (year < 1945) return 1;
+  if (year < 1990) return 2;
+  if (year < 2015) return 3;
+  return 4;
+}
+
 export const App: React.FC = () => {
   const [bundle, setBundle] = useState<LoadedBundle | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const [lang, setLang] = useState<Lang>('zh');
-  const [eraIndex, setEraIndex] = useState<number>(4);
+  const [currentYear, setCurrentYear] = useState<number>(2025);
   const [lens, setLens] = useState<LensId>('overview');
   const [cumulativeTrails, setCumulativeTrails] = useState<boolean>(false);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
+  const [playSpeed, setPlaySpeed] = useState<1 | 2>(1);
+  const [focusMode, setFocusMode] = useState<boolean>(false);
 
   const [selectedHubId, setSelectedHubId] = useState<string | null>(null);
+  const [compareHubId, setCompareHubId] = useState<string | null>(null);
   const [selectedArcId, setSelectedArcId] = useState<string | null>(null);
   const [cameraTarget, setCameraTarget] = useState<CameraTarget | null>(null);
 
   const [showExplorer, setShowExplorer] = useState<boolean>(false);
   const [showProvenance, setShowProvenance] = useState<boolean>(false);
+
+  const eraIndex = yearToEraIndex(currentYear);
 
   useEffect(() => {
     loadAtlasBundle()
@@ -41,41 +56,62 @@ export const App: React.FC = () => {
       .catch((err) => setError(err instanceof Error ? err.message : String(err)));
   }, []);
 
+  // Continuous chronological documentary playback (1760 -> 2025)
   useEffect(() => {
     if (!isPlaying) return;
+    const stepMs = playSpeed === 2 ? 75 : 150;
     const timer = window.setInterval(() => {
-      setEraIndex((prev) => (prev + 1) % 5);
-    }, 4500);
+      setCurrentYear((prev) => {
+        if (prev >= 2025) return 1760;
+        return Math.min(2025, prev + 2);
+      });
+    }, stepMs);
     return () => window.clearInterval(timer);
-  }, [isPlaying]);
+  }, [isPlaying, playSpeed]);
 
+  // Keyboard shortcuts (1-5 epochs, F focus map, Space play/pause, Esc close)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) {
+        return;
+      }
       if (e.key === 'Escape') {
         if (showExplorer) setShowExplorer(false);
         else if (showProvenance) setShowProvenance(false);
+        else if (compareHubId) setCompareHubId(null);
         else {
           setSelectedHubId(null);
           setSelectedArcId(null);
         }
       } else if (['1', '2', '3', '4', '5'].includes(e.key)) {
         setIsPlaying(false);
-        setEraIndex(Number(e.key) - 1);
+        setCurrentYear(ERA_END_YEARS[Number(e.key) - 1]);
+      } else if (e.key.toLowerCase() === 'f') {
+        setFocusMode((m) => !m);
+      } else if (e.key === ' ') {
+        e.preventDefault();
+        setIsPlaying((p) => !p);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [showExplorer, showProvenance]);
+  }, [showExplorer, showProvenance, compareHubId]);
 
   const flyTo = useCallback((x: number, y: number, zoom: number) => {
     setCameraTarget({ x, y, zoom, nonce: Date.now() });
   }, []);
 
+  const handleSelectEra = useCallback((idx: number) => {
+    setIsPlaying(false);
+    setCurrentYear(ERA_END_YEARS[idx] ?? 2025);
+  }, []);
+
   const handleJumpToHub = useCallback(
     (hub: IndustrialHub) => {
       setSelectedArcId(null);
+      setCompareHubId(null);
       setSelectedHubId(hub.id);
+      setFocusMode(false);
       flyTo(hub.x, hub.y, 3300);
     },
     [flyTo]
@@ -84,13 +120,18 @@ export const App: React.FC = () => {
   const handleSelectArc = useCallback(
     (arcId: string | null) => {
       setSelectedArcId(arcId);
+      setCompareHubId(null);
       if (!arcId || !bundle) return;
+      setFocusMode(false);
       const arc = bundle.atlas.arcs.find((a) => a.id === arcId);
-      if (arc && !cumulativeTrails && arc.era !== eraIndex) {
-        setEraIndex(arc.era);
+      if (arc && !cumulativeTrails) {
+        const targetYear = arc.year_end ?? ERA_END_YEARS[arc.era];
+        if (yearToEraIndex(currentYear) !== arc.era) {
+          setCurrentYear(Math.min(2025, targetYear));
+        }
       }
     },
-    [bundle, cumulativeTrails, eraIndex]
+    [bundle, cumulativeTrails, currentYear]
   );
 
   if (error) {
@@ -115,6 +156,7 @@ export const App: React.FC = () => {
 
   const { vectorMap, atlas, audit } = bundle;
   const selectedHub = selectedHubId ? atlas.hubs.find((h) => h.id === selectedHubId) ?? null : null;
+  const compareHub = compareHubId ? atlas.hubs.find((h) => h.id === compareHubId) ?? null : null;
   const selectedArc = selectedArcId ? atlas.arcs.find((a) => a.id === selectedArcId) ?? null : null;
 
   return (
@@ -123,22 +165,27 @@ export const App: React.FC = () => {
         atlas={atlas}
         audit={audit}
         lang={lang}
+        focusMode={focusMode}
         onChangeLang={setLang}
+        onToggleFocusMode={() => setFocusMode((m) => !m)}
         onOpenExplorer={() => setShowExplorer(true)}
         onOpenProvenance={() => setShowProvenance(true)}
         onJumpToHub={handleJumpToHub}
       />
 
-      <LensRail
-        atlas={atlas}
-        eraIndex={eraIndex}
-        lens={lens}
-        lang={lang}
-        cumulativeTrails={cumulativeTrails}
-        onSelectLens={setLens}
-      />
+      {!focusMode && (
+        <LensRail
+          atlas={atlas}
+          eraIndex={eraIndex}
+          currentYear={currentYear}
+          lens={lens}
+          lang={lang}
+          cumulativeTrails={cumulativeTrails}
+          onSelectLens={setLens}
+        />
+      )}
 
-      <nav className="map-controls-bar" aria-label="Region Quick Jump">
+      <nav className={`map-controls-bar ${focusMode ? 'rail-collapsed' : ''}`} aria-label="Region Quick Jump">
         {REGION_PRESETS.map((reg) => (
           <button
             key={reg.id}
@@ -155,59 +202,72 @@ export const App: React.FC = () => {
         vectorMap={vectorMap}
         atlas={atlas}
         eraIndex={eraIndex}
+        currentYear={currentYear}
         lens={lens}
         lang={lang}
         cumulativeTrails={cumulativeTrails}
         selectedHubId={selectedHubId}
+        compareHubId={compareHubId}
         selectedArcId={selectedArcId}
         cameraTarget={cameraTarget}
-        onSelectHub={setSelectedHubId}
+        onSelectHub={(id) => {
+          setCompareHubId(null);
+          setSelectedHubId(id);
+          if (id) setFocusMode(false);
+        }}
         onSelectArc={handleSelectArc}
       />
 
-      <RightDrawer
-        atlas={atlas}
-        eraIndex={eraIndex}
-        lens={lens}
-        lang={lang}
-        cumulativeTrails={cumulativeTrails}
-        selectedHub={selectedHub}
-        selectedArc={selectedArc}
-        onCloseSelection={() => {
-          setSelectedHubId(null);
-          setSelectedArcId(null);
-        }}
-        onSelectEra={(idx) => {
-          setIsPlaying(false);
-          setEraIndex(idx);
-        }}
-        onSelectHub={(id) => {
-          setSelectedArcId(null);
-          setSelectedHubId(id);
-        }}
-        onSelectArc={(id) => {
-          setSelectedHubId(null);
-          handleSelectArc(id);
-        }}
-        onFlyToHub={(hub) => flyTo(hub.x, hub.y, 3300)}
-      />
+      {!focusMode && (
+        <RightDrawer
+          atlas={atlas}
+          eraIndex={eraIndex}
+          currentYear={currentYear}
+          lens={lens}
+          lang={lang}
+          cumulativeTrails={cumulativeTrails}
+          selectedHub={selectedHub}
+          compareHub={compareHub}
+          selectedArc={selectedArc}
+          onCloseSelection={() => {
+            setSelectedHubId(null);
+            setCompareHubId(null);
+            setSelectedArcId(null);
+          }}
+          onSelectEra={handleSelectEra}
+          onSelectHub={(id) => {
+            setSelectedArcId(null);
+            setSelectedHubId(id);
+          }}
+          onSelectCompareHub={setCompareHubId}
+          onSelectArc={(id) => {
+            setSelectedHubId(null);
+            handleSelectArc(id);
+          }}
+          onFlyToHub={(hub) => flyTo(hub.x, hub.y, 3300)}
+        />
+      )}
 
       <EraTimeline
         eras={atlas.eras}
         eraIndex={eraIndex}
+        currentYear={currentYear}
         lang={lang}
         isPlaying={isPlaying}
+        playSpeed={playSpeed}
         cumulativeTrails={cumulativeTrails}
-        onSelectEra={(idx) => {
+        onSelectEra={handleSelectEra}
+        onScrubYear={(yr) => {
           setIsPlaying(false);
-          setEraIndex(idx);
+          setCurrentYear(yr);
         }}
         onTogglePlay={() => {
-          if (!isPlaying && eraIndex === 4) {
-            setEraIndex(0);
+          if (!isPlaying && currentYear >= 2025) {
+            setCurrentYear(1760);
           }
           setIsPlaying((p) => !p);
         }}
+        onToggleSpeed={() => setPlaySpeed((s) => (s === 1 ? 2 : 1))}
         onToggleCumulative={() => setCumulativeTrails((c) => !c)}
       />
 

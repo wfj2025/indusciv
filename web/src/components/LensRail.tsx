@@ -1,11 +1,12 @@
 import React from 'react';
-import { Anchor, Flame, Globe2, Zap } from 'lucide-react';
+import { Anchor, Cpu, Flame, Globe2, Zap } from 'lucide-react';
 import { LIFECYCLE_LABELS, UI_TEXT, pickText } from '../i18n/translations';
 import type { AtlasData, Lang, LensId } from '../types/atlas';
 
 interface LensRailProps {
   atlas: AtlasData;
   eraIndex: number;
+  currentYear: number;
   lens: LensId;
   lang: Lang;
   cumulativeTrails: boolean;
@@ -15,15 +16,19 @@ interface LensRailProps {
 export const LensRail: React.FC<LensRailProps> = ({
   atlas,
   eraIndex,
+  currentYear,
   lens,
   lang,
   cumulativeTrails,
   onSelectLens,
 }) => {
   const arcCountForChain = (chainId: string) =>
-    atlas.arcs.filter(
-      (a) => a.chain === chainId && (cumulativeTrails ? a.era <= eraIndex : a.era === eraIndex)
-    ).length;
+    atlas.arcs.filter((a) => {
+      if (a.chain !== chainId) return false;
+      const ys = a.year_start ?? atlas.eras[a.era].year_start;
+      if (cumulativeTrails) return ys <= currentYear;
+      return a.era === eraIndex && ys <= currentYear + 8;
+    }).length;
 
   const strategicLenses: { id: LensId; label: string; icon: React.ReactNode; desc: string }[] = [
     {
@@ -37,6 +42,12 @@ export const LensRail: React.FC<LensRailProps> = ({
       label: UI_TEXT.lensEnergy[lang],
       icon: <Zap size={14} color="#3ba57a" />,
       desc: UI_TEXT.lensEnergyDesc[lang],
+    },
+    {
+      id: 'rd',
+      label: UI_TEXT.lensRd[lang],
+      icon: <Cpu size={14} color="#56c4d8" />,
+      desc: UI_TEXT.lensRdDesc[lang],
     },
     {
       id: 'rust',
@@ -106,8 +117,8 @@ export const LensRail: React.FC<LensRailProps> = ({
         {lens === 'energy' ? (
           <>
             <div className="legend-row">
-              <span className="legend-dot" style={{ background: '#d96636' }} />
-              <span>{pickText(lang, '煤电主导地块 (WRI)', 'Coal-heavy hex (WRI)')}</span>
+              <span className="legend-dot" style={{ background: '#e06c38' }} />
+              <span>{pickText(lang, '煤电主导节点 (WRI)', 'Coal-heavy node (WRI)')}</span>
             </div>
             <div className="legend-row">
               <span className="legend-dot" style={{ background: '#5b9bd5' }} />
@@ -116,6 +127,21 @@ export const LensRail: React.FC<LensRailProps> = ({
             <div className="legend-row">
               <span className="legend-dot" style={{ background: '#3ba57a' }} />
               <span>{pickText(lang, '水/核/风光低碳主导', 'Hydro / Nuclear / Renewables')}</span>
+            </div>
+          </>
+        ) : lens === 'rd' ? (
+          <>
+            <div className="legend-row">
+              <span className="legend-dot" style={{ background: '#56c4d8' }} />
+              <span>{pickText(lang, 'R&D > 3.0% GDP (以色列/韩/美/日/瑞)', 'R&D > 3.0% GDP (ISR/KOR/USA/JPN/SWE)')}</span>
+            </div>
+            <div className="legend-row">
+              <span className="legend-dot" style={{ background: '#2d7a94' }} />
+              <span>{pickText(lang, 'R&D 1.5%–3.0% GDP (德/中/法/英)', 'R&D 1.5%–3.0% GDP (DEU/CHN/FRA/GBR)')}</span>
+            </div>
+            <div className="legend-row">
+              <span className="legend-dot" style={{ background: '#1e3244' }} />
+              <span>{pickText(lang, 'R&D < 1.5% GDP (成本承接型经济体)', 'R&D < 1.5% GDP (Cost-arbitrage hubs)')}</span>
             </div>
           </>
         ) : (

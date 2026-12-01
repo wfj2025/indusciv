@@ -438,6 +438,7 @@ def reconcile_all() -> dict[str, Any]:
         vc["era_rust"] = era_rust
         vc["era_chains"] = era_chains
         vc["low_carbon_pct"] = prof["latest"]["low_carbon_pct"] if prof and prof["latest"]["low_carbon_pct"] is not None else None
+        vc["rd_pct"] = prof["latest"]["rd_pct"] if prof and prof["latest"]["rd_pct"] is not None else None
 
     # Project maritime chokepoints & trunk routes
     chokepoints_out = []
@@ -461,7 +462,10 @@ def reconcile_all() -> dict[str, Any]:
             continue
         chain_arc_counts[arc["chain"]] = chain_arc_counts.get(arc["chain"], 0) + 1
         era_arc_counts[arc["era"]] = era_arc_counts.get(arc["era"], 0) + 1
-        arcs_out.append(arc)
+        parts = [p.strip() for p in arc["year_span"].replace("-", "–").split("–")]
+        ys = int(parts[0]) if parts and parts[0].isdigit() else ERAS[arc["era"]]["year_start"]
+        ye = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else ERAS[arc["era"]]["year_end"]
+        arcs_out.append({**arc, "year_start": ys, "year_end": ye})
 
     countries_with_wb_manf = sorted(
         iso for iso, p in country_profiles.items() if p["latest"]["manf_usd_b"] is not None

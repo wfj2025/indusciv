@@ -18,12 +18,13 @@ Inspired by Andrej Karpathy's [`usaciv`](https://karpathy.ai/usaciv/) methodolog
 - **5 大工业时代 × 6 条核心产业迁徙链 / 5 Industrial Epochs × 6 Chains**:
   - Eras: `1760–1850` (Steam & Textiles) → `1850–1945` (Steel, Rail & Electrification) → `1945–1990` (Mass Production & East Asian Flying Geese) → `1990–2015` (Hyper-Globalization & World's Factory) → `2015–2025+` (Clean Tech, Semiconductors & AI Compute).
   - Chains: Textiles & Apparel · Steel & Shipbuilding · Automotive & EVs · Consumer Electronics · Semiconductors · Clean Energy & AI Compute.
-  - **69 Flagship Industrial Hubs** · **43 Animated Migration Arcs** with 4-factor driver decomposition · **17 Industrial Wonders** · **6 Maritime Chokepoints & Trunk Corridors**.
+  - **82 Flagship Industrial Hubs** · **53 Animated Migration Arcs** with 4-factor driver decomposition · **20 Industrial Wonders** · **6 Maritime Chokepoints & Trunk Corridors**.
 - **交互视图 / Interactive Views**:
-  - 10 tactical lenses (`Overview`, `WRI Power Grid & Energy`, `Rust Belt & Reinvention`, `Maritime Arteries`, plus 6 dedicated industrial chain lenses).
-  - Civilization-style **City / Hub View** (Production / Gold / Science / Energy / Logistics yields, specialized districts, Wonders, 260-year interactive sparkline, connected migration links, and live World Bank/Maddison/OWID national benchmarks).
+  - 11 tactical lenses (`Overview`, `WRI Power Grid & Energy`, `World Bank R&D & Tech Frontier`, `Rust Belt & Reinvention`, `Maritime Arteries`, plus 6 dedicated industrial chain lenses) + **Focus Map (`F`)** theater mode.
+  - **Continuous Year Scrubber (1760–2025)** with `1x/2x` documentary playback & chronological migration reveal.
+  - Civilization-style **City / Hub View** & **Dual-Hub Comparator** (overlaid 260-year trajectory SVG, side-by-side 5-yield bars, 1-click classic matchups like Detroit vs. Shenzhen, and live World Bank/Maddison/OWID national benchmarks).
   - **Migration Advisor** (4-factor decomposition: Labor Cost, Energy/Tech, Logistics, Geopolitics).
-  - **Global Data Explorer** (1820–2022 Maddison GDP Share & 1970–2022 World Bank Manufacturing Share stacked chart, GDP/cap vs Manufacturing % bubble scatter plot, sortable 69-hub ranking table).
+  - **Global Data Explorer** (2004–2022 World Bank Manufacturing Share & 1820–2022 Maddison GDP Share stacked chart, GDP/cap vs Manufacturing % bubble scatter plot, OWID Power & Low-Carbon Electricity comparison, sortable 82-hub ranking table).
   - **Automated Provenance & Completeness Audit (`data/audit_report.json`)**: Transparently separates empirical public datasets from curated historical synthesis and flags reporting gaps.
 
 ---

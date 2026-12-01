@@ -1,6 +1,6 @@
 {
-  "generated_at_utc": "2026-12-01T01:36:42Z",
-  "pipeline_duration_sec": 2.46,
+  "generated_at_utc": "2026-12-01T12:20:27Z",
+  "pipeline_duration_sec": 2.34,
   "status": "PASS",
   "spatial_backbone": {
     "source": "Natural Earth 1:50m Admin-0 Countries",
@@ -86,23 +86,23 @@
   "atlas_coverage": {
     "eras": 5,
     "chains": 6,
-    "industrial_hubs": 69,
-    "wonders": 17,
-    "migration_arcs": 43,
+    "industrial_hubs": 82,
+    "wonders": 20,
+    "migration_arcs": 53,
     "arcs_by_chain": {
-      "textiles": 9,
-      "steel_ship": 6,
-      "automotive": 8,
-      "electronics": 6,
-      "semiconductors": 8,
-      "cleantech_ai": 6
+      "textiles": 10,
+      "steel_ship": 7,
+      "automotive": 11,
+      "electronics": 8,
+      "semiconductors": 10,
+      "cleantech_ai": 7
     },
     "arcs_by_era": {
       "0": 2,
-      "1": 5,
-      "2": 8,
-      "3": 11,
-      "4": 17
+      "1": 6,
+      "2": 10,
+      "3": 14,
+      "4": 21
     },
     "maritime_chokepoints": 6,
     "tracked_economies": 50,
