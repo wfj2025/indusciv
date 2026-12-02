@@ -296,6 +296,7 @@ def build_country_profiles(
     population: dict[str, dict[int, float]],
     energy: dict[str, dict[int, dict[str, float]]],
     wb: dict[str, dict[str, dict[int, float]]],
+    unido: dict[str, dict[str, dict[int, float]]],
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     all_isos = sorted(set(COUNTRY_NAMES.keys()))
     profiles: dict[str, Any] = {}
@@ -314,6 +315,7 @@ def build_country_profiles(
             wb_gdp, _ = nearest_value(wb.get("gdp_usd", {}).get(iso3, {}), ay, max_gap=5) if ay >= 1960 else (None, None)
             wb_rd, _ = nearest_value(wb.get("rd_pct", {}).get(iso3, {}), ay, max_gap=6) if ay >= 1995 else (None, None)
             wb_port, _ = nearest_value(wb.get("port_teu", {}).get(iso3, {}), ay, max_gap=5) if ay >= 2000 else (None, None)
+            u_mht, _ = nearest_value(unido.get("mht_va_pct", {}).get(iso3, {}), ay, max_gap=6) if ay >= 1990 else (None, None)
 
             e_map = energy.get(iso3, {})
             e_rec = None
@@ -334,6 +336,7 @@ def build_country_profiles(
                     "wb_gdp_b": round(wb_gdp / 1e9, 1) if wb_gdp is not None else None,
                     "rd_pct": round(wb_rd, 2) if wb_rd is not None else None,
                     "port_m_teu": round(wb_port / 1e6, 2) if wb_port is not None else None,
+                    "mht_va_pct": round(u_mht, 1) if u_mht is not None else None,
                     "primary_twh": round(e_rec["primary_energy_consumption"], 1)
                     if e_rec and "primary_energy_consumption" in e_rec
                     else None,
@@ -357,6 +360,31 @@ def build_country_profiles(
         latest_gdppc, _ = nearest_value(maddison.get(iso3, {}), 2022, max_gap=4)
         latest_pop, _ = nearest_value(population.get(iso3, {}), 2023, max_gap=3)
 
+        # UNIDO CIP & INDSTAT latest figures
+        latest_mht_va, latest_mht_y = nearest_value(unido.get("mht_va_pct", {}).get(iso3, {}), 2024, max_gap=8)
+        latest_mht_exp, _ = nearest_value(unido.get("mht_exp_pct", {}).get(iso3, {}), 2024, max_gap=8)
+        latest_mach, _ = nearest_value(unido.get("mach_va_pct", {}).get(iso3, {}), 2023, max_gap=10)
+        latest_chem, _ = nearest_value(unido.get("chem_va_pct", {}).get(iso3, {}), 2023, max_gap=10)
+        latest_txtl, _ = nearest_value(unido.get("txtl_va_pct", {}).get(iso3, {}), 2023, max_gap=10)
+        latest_food, _ = nearest_value(unido.get("food_va_pct", {}).get(iso3, {}), 2023, max_gap=10)
+
+        unido_sectors = None
+        if any(v is not None for v in (latest_mach, latest_chem, latest_txtl, latest_food)):
+            mach_v = round(latest_mach or 0.0, 1)
+            chem_v = round(latest_chem or 0.0, 1)
+            txtl_v = round(latest_txtl or 0.0, 1)
+            food_v = round(latest_food or 0.0, 1)
+            other_v = round(max(0.0, 100.0 - (mach_v + chem_v + txtl_v + food_v)), 1)
+            unido_sectors = {
+                "mach": mach_v,
+                "chem": chem_v,
+                "txtl": txtl_v,
+                "food": food_v,
+                "other": other_v,
+            }
+
+        mva_pc = round(latest_manf / latest_pop, 0) if (latest_manf and latest_pop and latest_pop > 0) else None
+
         latest_e = None
         if energy.get(iso3):
             best_y = max(y for y in energy[iso3].keys() if y <= 2023)
@@ -371,11 +399,16 @@ def build_country_profiles(
                 "manf_usd_b": round(latest_manf / 1e9, 1) if latest_manf else None,
                 "manf_year": latest_manf_y,
                 "manf_pct": round(latest_manf_pct, 1) if latest_manf_pct else None,
+                "mva_pc": mva_pc,
                 "gdp_usd_b": round(latest_gdp / 1e9, 1) if latest_gdp else None,
                 "gdp_pc": round(latest_gdppc, 0) if latest_gdppc else None,
                 "pop_m": round(latest_pop / 1e6, 2) if latest_pop else None,
                 "rd_pct": round(latest_rd, 2) if latest_rd else None,
                 "port_m_teu": round(latest_port / 1e6, 2) if latest_port else None,
+                "unido_mht_va_pct": round(latest_mht_va, 1) if latest_mht_va is not None else None,
+                "unido_mht_exp_pct": round(latest_mht_exp, 1) if latest_mht_exp is not None else None,
+                "unido_mht_year": latest_mht_y,
+                "unido_sectors": unido_sectors,
                 "elec_twh": round(latest_e["electricity_generation"], 1)
                 if latest_e and "electricity_generation" in latest_e
                 else None,
@@ -389,12 +422,17 @@ def build_country_profiles(
     global_timeline: list[dict[str, Any]] = []
 
     for yr in TIMELINE_YEARS:
-        row: dict[str, Any] = {"year": yr, "gdp_shares": {}, "manf_shares": {}}
+        row: dict[str, Any] = {"year": yr, "gdp_shares": {}, "manf_shares": {}, "pop_shares": {}}
         tot_gdp = 0.0
         gdp_vals: dict[str, float] = {}
+        tot_pop = 0.0
+        pop_vals: dict[str, float] = {}
         for iso3 in all_isos:
             gpc, _ = nearest_value(maddison.get(iso3, {}), yr, max_gap=20 if yr < 1900 else 5)
             pop, _ = nearest_value(population.get(iso3, {}), yr, max_gap=20 if yr < 1900 else 5)
+            if pop and pop > 0:
+                pop_vals[iso3] = pop
+                tot_pop += pop
             if gpc and pop:
                 val = gpc * pop
                 gdp_vals[iso3] = val
@@ -406,6 +444,15 @@ def build_country_profiles(
                 row["gdp_shares"][iso3] = sh
                 used += sh
             row["gdp_shares"]["OTH"] = round(max(0.0, 100.0 - used), 2)
+
+        if tot_pop > 0:
+            used_p = 0.0
+            for iso3 in key_powers:
+                sh = round((pop_vals.get(iso3, 0.0) / tot_pop) * 100.0, 2)
+                row["pop_shares"][iso3] = sh
+                used_p += sh
+            row["pop_shares"]["OTH"] = round(max(0.0, 100.0 - used_p), 2)
+            row["tracked_pop_b"] = round(tot_pop / 1e9, 2)
 
         if yr >= 2004:
             tot_m = 0.0
@@ -491,13 +538,15 @@ def reconcile_all() -> dict[str, Any]:
     vec_countries = vec_data["countries"]
     power_nodes = vec_data["power_nodes"]
 
-    print("[Reconcile] Parsing OWID Maddison GDP, Population, Energy & World Bank API data...")
+    print("[Reconcile] Parsing OWID Maddison GDP, Population, Energy, World Bank & UNIDO data...")
     maddison, mad_cnt = load_owid_single_metric(RAW_DIR / "owid_maddison_gdp_pc.csv", "gdp_per_capita")
     population, pop_cnt = load_owid_single_metric(RAW_DIR / "owid_population.csv", "population_historical")
     energy, eng_cnt = load_owid_energy(RAW_DIR / "owid_energy_data.csv")
     wb, wb_counts = load_worldbank(RAW_DIR / "worldbank_indicators.json")
+    unido_path = RAW_DIR / "unido_indicators.json"
+    unido, unido_counts = load_worldbank(unido_path) if unido_path.exists() else ({}, {})
 
-    country_profiles, global_timeline = build_country_profiles(maddison, population, energy, wb)
+    country_profiles, global_timeline = build_country_profiles(maddison, population, energy, wb, unido)
 
     # Enrich industrial hubs with exact vector world coordinates & yields
     print("[Reconcile] Enriching industrial hubs & computing Civilization yields...")
@@ -573,6 +622,9 @@ def reconcile_all() -> dict[str, Any]:
         vc["era_chains"] = era_chains
         vc["low_carbon_pct"] = prof["latest"]["low_carbon_pct"] if prof and prof["latest"]["low_carbon_pct"] is not None else None
         vc["rd_pct"] = prof["latest"]["rd_pct"] if prof and prof["latest"]["rd_pct"] is not None else None
+        vc["mht_va_pct"] = prof["latest"]["unido_mht_va_pct"] if prof and prof["latest"]["unido_mht_va_pct"] is not None else None
+        vc_pop, _ = nearest_value(population.get(iso3, {}), 2023, max_gap=4)
+        vc["pop_m"] = round(vc_pop / 1e6, 2) if vc_pop is not None else None
 
     # Project maritime chokepoints & trunk routes
     chokepoints_out = []
@@ -629,6 +681,7 @@ def reconcile_all() -> dict[str, Any]:
             "wri_power_plants_matched": vec_meta["power_plants_matched"],
             "wri_power_capacity_gw": vec_meta["power_capacity_gw"],
             "worldbank_records": wb_counts,
+            "unido_records": unido_counts,
             "un_comtrade_records": comtrade_stats["raw_records"],
             "un_comtrade_corridors": comtrade_stats["corridors_published"],
         },
@@ -653,13 +706,15 @@ def reconcile_all() -> dict[str, Any]:
                 "official_statistics_en": (
                     "Natural Earth 1:50m Admin-0 vector boundaries, Country GDP per capita (1760–2022 Maddison), "
                     "Population (1760–2023 OWID), Energy & Electricity (1900–2023 Energy Institute/OWID), "
-                    "Manufacturing Value Added, R&D & Port TEU (1960–2024 World Bank), 34,900+ Power Plants (WRI), "
+                    "Manufacturing Value Added, R&D & Port TEU (1960–2024 World Bank), UNIDO CIP & INDSTAT industrial "
+                    "technology and sectoral shares (1990–2024), 34,900+ Power Plants (WRI), "
                     "and UN Comtrade bilateral HS-code export/mirror trade flows (2010 vs 2023) are ingested directly from public empirical datasets."
                 ),
                 "official_statistics_zh": (
-                    "Natural Earth 1:50m 全球矢量国界底图、国家级历史人均GDP（1760–2022 Maddison）、历史人口（OWID）、"
+                    "Natural Earth 1:50m 全球矢量国界底图、国家级历史人均GDP（1760–2022 Maddison）、历史人口（1760–2023 OWID）、"
                     "能源与电力结构（1900–2023 Energy Institute/OWID）、制造业增加值/研发投入/港口吞吐量（1960–2024 世界银行）、"
-                    "全球3.5万座发电厂坐标（WRI）及 UN Comtrade 双边 HS 编码真实贸易流（2010 vs 2023）均直接由公开权威数据源自动化采集。"
+                    "联合国工业发展组织 UNIDO 中高技术制造与 INDSTAT 行业结构（1990–2024）、全球3.5万座发电厂实证详情（WRI）"
+                    "及 UN Comtrade 双边 HS 编码真实贸易流（2010 vs 2023）均直接由公开权威数据源自动化采集。"
                 ),
                 "historical_reconstruction_en": (
                     "Sub-national city lifecycle states (emerging/peak/rust/reborn), Civilization district badges, "

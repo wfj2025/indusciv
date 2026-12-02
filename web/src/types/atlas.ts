@@ -15,6 +15,7 @@ export type LensId =
   | 'trade'
   | 'shock'
   | 'energy'
+  | 'unido'
   | 'rd'
   | 'rust'
   | 'maritime'
@@ -149,10 +150,19 @@ export interface CountryEraSnap {
   wb_gdp_b: number | null;
   rd_pct: number | null;
   port_m_teu: number | null;
+  mht_va_pct?: number | null;
   primary_twh: number | null;
   elec_twh: number | null;
   coal_twh: number | null;
   low_carbon_pct: number | null;
+}
+
+export interface UnidoSectors {
+  mach: number;
+  chem: number;
+  txtl: number;
+  food: number;
+  other: number;
 }
 
 export interface CountryProfile {
@@ -164,11 +174,16 @@ export interface CountryProfile {
     manf_usd_b: number | null;
     manf_year: number | null;
     manf_pct: number | null;
+    mva_pc?: number | null;
     gdp_usd_b: number | null;
     gdp_pc: number | null;
     pop_m: number | null;
     rd_pct: number | null;
     port_m_teu: number | null;
+    unido_mht_va_pct?: number | null;
+    unido_mht_exp_pct?: number | null;
+    unido_mht_year?: number | null;
+    unido_sectors?: UnidoSectors | null;
     elec_twh: number | null;
     low_carbon_pct: number | null;
   };
@@ -178,6 +193,8 @@ export interface GlobalTimelinePoint {
   year: number;
   gdp_shares: Record<string, number>;
   manf_shares: Record<string, number>;
+  pop_shares?: Record<string, number>;
+  tracked_pop_b?: number;
 }
 
 export interface ComtradeCorridor {
@@ -231,15 +248,28 @@ export interface VectorCountry {
   era_chains: number[][];
   low_carbon_pct: number | null;
   rd_pct: number | null;
+  mht_va_pct?: number | null;
+  pop_m?: number | null;
+}
+
+export interface PowerPlantDetail {
+  name: string;
+  fuel: string;
+  mw: number;
+  year: number | null;
+  owner?: string;
 }
 
 export interface PowerNode {
+  id: number;
   x: number;
   y: number;
   mw: number;
   clean_pct: number;
   coal_pct: number;
   count: number;
+  iso3: string;
+  plants: PowerPlantDetail[];
 }
 
 export interface VectorMapMeta {
@@ -254,6 +284,7 @@ export interface VectorMapMeta {
   power_plants_matched: number;
   power_capacity_gw: number;
   power_node_count: number;
+  fuel_types?: string[];
 }
 
 export interface VectorMapData {
@@ -287,6 +318,7 @@ export interface AuditReport {
     wri_power_plants_matched: number;
     wri_power_capacity_gw: number;
     worldbank_records: Record<string, number>;
+    unido_records?: Record<string, number>;
     un_comtrade_records?: number;
     un_comtrade_corridors?: number;
   };

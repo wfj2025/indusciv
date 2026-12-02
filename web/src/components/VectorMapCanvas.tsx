@@ -1,5 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { LIFECYCLE_LABELS, pickText } from '../i18n/translations';
+import {
+  FUEL_LABELS,
+  LIFECYCLE_LABELS,
+  formatCapacityMw,
+  formatPopulation,
+  pickText,
+} from '../i18n/translations';
 import type {
   AtlasData,
   ChainDef,
@@ -10,6 +16,7 @@ import type {
   LensId,
   MigrationArc,
   PowerNode,
+  PowerPlantDetail,
   VectorCountry,
   VectorMapData,
 } from '../types/atlas';
@@ -38,10 +45,12 @@ interface VectorMapCanvasProps {
   compareHubId: string | null;
   selectedArcId: string | null;
   selectedTradeId: string | null;
+  selectedPowerNodeId: number | null;
   cameraTarget: CameraTarget | null;
   onSelectHub: (hubId: string | null) => void;
   onSelectArc: (arcId: string | null) => void;
   onSelectTrade: (tradeId: string | null) => void;
+  onSelectPowerNode: (nodeId: number | null) => void;
 }
 
 interface CameraState {
@@ -55,6 +64,8 @@ interface HoverInfo {
   screenY: number;
   title: string;
   lines: string[];
+  plants?: PowerPlantDetail[];
+  footer?: string;
 }
 
 function hexToRgb(hex: string): [number, number, number] {
@@ -106,10 +117,12 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
   compareHubId,
   selectedArcId,
   selectedTradeId,
+  selectedPowerNodeId,
   cameraTarget,
   onSelectHub,
   onSelectArc,
   onSelectTrade,
+  onSelectPowerNode,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [hoverInfo, setHoverInfo] = useState<HoverInfo | null>(null);
@@ -128,6 +141,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
   const hoveredHubRef = useRef<string | null>(null);
   const hoveredArcRef = useRef<string | null>(null);
   const hoveredTradeRef = useRef<string | null>(null);
+  const hoveredPowerIdRef = useRef<number | null>(null);
   const hoveredIsoRef = useRef<string | null>(null);
 
   const hubMap = useMemo(() => new Map<string, IndustrialHub>(atlas.hubs.map((h) => [h.id, h])), [atlas.hubs]);
@@ -290,6 +304,13 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
         const lc = vc.low_carbon_pct / 100;
         const base = lc >= 0.45 ? mixRgbTuple(rgbLandBase, rgbClean, (lc - 0.3) * 0.55) : mixRgbTuple(rgbLandBase, rgbCoal, (0.5 - lc) * 0.5);
         return `rgb(${base[0]},${base[1]},${base[2]})`;
+      }
+      if (lens === 'unido') {
+        const mht = vc.mht_va_pct;
+        if (mht == null) return '#151e29';
+        if (mht < 30) return mixRgb(rgbLandDim, rgbWarmSlate, (mht / 30) * 0.7);
+        if (mht < 50) return mixRgb(rgbWarmSlate, rgbBrass, 0.25 + ((mht - 30) / 20) * 0.45);
+        return mixRgb(rgbBrass, [242, 206, 98], Math.min(1, (mht - 50) / 25));
       }
       if (lens === 'rd') {
         const rd = vc.rd_pct;
@@ -464,16 +485,27 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
           const [sx, sy] = worldToScreen(nd.x, nd.y, w, h, cam);
           if (sx < -12 || sx > w + 12 || sy < -12 || sy > h + 12) continue;
 
+          const isSelected = selectedPowerNodeId === nd.id;
+          const isHovered = hoveredPowerIdRef.current === nd.id;
           const r = Math.max(1.5, Math.min(7.5, Math.log10(nd.mw + 10) * (cam.zoom / 1150) * 1.45));
           let fill = '#5b9bd5';
           if (nd.coal_pct >= 45) fill = '#e06c38';
           else if (nd.clean_pct >= 55) fill = '#3ba57a';
 
           ctx.beginPath();
-          ctx.arc(sx, sy, r, 0, Math.PI * 2);
+          ctx.arc(sx, sy, isSelected || isHovered ? r + 1.4 : r, 0, Math.PI * 2);
           ctx.fillStyle = fill;
-          ctx.globalAlpha = 0.78;
+          ctx.globalAlpha = isSelected || isHovered ? 1 : 0.78;
           ctx.fill();
+
+          if (isSelected || isHovered) {
+            ctx.beginPath();
+            ctx.arc(sx, sy, r + 4.2, 0, Math.PI * 2);
+            ctx.strokeStyle = isSelected ? '#e2b144' : '#ffffff';
+            ctx.lineWidth = isSelected ? 2 : 1.4;
+            ctx.globalAlpha = 0.95;
+            ctx.stroke();
+          }
         }
         ctx.globalAlpha = 1;
       }
@@ -826,6 +858,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     compareHubId,
     selectedArcId,
     selectedTradeId,
+    selectedPowerNodeId,
     hubMap,
     chainMap,
     chainIdxMap,
@@ -1010,12 +1043,15 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     hoveredHubRef.current = hit?.type === 'hub' ? hit.hub.id : null;
     hoveredArcRef.current = hit?.type === 'arc' ? hit.arc.id : null;
     hoveredTradeRef.current = hit?.type === 'trade' ? hit.trade.id : null;
+    hoveredPowerIdRef.current = hit?.type === 'power' ? hit.node.id : null;
     hoveredIsoRef.current = hit?.type === 'country' ? hit.country.iso3 : null;
 
     const canvas = canvasRef.current;
     if (canvas) {
       canvas.style.cursor =
-        hit?.type === 'hub' || hit?.type === 'arc' || hit?.type === 'trade' ? 'pointer' : 'grab';
+        hit?.type === 'hub' || hit?.type === 'arc' || hit?.type === 'trade' || hit?.type === 'power'
+          ? 'pointer'
+          : 'grab';
     }
 
     if (!hit) {
@@ -1096,14 +1132,27 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
       });
     } else if (hit.type === 'power') {
       const nd = hit.node;
+      const countryProf = nd.iso3 ? atlas.countries[nd.iso3] : null;
+      const countryTag = countryProf
+        ? pickText(lang, countryProf.name_zh, countryProf.name_en)
+        : nd.iso3 || '';
+      const extraCount = Math.max(0, nd.count - nd.plants.length);
       setHoverInfo({
         screenX: e.clientX,
         screenY: e.clientY,
-        title: `${pickText(lang, 'WRI 真实电厂集群', 'WRI Power Cluster')} (${nd.count} ${pickText(lang, '座', 'plants')})`,
+        title: `${pickText(lang, 'WRI 真实电厂集群', 'WRI Power Cluster')} (${nd.count} ${pickText(lang, '座', 'plants')})${countryTag ? ` · ${countryTag}` : ''}`,
         lines: [
-          `${pickText(lang, '装机容量', 'Capacity')}: ${nd.mw >= 1000 ? `${(nd.mw / 1000).toFixed(2)} GW` : `${Math.round(nd.mw)} MW`}`,
-          `${pickText(lang, '低碳占比', 'Low-carbon')}: ${nd.clean_pct}% · ${pickText(lang, '煤电占比', 'Coal')}: ${nd.coal_pct}%`,
+          `${pickText(lang, '装机容量', 'Capacity')}: ${formatCapacityMw(nd.mw)} · ${pickText(lang, '低碳', 'Clean')} ${nd.clean_pct}% · ${pickText(lang, '煤电', 'Coal')} ${nd.coal_pct}%`,
         ],
+        plants: nd.plants.slice(0, 5),
+        footer:
+          extraCount > 0
+            ? pickText(
+                lang,
+                `另含 ${extraCount} 座中小电厂 · 点击节点查看完整电厂档案`,
+                `+${extraCount} smaller plants · Click node for full dossier`
+              )
+            : pickText(lang, '点击节点在右侧查看电厂完整档案', 'Click node to open full plant dossier'),
       });
     } else if (hit.type === 'chokepoint') {
       setHoverInfo({
@@ -1119,6 +1168,15 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
       const lines: string[] = [];
       if (prof) {
         const snap = prof.eras[eraIndex];
+        const popVal = snap?.pop_m ?? prof.latest.pop_m ?? vc.pop_m;
+        if (popVal != null) {
+          lines.push(
+            `${pickText(lang, `${snap?.year ?? 2023} 人口`, `${snap?.year ?? 2023} Population`)}: ${formatPopulation(popVal, lang)}` +
+              (eraIndex < 4 && prof.latest.pop_m != null
+                ? ` (${pickText(lang, '最新', 'Latest')} ${formatPopulation(prof.latest.pop_m, lang)})`
+                : '')
+          );
+        }
         if (snap?.gdp_pc) {
           lines.push(
             `${pickText(lang, `${snap.year} 人均GDP`, `${snap.year} GDP/cap`)}: $${Math.round(snap.gdp_pc).toLocaleString()}`
@@ -1127,6 +1185,14 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
         if (prof.latest.manf_usd_b != null) {
           lines.push(
             `${pickText(lang, '最新制造业增加值', 'Latest Mfg')}: $${prof.latest.manf_usd_b.toLocaleString()}B (${prof.latest.manf_pct ?? '—'}% GDP)`
+          );
+        }
+        if (prof.latest.unido_mht_va_pct != null) {
+          lines.push(
+            `${pickText(lang, 'UNIDO 中高技术制造', 'UNIDO MHT MVA')}: ${prof.latest.unido_mht_va_pct}%` +
+              (prof.latest.unido_mht_exp_pct != null
+                ? ` · ${pickText(lang, '出口', 'Exp')} ${prof.latest.unido_mht_exp_pct}%`
+                : '')
           );
         }
         if (prof.latest.rd_pct != null) {
@@ -1140,6 +1206,9 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
           );
         }
       } else {
+        if (vc.pop_m != null) {
+          lines.push(`${pickText(lang, '国家人口 (OWID)', 'Population (OWID)')}: ${formatPopulation(vc.pop_m, lang)}`);
+        }
         lines.push(`${pickText(lang, '工业综合指数', 'Industrial Index')}: ${vc.era_power[eraIndex]}/100`);
       }
       setHoverInfo({ screenX: e.clientX, screenY: e.clientY, title, lines });
@@ -1155,15 +1224,23 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     if (hit?.type === 'trade') {
       onSelectHub(null);
       onSelectArc(null);
+      onSelectPowerNode(null);
       onSelectTrade(hit.trade.id);
     } else if (hit?.type === 'hub') {
       onSelectArc(null);
       onSelectTrade(null);
+      onSelectPowerNode(null);
       onSelectHub(hit.hub.id);
     } else if (hit?.type === 'arc') {
       onSelectHub(null);
       onSelectTrade(null);
+      onSelectPowerNode(null);
       onSelectArc(hit.arc.id);
+    } else if (hit?.type === 'power') {
+      onSelectHub(null);
+      onSelectArc(null);
+      onSelectTrade(null);
+      onSelectPowerNode(hit.node.id);
     }
   };
 
@@ -1200,6 +1277,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
         onMouseLeave={() => {
           dragRef.current.active = false;
           hoveredIsoRef.current = null;
+          hoveredPowerIdRef.current = null;
           setHoverInfo(null);
         }}
         onWheel={handleWheel}
@@ -1229,8 +1307,9 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
         <div
           className="map-tooltip"
           style={{
-            left: Math.min(window.innerWidth - 280, hoverInfo.screenX + 14),
-            top: Math.min(window.innerHeight - 140, hoverInfo.screenY + 14),
+            left: Math.min(window.innerWidth - (hoverInfo.plants ? 340 : 280), hoverInfo.screenX + 14),
+            top: Math.min(window.innerHeight - (hoverInfo.plants ? 240 : 160), hoverInfo.screenY + 14),
+            maxWidth: hoverInfo.plants ? 330 : 290,
           }}
         >
           <div className="tooltip-title">{hoverInfo.title}</div>
@@ -1239,6 +1318,66 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
               {line}
             </div>
           ))}
+          {hoverInfo.plants && hoverInfo.plants.length > 0 && (
+            <div
+              style={{
+                marginTop: 6,
+                paddingTop: 6,
+                borderTop: '1px solid rgba(226,232,240,0.12)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 4,
+              }}
+            >
+              {hoverInfo.plants.map((pl, idx) => {
+                const fm = FUEL_LABELS[pl.fuel] ?? FUEL_LABELS.other;
+                return (
+                  <div
+                    key={idx}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                      fontSize: 11,
+                      lineHeight: 1.25,
+                    }}
+                  >
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 5,
+                        color: '#e5e7eb',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                        maxWidth: 185,
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: 6,
+                          height: 6,
+                          borderRadius: '50%',
+                          background: fm.color,
+                          flexShrink: 0,
+                        }}
+                      />
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{pl.name}</span>
+                    </span>
+                    <span className="tabular" style={{ color: '#9ba8b6', flexShrink: 0 }}>
+                      <span style={{ color: fm.color }}>{pickText(lang, fm.zh, fm.en)}</span> · {formatCapacityMw(pl.mw)}
+                      {pl.year ? ` · ${pl.year}` : ''}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {hoverInfo.footer && (
+            <div style={{ marginTop: 6, fontSize: 10.5, color: '#e2b144' }}>{hoverInfo.footer}</div>
+          )}
         </div>
       )}
     </>

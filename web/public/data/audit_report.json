@@ -1,6 +1,6 @@
 {
-  "generated_at_utc": "2026-12-01T12:55:13Z",
-  "pipeline_duration_sec": 2.45,
+  "generated_at_utc": "2026-12-02T03:35:55Z",
+  "pipeline_duration_sec": 2.22,
   "status": "PASS",
   "spatial_backbone": {
     "source": "Natural Earth 1:50m Admin-0 Countries",
@@ -14,7 +14,19 @@
     "power_plants_total": 34934,
     "power_plants_matched": 34934,
     "power_capacity_gw": 5707.0,
-    "power_node_count": 2888
+    "power_node_count": 2888,
+    "fuel_types": [
+      "coal",
+      "gas",
+      "oil",
+      "nuclear",
+      "hydro",
+      "solar",
+      "wind",
+      "biomass",
+      "geothermal",
+      "other"
+    ]
   },
   "public_sources": {
     "natural_earth_countries": {
@@ -72,6 +84,14 @@
       "filename": "un_comtrade_bilateral.json",
       "license": "UN Open Data",
       "coverage": "Real bilateral exports across 18 core industrial economies for HS 61/62, 72, 87, 8517/8471, 8542 & 8507/8541"
+    },
+    "unido_industrial_stats": {
+      "name": "UNIDO Industrial Statistics — CIP & INDSTAT (via World Bank API)",
+      "provider": "United Nations Industrial Development Organization (UNIDO)",
+      "url": "https://stat.unido.org/",
+      "filename": "unido_indicators.json",
+      "license": "CC BY 4.0 / UN Open Data",
+      "coverage": "Medium & high-tech MVA % (SDG 9.b.1), MHT exports %, and INDSTAT sectoral structure (Machinery, Chemicals, Textiles, Food)"
     }
   },
   "ingested_counts": {
@@ -90,7 +110,15 @@
       "rd_pct": 1230,
       "port_teu": 756
     },
-    "un_comtrade_records": 4983,
+    "unido_records": {
+      "mht_va_pct": 1925,
+      "mht_exp_pct": 1925,
+      "mach_va_pct": 1652,
+      "chem_va_pct": 1604,
+      "txtl_va_pct": 1658,
+      "food_va_pct": 1653
+    },
+    "un_comtrade_records": 5033,
     "un_comtrade_corridors": 228
   },
   "atlas_coverage": {
@@ -121,16 +149,16 @@
       "TWN"
     ],
     "comtrade_summary": {
-      "raw_records": 4983,
+      "raw_records": 5033,
       "corridors_published": 228,
       "economies_covered": 18,
       "chain_totals_2023_b": {
-        "textiles": 178.3,
-        "steel_ship": 131.2,
-        "electronics": 434.2,
-        "cleantech_ai": 163.6,
-        "semiconductors": 414.7,
-        "automotive": 742.0
+        "textiles": 195.9,
+        "steel_ship": 135.4,
+        "electronics": 468.5,
+        "cleantech_ai": 169.8,
+        "semiconductors": 617.1,
+        "automotive": 749.5
       }
     }
   },
@@ -138,8 +166,8 @@
     "arc_reference_errors": [],
     "hub_spatial_warnings": [],
     "data_layers_disclosure": {
-      "official_statistics_en": "Natural Earth 1:50m Admin-0 vector boundaries, Country GDP per capita (1760–2022 Maddison), Population (1760–2023 OWID), Energy & Electricity (1900–2023 Energy Institute/OWID), Manufacturing Value Added, R&D & Port TEU (1960–2024 World Bank), 34,900+ Power Plants (WRI), and UN Comtrade bilateral HS-code export/mirror trade flows (2010 vs 2023) are ingested directly from public empirical datasets.",
-      "official_statistics_zh": "Natural Earth 1:50m 全球矢量国界底图、国家级历史人均GDP（1760–2022 Maddison）、历史人口（OWID）、能源与电力结构（1900–2023 Energy Institute/OWID）、制造业增加值/研发投入/港口吞吐量（1960–2024 世界银行）、全球3.5万座发电厂坐标（WRI）及 UN Comtrade 双边 HS 编码真实贸易流（2010 vs 2023）均直接由公开权威数据源自动化采集。",
+      "official_statistics_en": "Natural Earth 1:50m Admin-0 vector boundaries, Country GDP per capita (1760–2022 Maddison), Population (1760–2023 OWID), Energy & Electricity (1900–2023 Energy Institute/OWID), Manufacturing Value Added, R&D & Port TEU (1960–2024 World Bank), UNIDO CIP & INDSTAT industrial technology and sectoral shares (1990–2024), 34,900+ Power Plants (WRI), and UN Comtrade bilateral HS-code export/mirror trade flows (2010 vs 2023) are ingested directly from public empirical datasets.",
+      "official_statistics_zh": "Natural Earth 1:50m 全球矢量国界底图、国家级历史人均GDP（1760–2022 Maddison）、历史人口（1760–2023 OWID）、能源与电力结构（1900–2023 Energy Institute/OWID）、制造业增加值/研发投入/港口吞吐量（1960–2024 世界银行）、联合国工业发展组织 UNIDO 中高技术制造与 INDSTAT 行业结构（1990–2024）、全球3.5万座发电厂实证详情（WRI）及 UN Comtrade 双边 HS 编码真实贸易流（2010 vs 2023）均直接由公开权威数据源自动化采集。",
       "historical_reconstruction_en": "Sub-national city lifecycle states (emerging/peak/rust/reborn), Civilization district badges, and 4-factor migration driver scores are structured historical syntheses grounded in economic history.",
       "historical_reconstruction_zh": "城市/产业带兴衰状态（萌芽/鼎盛/铁锈/重生）、《文明》特色城区标签与迁徙四因子权重，系基于经济史文献与产业数据构建的结构化推演层。"
     }

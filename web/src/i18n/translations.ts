@@ -45,8 +45,14 @@ export const UI_TEXT = {
   },
   lensEnergy: { zh: '全球电厂与能源转型', en: 'Power Grid & Energy' },
   lensEnergyDesc: {
-    zh: 'WRI 34,934座真实电厂空间节点与煤电/低碳占比',
-    en: '34,934 WRI power plants mapped onto vector continents: coal vs. clean',
+    zh: 'WRI 34,934座真实电厂空间节点（悬停/点击查看单座电厂详情）',
+    en: '34,934 WRI power plants mapped onto vector continents (hover/click for plant details)',
+  },
+  powerDossier: { zh: 'WRI 真实电厂集群档案', en: 'WRI Power Plant Cluster' },
+  lensUnido: { zh: 'UNIDO 中高技术制造', en: 'UNIDO Tech & CIP' },
+  lensUnidoDesc: {
+    zh: '联合国工发组织（UNIDO）中高技术制造业占比、出口升级与 INDSTAT 行业结构',
+    en: 'UNIDO Medium & High-Tech MVA % (SDG 9.b.1), MHT exports & INDSTAT industrial structure',
   },
   lensRd: { zh: '研发投入与科技壁垒', en: 'R&D & Tech Frontier' },
   lensRdDesc: {
@@ -123,16 +129,22 @@ export const UI_TEXT = {
       en: 'Live empirical view powered by Maddison GDP (1820–2022), World Bank Manufacturing & OWID Energy',
     },
     tabShares: { zh: '全球份额变迁', en: 'Global Shares' },
+    tabUnido: { zh: 'UNIDO 工业竞争力', en: 'UNIDO Tech & CIP' },
     tabTrade: { zh: 'UN Comtrade 双边贸易', en: 'UN Comtrade Matrix' },
     tabScatter: { zh: '国家散点图', en: 'Economy Scatter' },
     tabEnergy: { zh: '全球电力与低碳', en: 'Power & Clean Grid' },
     tabHubs: { zh: '工业枢纽排行', en: 'Hub Ranking' },
+    unidoHint: {
+      zh: '数据采自联合国工业发展组织（UNIDO）CIP 工业竞争力数据库与 INDSTAT 制造业行业结构（经由世界银行官方接口）。展示中高技术制造占比（SDG 9.b.1）、中高技术制成品出口占比、人均制造业增加值及四大细分行业构成。',
+      en: 'Official UNIDO CIP & INDSTAT industrial indicators (via World Bank API): Medium & High-Tech MVA % (SDG 9.b.1), MHT % of manufactured exports, MVA per capita, and sectoral value-added mix.',
+    },
     tradeHint: {
       zh: '数据直接采自 UN Comtrade Public v1 API（HS 61+62 服装、HS 72 钢铁、HS 87 汽车、HS 8517+8471 电子/服务器、HS 8542 芯片、HS 8507+8541 锂电光伏）。点击任意走廊直接在地图上高亮追踪。',
       en: 'Direct empirical flows from UN Comtrade Public v1 API across 6 HS industrial chains (2010 vs 2023). Click any corridor to highlight it on the vector map.',
     },
     shareMetricManf: { zh: '制造业增加值份额 (World Bank, 2004–2022)', en: 'Manufacturing Value Added Share (World Bank, 2004–2022)' },
     shareMetricGdp: { zh: '实际GDP历史份额 (Maddison, 1820–2022)', en: 'Real GDP Historical Share (Maddison, 1820–2022)' },
+    shareMetricPop: { zh: '国家人口历史份额 (OWID, 1820–2022)', en: 'Population Historical Share (OWID, 1820–2022)' },
     scatterX: { zh: '人均GDP (Maddison 2011 国际美元, 对数轴)', en: 'GDP per Capita (Maddison 2011 int-$, log scale)' },
     scatterY: { zh: '制造业占GDP比重 % (World Bank)', en: 'Manufacturing % of GDP (World Bank)' },
     scatterHint: { zh: '气泡大小 = 制造业增加值规模（十亿美元）；点击国家或枢纽可直接飞跃至地图定位', en: 'Bubble size = Manufacturing Value Added (USD B). Click any row to fly to its hub on the map.' },
@@ -188,6 +200,44 @@ export const DRIVER_META = [
   { key: 'geopolitics', zh: '地缘关税与政策', en: 'Geopolitics & Policy', color: '#e04f44' },
 ] as const;
 
+export const FUEL_LABELS: Record<string, { zh: string; en: string; color: string }> = {
+  coal: { zh: '煤电', en: 'Coal', color: '#e06c38' },
+  gas: { zh: '气电', en: 'Gas', color: '#5b9bd5' },
+  oil: { zh: '油电', en: 'Oil', color: '#c48148' },
+  nuclear: { zh: '核电', en: 'Nuclear', color: '#e2b144' },
+  hydro: { zh: '水电', en: 'Hydro', color: '#38a3b8' },
+  solar: { zh: '光伏', en: 'Solar', color: '#f0c451' },
+  wind: { zh: '风电', en: 'Wind', color: '#3ba57a' },
+  biomass: { zh: '生物质', en: 'Biomass', color: '#7cc4a0' },
+  geothermal: { zh: '地热', en: 'Geothermal', color: '#d97742' },
+  other: { zh: '其他', en: 'Other', color: '#8a99a8' },
+};
+
+export const UNIDO_SECTOR_META = [
+  { key: 'mach', zh: '机械与交通设备', en: 'Machinery & Transport', color: '#5b9bd5' },
+  { key: 'chem', zh: '化学制品', en: 'Chemicals', color: '#38a3b8' },
+  { key: 'txtl', zh: '纺织与服装', en: 'Textiles & Apparel', color: '#d97742' },
+  { key: 'food', zh: '食品饮料烟草', en: 'Food & Beverages', color: '#e2b144' },
+  { key: 'other', zh: '其他制造', en: 'Other Mfg.', color: '#4c5b6b' },
+] as const;
+
 export function pickText(lang: Lang, zh: string, en: string): string {
   return lang === 'zh' ? zh : en;
+}
+
+export function formatPopulation(popM: number | null | undefined, lang: Lang): string {
+  if (popM == null || Number.isNaN(popM)) return '—';
+  if (lang === 'zh') {
+    if (popM >= 100) return `${(popM / 100).toFixed(2)} 亿`;
+    if (popM >= 1) return `${Math.round(popM * 100).toLocaleString()} 万`;
+    return `${Math.round(popM * 100)} 万`;
+  }
+  if (popM >= 1000) return `${(popM / 1000).toFixed(2)}B`;
+  if (popM >= 10) return `${popM.toFixed(1)}M`;
+  return `${popM.toFixed(2)}M`;
+}
+
+export function formatCapacityMw(mw: number): string {
+  if (mw >= 1000) return `${(mw / 1000).toFixed(2)} GW`;
+  return `${Math.round(mw).toLocaleString()} MW`;
 }

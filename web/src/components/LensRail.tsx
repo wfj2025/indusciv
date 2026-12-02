@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, Anchor, ArrowLeftRight, Cpu, Flame, Globe2, Zap } from 'lucide-react';
+import { AlertTriangle, Anchor, ArrowLeftRight, Cpu, Factory, Flame, Globe2, Zap } from 'lucide-react';
 import { LIFECYCLE_LABELS, UI_TEXT, pickText } from '../i18n/translations';
 import type { AtlasData, ChainId, Lang, LensId } from '../types/atlas';
 
@@ -62,6 +62,12 @@ export const LensRail: React.FC<LensRailProps> = ({
       label: UI_TEXT.lensEnergy[lang],
       icon: <Zap size={14} color="#3ba57a" />,
       desc: UI_TEXT.lensEnergyDesc[lang],
+    },
+    {
+      id: 'unido',
+      label: UI_TEXT.lensUnido[lang],
+      icon: <Factory size={14} color="#e2b144" />,
+      desc: UI_TEXT.lensUnidoDesc[lang],
     },
     {
       id: 'rd',
@@ -224,6 +230,21 @@ export const LensRail: React.FC<LensRailProps> = ({
             <div className="legend-row">
               <span className="legend-dot" style={{ background: '#3ba57a' }} />
               <span>{pickText(lang, '水/核/风光低碳主导', 'Hydro / Nuclear / Renewables')}</span>
+            </div>
+          </>
+        ) : lens === 'unido' ? (
+          <>
+            <div className="legend-row">
+              <span className="legend-dot" style={{ background: '#e2b144' }} />
+              <span>{pickText(lang, '中高技术制造 > 50% MVA', 'MHT > 50% MVA (UNIDO)')}</span>
+            </div>
+            <div className="legend-row">
+              <span className="legend-dot" style={{ background: '#9c7d35' }} />
+              <span>{pickText(lang, '中高技术制造 30%–50%', 'MHT 30%–50% MVA')}</span>
+            </div>
+            <div className="legend-row">
+              <span className="legend-dot" style={{ background: '#303b48' }} />
+              <span>{pickText(lang, '中高技术制造 < 30%', 'MHT < 30% MVA')}</span>
             </div>
           </>
         ) : lens === 'rd' ? (

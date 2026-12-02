@@ -1,6 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { X } from 'lucide-react';
-import { LIFECYCLE_LABELS, UI_TEXT, pickText } from '../i18n/translations';
+import {
+  LIFECYCLE_LABELS,
+  UI_TEXT,
+  UNIDO_SECTOR_META,
+  formatPopulation,
+  pickText,
+} from '../i18n/translations';
 import type { AtlasData, ChainId, ComtradeCorridor, IndustrialHub, Lang } from '../types/atlas';
 
 interface ExplorerModalProps {
@@ -35,10 +41,11 @@ export const ExplorerModal: React.FC<ExplorerModalProps> = ({
   onJumpToHub,
   onInspectTrade,
 }) => {
-  const [tab, setTab] = useState<'shares' | 'trade' | 'scatter' | 'energy' | 'hubs'>('shares');
-  const [shareMode, setShareMode] = useState<'manf' | 'gdp'>('manf');
+  const [tab, setTab] = useState<'shares' | 'unido' | 'trade' | 'scatter' | 'energy' | 'hubs'>('shares');
+  const [shareMode, setShareMode] = useState<'manf' | 'gdp' | 'pop'>('manf');
   const [tradeFilter, setTradeFilter] = useState<'all' | ChainId>('all');
   const [sortCol, setSortCol] = useState<'power' | 'production' | 'science' | 'gold'>('power');
+  const [unidoSort, setUnidoSort] = useState<'mht_va' | 'mht_exp' | 'mva_pc' | 'pop'>('mht_va');
 
   const energyRows = useMemo(() => {
     return Object.values(atlas.countries)
@@ -46,6 +53,18 @@ export const ExplorerModal: React.FC<ExplorerModalProps> = ({
       .sort((a, b) => (b.latest.elec_twh ?? 0) - (a.latest.elec_twh ?? 0))
       .slice(0, 14);
   }, [atlas.countries]);
+
+  const unidoRows = useMemo(() => {
+    const list = Object.values(atlas.countries).filter(
+      (c) => c.latest.unido_mht_va_pct != null || c.latest.unido_mht_exp_pct != null || c.latest.pop_m != null
+    );
+    return list.sort((a, b) => {
+      if (unidoSort === 'mht_va') return (b.latest.unido_mht_va_pct ?? -1) - (a.latest.unido_mht_va_pct ?? -1);
+      if (unidoSort === 'mht_exp') return (b.latest.unido_mht_exp_pct ?? -1) - (a.latest.unido_mht_exp_pct ?? -1);
+      if (unidoSort === 'mva_pc') return (b.latest.mva_pc ?? -1) - (a.latest.mva_pc ?? -1);
+      return (b.latest.pop_m ?? -1) - (a.latest.pop_m ?? -1);
+    });
+  }, [atlas.countries, unidoSort]);
 
   const countryPrimaryHub = useMemo(() => {
     const map = new Map<string, IndustrialHub>();
@@ -60,9 +79,11 @@ export const ExplorerModal: React.FC<ExplorerModalProps> = ({
 
   // Stacked area chart points
   const sharePoints = useMemo(() => {
-    return atlas.global_timeline.filter((pt) =>
-      shareMode === 'manf' ? Object.keys(pt.manf_shares).length > 0 : Object.keys(pt.gdp_shares).length > 0
-    );
+    return atlas.global_timeline.filter((pt) => {
+      if (shareMode === 'manf') return Object.keys(pt.manf_shares).length > 0;
+      if (shareMode === 'pop') return Object.keys(pt.pop_shares ?? {}).length > 0;
+      return Object.keys(pt.gdp_shares).length > 0;
+    });
   }, [atlas.global_timeline, shareMode]);
 
   // Scatter points (countries with both Maddison GDP/cap and World Bank Manufacturing %)
@@ -100,7 +121,12 @@ export const ExplorerModal: React.FC<ExplorerModalProps> = ({
     const cumTops: number[][] = Array.from({ length: sharePoints.length }, () => []);
 
     sharePoints.forEach((pt, pi) => {
-      const dict = shareMode === 'manf' ? pt.manf_shares : pt.gdp_shares;
+      const dict =
+        shareMode === 'manf'
+          ? pt.manf_shares
+          : shareMode === 'pop'
+            ? (pt.pop_shares ?? {})
+            : pt.gdp_shares;
       let acc = 0;
       POWER_KEYS.forEach((k) => {
         cumBottoms[pi].push(acc);
@@ -123,6 +149,13 @@ export const ExplorerModal: React.FC<ExplorerModalProps> = ({
             onClick={() => setShareMode('gdp')}
           >
             {UI_TEXT.explorer.shareMetricGdp[lang]}
+          </button>
+          <button
+            id="share-metric-pop"
+            className={`btn-editorial ${shareMode === 'pop' ? 'active' : ''}`}
+            onClick={() => setShareMode('pop')}
+          >
+            {UI_TEXT.explorer.shareMetricPop[lang]}
           </button>
         </div>
 
@@ -178,10 +211,13 @@ export const ExplorerModal: React.FC<ExplorerModalProps> = ({
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, marginTop: 12, fontSize: 12 }}>
           {POWER_KEYS.map((k) => {
+            const lastPt = sharePoints[sharePoints.length - 1];
             const latestDict =
               shareMode === 'manf'
-                ? sharePoints[sharePoints.length - 1].manf_shares
-                : sharePoints[sharePoints.length - 1].gdp_shares;
+                ? lastPt.manf_shares
+                : shareMode === 'pop'
+                  ? (lastPt.pop_shares ?? {})
+                  : lastPt.gdp_shares;
             return (
               <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: '#cdd6df' }}>
                 <span className="lens-swatch" style={{ background: POWER_COLORS[k].color }} />
@@ -463,6 +499,112 @@ export const ExplorerModal: React.FC<ExplorerModalProps> = ({
     );
   };
 
+  const renderUnidoTab = () => {
+    return (
+      <div>
+        <p style={{ margin: '0 0 10px', fontSize: 12, color: '#9ba8b6' }}>
+          {UI_TEXT.explorer.unidoHint[lang]}
+        </p>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 12, fontSize: 11.5, color: '#9ba8b6' }}>
+          <span style={{ color: '#cdd6df', fontWeight: 600 }}>
+            {pickText(lang, 'INDSTAT 行业图例:', 'INDSTAT Sectors:')}
+          </span>
+          {UNIDO_SECTOR_META.map((sec) => (
+            <span key={sec.key} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <span className="lens-swatch" style={{ background: sec.color }} />
+              <span>{pickText(lang, sec.zh, sec.en)}</span>
+            </span>
+          ))}
+        </div>
+
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>{pickText(lang, '国家 / 经济体', 'Economy')}</th>
+              <th onClick={() => setUnidoSort('pop')} style={{ cursor: 'pointer' }}>
+                {pickText(lang, '人口 (OWID)', 'Population')} {unidoSort === 'pop' ? '↓' : ''}
+              </th>
+              <th onClick={() => setUnidoSort('mva_pc')} style={{ cursor: 'pointer' }}>
+                {pickText(lang, '人均MVA ($)', 'MVA/cap ($)')} {unidoSort === 'mva_pc' ? '↓' : ''}
+              </th>
+              <th onClick={() => setUnidoSort('mht_va')} style={{ cursor: 'pointer' }}>
+                {pickText(lang, 'UNIDO 中高技术制造 %', 'UNIDO MHT % MVA')} {unidoSort === 'mht_va' ? '↓' : ''}
+              </th>
+              <th onClick={() => setUnidoSort('mht_exp')} style={{ cursor: 'pointer' }}>
+                {pickText(lang, 'UNIDO 中高技术出口 %', 'UNIDO MHT % Exp')} {unidoSort === 'mht_exp' ? '↓' : ''}
+              </th>
+              <th style={{ minWidth: 160 }}>{pickText(lang, 'UNIDO INDSTAT 行业结构', 'UNIDO INDSTAT Sector Mix')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {unidoRows.map((c) => {
+              const hub = countryPrimaryHub.get(c.iso3);
+              const mht = c.latest.unido_mht_va_pct;
+              const mhtExp = c.latest.unido_mht_exp_pct;
+              const sec = c.latest.unido_sectors;
+              return (
+                <tr
+                  key={c.iso3}
+                  style={{ cursor: hub ? 'pointer' : 'default' }}
+                  onClick={() => {
+                    if (hub) {
+                      onJumpToHub(hub);
+                      onClose();
+                    }
+                  }}
+                >
+                  <td style={{ fontWeight: 600 }}>
+                    {pickText(lang, c.name_zh, c.name_en)}{' '}
+                    <span className="tabular" style={{ fontSize: 10.5, color: '#687686' }}>
+                      {c.iso3}
+                    </span>
+                  </td>
+                  <td className="tabular" style={{ color: '#cdd6df' }}>
+                    {formatPopulation(c.latest.pop_m, lang)}
+                  </td>
+                  <td className="tabular" style={{ color: '#9ba8b6' }}>
+                    {c.latest.mva_pc != null ? `$${Math.round(c.latest.mva_pc).toLocaleString()}` : '—'}
+                  </td>
+                  <td className="tabular" style={{ fontWeight: 600, color: mht != null && mht >= 50 ? '#e2b144' : '#edeae4' }}>
+                    {mht != null ? `${mht.toFixed(1)}%` : '—'}
+                  </td>
+                  <td className="tabular" style={{ color: '#38a3b8' }}>
+                    {mhtExp != null ? `${mhtExp.toFixed(1)}%` : '—'}
+                  </td>
+                  <td>
+                    {sec ? (
+                      <div
+                        style={{
+                          height: 10,
+                          borderRadius: 2,
+                          overflow: 'hidden',
+                          display: 'flex',
+                          background: '#0c1219',
+                        }}
+                        title={UNIDO_SECTOR_META.map(
+                          (s) => `${pickText(lang, s.zh, s.en)}: ${sec[s.key]}%`
+                        ).join(' | ')}
+                      >
+                        {UNIDO_SECTOR_META.map((s) =>
+                          sec[s.key] > 0 ? (
+                            <div key={s.key} style={{ width: `${sec[s.key]}%`, background: s.color }} />
+                          ) : null
+                        )}
+                      </div>
+                    ) : (
+                      <span style={{ fontSize: 11, color: '#687686' }}>—</span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    );
+  };
+
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
@@ -484,6 +626,13 @@ export const ExplorerModal: React.FC<ExplorerModalProps> = ({
               onClick={() => setTab('shares')}
             >
               {UI_TEXT.explorer.tabShares[lang]}
+            </button>
+            <button
+              id="explorer-tab-unido"
+              className={`btn-editorial ${tab === 'unido' ? 'active' : ''}`}
+              onClick={() => setTab('unido')}
+            >
+              {UI_TEXT.explorer.tabUnido[lang]}
             </button>
             <button
               id="explorer-tab-trade"
@@ -514,6 +663,7 @@ export const ExplorerModal: React.FC<ExplorerModalProps> = ({
           </div>
 
           {tab === 'shares' && renderSharesChart()}
+          {tab === 'unido' && renderUnidoTab()}
           {tab === 'trade' && renderTradeMatrix()}
           {tab === 'scatter' && renderScatter()}
           {tab === 'energy' && renderEnergyChart()}
@@ -524,6 +674,7 @@ export const ExplorerModal: React.FC<ExplorerModalProps> = ({
                 <tr>
                   <th>{pickText(lang, '工业枢纽', 'Industrial Hub')}</th>
                   <th>{pickText(lang, '国家/地区', 'Economy')}</th>
+                  <th>{pickText(lang, '人口', 'Pop')}</th>
                   <th>{pickText(lang, '当前状态', 'State')}</th>
                   <th onClick={() => setSortCol('power')}>{pickText(lang, '综合指数 ↓', 'Power ↓')}</th>
                   <th onClick={() => setSortCol('production')}>{pickText(lang, '生产力', 'Prod')}</th>
@@ -549,6 +700,9 @@ export const ExplorerModal: React.FC<ExplorerModalProps> = ({
                       <td style={{ fontWeight: 600 }}>{pickText(lang, hub.name_zh, hub.name_en)}</td>
                       <td style={{ color: '#9ba8b6' }}>
                         {c ? pickText(lang, c.name_zh, c.name_en) : hub.iso3}
+                      </td>
+                      <td className="tabular" style={{ color: '#9ba8b6' }}>
+                        {formatPopulation(c?.latest.pop_m, lang)}
                       </td>
                       <td>
                         <span style={{ color: st.color, fontWeight: 600, fontSize: 11.5 }}>

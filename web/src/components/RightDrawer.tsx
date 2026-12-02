@@ -1,11 +1,15 @@
 import React from 'react';
-import { AlertTriangle, ArrowRight, Compass, GitCompareArrows, Sparkles, X } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Compass, GitCompareArrows, Sparkles, X, Zap } from 'lucide-react';
 import {
   DISTRICT_LABELS,
   DRIVER_META,
+  FUEL_LABELS,
   LIFECYCLE_LABELS,
   UI_TEXT,
+  UNIDO_SECTOR_META,
   YIELD_META,
+  formatCapacityMw,
+  formatPopulation,
   pickText,
 } from '../i18n/translations';
 import { ShockWorkbench } from './ShockWorkbench';
@@ -18,6 +22,7 @@ import type {
   Lang,
   LensId,
   MigrationArc,
+  PowerNode,
 } from '../types/atlas';
 
 interface RightDrawerProps {
@@ -35,6 +40,7 @@ interface RightDrawerProps {
   compareHub: IndustrialHub | null;
   selectedArc: MigrationArc | null;
   selectedTrade: ComtradeCorridor | null;
+  selectedPowerNode: PowerNode | null;
   onCloseSelection: () => void;
   onSelectEra: (idx: number) => void;
   onSelectHub: (hubId: string) => void;
@@ -68,6 +74,7 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
   compareHub,
   selectedArc,
   selectedTrade,
+  selectedPowerNode,
   onCloseSelection,
   onSelectEra,
   onSelectHub,
@@ -96,6 +103,171 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
         onChangeConfig={onChangeShockConfig}
         onFlyToHub={onFlyToHub}
       />
+    );
+  }
+
+  // ==================== -0.5. WRI POWER PLANT CLUSTER DOSSIER ====================
+  if (selectedPowerNode) {
+    const cProf = selectedPowerNode.iso3 ? atlas.countries[selectedPowerNode.iso3] : null;
+    const countryLabel = cProf
+      ? `${pickText(lang, cProf.name_zh, cProf.name_en)} (${selectedPowerNode.iso3})`
+      : selectedPowerNode.iso3 || pickText(lang, '全球电网节点', 'Global Grid Node');
+    const otherPct = Math.max(0, 100 - selectedPowerNode.clean_pct - selectedPowerNode.coal_pct);
+    const extraCount = Math.max(0, selectedPowerNode.count - selectedPowerNode.plants.length);
+
+    return (
+      <aside className="right-drawer" aria-label="WRI Power Plant Cluster Dossier">
+        <div className="drawer-header">
+          <div>
+            <div className="drawer-kicker" style={{ color: '#3ba57a', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <Zap size={12} />
+              {UI_TEXT.powerDossier[lang]}
+            </div>
+            <h2 className="drawer-title">
+              {countryLabel} · {selectedPowerNode.count} {pickText(lang, '座电厂', 'Plants')}
+            </h2>
+            <p className="drawer-subtitle">
+              {pickText(
+                lang,
+                'WRI Global Power Plant Database v1.3 实证单厂明细（按装机容量降序）',
+                'WRI Global Power Plant Database v1.3 individual plant records (sorted by capacity)'
+              )}
+            </p>
+          </div>
+          <button className="icon-close-btn" onClick={onCloseSelection} aria-label="Close">
+            <X size={15} />
+          </button>
+        </div>
+
+        <div className="drawer-section" style={{ borderTop: 'none', paddingTop: 6 }}>
+          <div className="stat-grid">
+            <div className="stat-cell">
+              <div className="stat-cell-label">{pickText(lang, '集群总装机容量', 'Cluster Total Capacity')}</div>
+              <div className="stat-cell-value tabular" style={{ color: '#e2b144' }}>
+                {formatCapacityMw(selectedPowerNode.mw)}
+              </div>
+            </div>
+            <div className="stat-cell">
+              <div className="stat-cell-label">{pickText(lang, '收录电厂数量', 'Plants in Cluster')}</div>
+              <div className="stat-cell-value tabular">
+                {selectedPowerNode.count} {pickText(lang, '座', 'units')}
+              </div>
+            </div>
+            <div className="stat-cell">
+              <div className="stat-cell-label">{pickText(lang, '低碳装机占比', 'Low-Carbon Share')}</div>
+              <div className="stat-cell-value tabular" style={{ color: '#3ba57a' }}>
+                {selectedPowerNode.clean_pct}%
+              </div>
+            </div>
+            <div className="stat-cell">
+              <div className="stat-cell-label">{pickText(lang, '煤电装机占比', 'Coal Share')}</div>
+              <div className="stat-cell-value tabular" style={{ color: '#e06c38' }}>
+                {selectedPowerNode.coal_pct}%
+              </div>
+            </div>
+          </div>
+
+          {/* Cluster Fuel Mix Bar */}
+          <div style={{ marginTop: 10 }}>
+            <div style={{ height: 8, borderRadius: 3, overflow: 'hidden', display: 'flex', background: '#0c1219' }}>
+              {selectedPowerNode.clean_pct > 0 && (
+                <div style={{ width: `${selectedPowerNode.clean_pct}%`, background: '#3ba57a' }} />
+              )}
+              {otherPct > 0 && (
+                <div style={{ width: `${otherPct}%`, background: '#5b9bd5' }} />
+              )}
+              {selectedPowerNode.coal_pct > 0 && (
+                <div style={{ width: `${selectedPowerNode.coal_pct}%`, background: '#e06c38' }} />
+              )}
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, color: '#9ba8b6', marginTop: 4 }}>
+              <span style={{ color: '#3ba57a' }}>{pickText(lang, '低碳', 'Clean')} {selectedPowerNode.clean_pct}%</span>
+              <span style={{ color: '#5b9bd5' }}>{pickText(lang, '气/油/混合', 'Gas/Oil')} {otherPct}%</span>
+              <span style={{ color: '#e06c38' }}>{pickText(lang, '煤电', 'Coal')} {selectedPowerNode.coal_pct}%</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="drawer-section">
+          <div className="drawer-section-label">
+            {pickText(
+              lang,
+              `主要电厂详细信息（展示前 ${selectedPowerNode.plants.length} 座）`,
+              `Individual Power Plants (Top ${selectedPowerNode.plants.length})`
+            )}
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {selectedPowerNode.plants.map((pl, idx) => {
+              const fm = FUEL_LABELS[pl.fuel] ?? FUEL_LABELS.other;
+              const sharePct = selectedPowerNode.mw > 0 ? Math.min(100, (pl.mw / selectedPowerNode.mw) * 100) : 0;
+              return (
+                <div
+                  key={idx}
+                  style={{
+                    padding: '9px 10px',
+                    borderRadius: 5,
+                    background: '#16202b',
+                    border: '1px solid rgba(226,232,240,0.09)',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <span style={{ fontSize: 12.5, fontWeight: 600, color: '#edeae4' }}>
+                      {idx + 1}. {pl.name}
+                    </span>
+                    <span
+                      className="tabular"
+                      style={{ fontSize: 12, fontWeight: 700, color: fm.color, flexShrink: 0 }}
+                    >
+                      {formatCapacityMw(pl.mw)}
+                    </span>
+                  </div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                      marginTop: 4,
+                      fontSize: 11,
+                      color: '#9ba8b6',
+                    }}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                      <span style={{ width: 7, height: 7, borderRadius: '50%', background: fm.color }} />
+                      <span style={{ color: '#cdd6df' }}>{pickText(lang, fm.zh, fm.en)}</span>
+                      {pl.year ? (
+                        <span className="tabular" style={{ color: '#687686' }}>
+                          · {pickText(lang, '投产', 'Comm.')} {pl.year}
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="tabular" style={{ color: '#687686' }}>
+                      {sharePct.toFixed(1)}% {pickText(lang, '集群占比', 'share')}
+                    </span>
+                  </div>
+                  {pl.owner && (
+                    <div style={{ marginTop: 3, fontSize: 10.5, color: '#687686' }}>
+                      {pickText(lang, '运营/业主', 'Owner')}: {pl.owner}
+                    </div>
+                  )}
+                  <div className="bar-track" style={{ height: 4, marginTop: 6 }}>
+                    <div className="bar-fill" style={{ width: `${sharePct}%`, background: fm.color }} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          {extraCount > 0 && (
+            <div style={{ marginTop: 8, fontSize: 11, color: '#687686' }}>
+              {pickText(
+                lang,
+                `注：该 1.35° 空间网格内另含 ${extraCount} 座较小规模电厂，已计入集群总装机与能源占比。`,
+                `Note: ${extraCount} smaller power plants in this 1.35° cell are included in the cluster total.`
+              )}
+            </div>
+          )}
+        </div>
+      </aside>
     );
   }
 
@@ -401,14 +573,34 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
             </thead>
             <tbody>
               <tr style={{ cursor: 'default' }}>
+                <td style={{ color: '#9ba8b6' }}>{pickText(lang, '国家人口 (OWID)', 'Population (OWID)')}</td>
+                <td className="tabular">{formatPopulation(ca?.latest.pop_m, lang)}</td>
+                <td className="tabular">{formatPopulation(cb?.latest.pop_m, lang)}</td>
+              </tr>
+              <tr style={{ cursor: 'default' }}>
                 <td style={{ color: '#9ba8b6' }}>{pickText(lang, '制造业增加值', 'Mfg. Value Added')}</td>
                 <td className="tabular">{ca?.latest.manf_usd_b != null ? `$${ca.latest.manf_usd_b}B` : '—'}</td>
                 <td className="tabular">{cb?.latest.manf_usd_b != null ? `$${cb.latest.manf_usd_b}B` : '—'}</td>
               </tr>
               <tr style={{ cursor: 'default' }}>
+                <td style={{ color: '#9ba8b6' }}>{pickText(lang, '人均制造业增加值', 'MVA / Capita')}</td>
+                <td className="tabular">{ca?.latest.mva_pc != null ? `$${Math.round(ca.latest.mva_pc).toLocaleString()}` : '—'}</td>
+                <td className="tabular">{cb?.latest.mva_pc != null ? `$${Math.round(cb.latest.mva_pc).toLocaleString()}` : '—'}</td>
+              </tr>
+              <tr style={{ cursor: 'default' }}>
                 <td style={{ color: '#9ba8b6' }}>{pickText(lang, '制造业占GDP', 'Mfg. % GDP')}</td>
                 <td className="tabular">{ca?.latest.manf_pct != null ? `${ca.latest.manf_pct}%` : '—'}</td>
                 <td className="tabular">{cb?.latest.manf_pct != null ? `${cb.latest.manf_pct}%` : '—'}</td>
+              </tr>
+              <tr style={{ cursor: 'default' }}>
+                <td style={{ color: '#9ba8b6' }}>{pickText(lang, 'UNIDO 中高技术制造', 'UNIDO MHT % MVA')}</td>
+                <td className="tabular">{ca?.latest.unido_mht_va_pct != null ? `${ca.latest.unido_mht_va_pct}%` : '—'}</td>
+                <td className="tabular">{cb?.latest.unido_mht_va_pct != null ? `${cb.latest.unido_mht_va_pct}%` : '—'}</td>
+              </tr>
+              <tr style={{ cursor: 'default' }}>
+                <td style={{ color: '#9ba8b6' }}>{pickText(lang, 'UNIDO 中高技术出口', 'UNIDO MHT % Exp')}</td>
+                <td className="tabular">{ca?.latest.unido_mht_exp_pct != null ? `${ca.latest.unido_mht_exp_pct}%` : '—'}</td>
+                <td className="tabular">{cb?.latest.unido_mht_exp_pct != null ? `${cb.latest.unido_mht_exp_pct}%` : '—'}</td>
               </tr>
               <tr style={{ cursor: 'default' }}>
                 <td style={{ color: '#9ba8b6' }}>{pickText(lang, '研发投入 R&D', 'R&D % GDP')}</td>
@@ -619,6 +811,20 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
             <div className="stat-grid">
               <div className="stat-cell">
                 <div className="stat-cell-label">
+                  {pickText(lang, `国家人口 (${currentEra.anchor_year} / 最新)`, `Population (${currentEra.anchor_year} / Latest)`)}
+                </div>
+                <div className="stat-cell-value tabular">
+                  {formatPopulation(cEra?.pop_m ?? cLatest?.pop_m, lang)}
+                  {eraIndex < 4 && cLatest?.pop_m != null ? (
+                    <span style={{ fontSize: 10.5, color: '#687686', fontWeight: 400 }}>
+                      {' '}
+                      / {formatPopulation(cLatest.pop_m, lang)}
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+              <div className="stat-cell">
+                <div className="stat-cell-label">
                   {pickText(lang, `人均GDP (${currentEra.anchor_year})`, `GDP/cap (${currentEra.anchor_year})`)}
                 </div>
                 <div className="stat-cell-value tabular">
@@ -627,10 +833,25 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
               </div>
               <div className="stat-cell">
                 <div className="stat-cell-label">
-                  {pickText(lang, '最新制造业增加值', 'Latest Mfg. Value Added')}
+                  {pickText(lang, '制造业增加值 / 人均MVA', 'Mfg. Value Added / MVA pc')}
                 </div>
                 <div className="stat-cell-value tabular">
                   {cLatest?.manf_usd_b != null ? `$${cLatest.manf_usd_b.toLocaleString()}B` : 'N/A'}
+                  {cLatest?.mva_pc != null ? (
+                    <span style={{ fontSize: 10.5, color: '#9ba8b6', fontWeight: 400 }}>
+                      {' '}
+                      (${Math.round(cLatest.mva_pc).toLocaleString()})
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+              <div className="stat-cell">
+                <div className="stat-cell-label">
+                  {pickText(lang, 'UNIDO 中高技术制造 / 出口', 'UNIDO MHT MVA / Exports')}
+                </div>
+                <div className="stat-cell-value tabular" style={{ color: '#e2b144' }}>
+                  {cLatest?.unido_mht_va_pct != null ? `${cLatest.unido_mht_va_pct}%` : '—'} /{' '}
+                  {cLatest?.unido_mht_exp_pct != null ? `${cLatest.unido_mht_exp_pct}%` : '—'}
                 </div>
               </div>
               <div className="stat-cell">
@@ -652,8 +873,46 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
                 </div>
               </div>
             </div>
+
+            {cLatest?.unido_sectors && (
+              <div style={{ marginTop: 10 }}>
+                <div style={{ fontSize: 10.5, color: '#9ba8b6', marginBottom: 4 }}>
+                  {pickText(lang, 'UNIDO INDSTAT 制造业细分结构 (% MVA)', 'UNIDO INDSTAT Sectoral Mix (% MVA)')}
+                </div>
+                <div style={{ height: 8, borderRadius: 3, overflow: 'hidden', display: 'flex', background: '#0c1219' }}>
+                  {UNIDO_SECTOR_META.map((sec) => {
+                    const val = cLatest.unido_sectors?.[sec.key] ?? 0;
+                    if (val <= 0) return null;
+                    return (
+                      <div
+                        key={sec.key}
+                        title={`${pickText(lang, sec.zh, sec.en)}: ${val}%`}
+                        style={{ width: `${val}%`, background: sec.color }}
+                      />
+                    );
+                  })}
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 10px', marginTop: 5, fontSize: 10.5, color: '#9ba8b6' }}>
+                  {UNIDO_SECTOR_META.slice(0, 4).map((sec) => {
+                    const val = cLatest.unido_sectors?.[sec.key] ?? 0;
+                    return (
+                      <span key={sec.key} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                        <span style={{ width: 6, height: 6, borderRadius: 1, background: sec.color }} />
+                        <span>{pickText(lang, sec.zh, sec.en)}</span>
+                        <span className="tabular" style={{ color: '#cdd6df' }}>{val}%</span>
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             <div style={{ marginTop: 7, fontSize: 10.5, color: '#687686' }}>
-              {UI_TEXT.empiricalSourceNote[lang]}
+              {pickText(
+                lang,
+                '来源：UNIDO (CIP/INDSTAT) / 世界银行 / Maddison / OWID 人口与能源',
+                'Sources: UNIDO (CIP/INDSTAT) / World Bank / Maddison / OWID Pop & Energy'
+              )}
             </div>
           </div>
         )}

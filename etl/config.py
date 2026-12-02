@@ -269,6 +269,14 @@ PUBLIC_SOURCES = {
         "license": "UN Open Data",
         "coverage": "Real bilateral exports across 18 core industrial economies for HS 61/62, 72, 87, 8517/8471, 8542 & 8507/8541",
     },
+    "unido_industrial_stats": {
+        "name": "UNIDO Industrial Statistics — CIP & INDSTAT (via World Bank API)",
+        "provider": "United Nations Industrial Development Organization (UNIDO)",
+        "url": "https://stat.unido.org/",
+        "filename": "unido_indicators.json",
+        "license": "CC BY 4.0 / UN Open Data",
+        "coverage": "Medium & high-tech MVA % (SDG 9.b.1), MHT exports %, and INDSTAT sectoral structure (Machinery, Chemicals, Textiles, Food)",
+    },
 }
 
 # Hex grid spatial resolution (projected width in hex units)
@@ -293,4 +301,14 @@ WB_INDICATORS = {
     "gdp_usd": "NY.GDP.MKTP.CD",        # GDP (current US$)
     "rd_pct": "GB.XPD.RSDV.GD.ZS",      # R&D expenditure (% of GDP)
     "port_teu": "IS.SHP.GOOD.TU",       # Container port traffic (TEU)
+}
+
+# UNIDO (United Nations Industrial Development Organization) CIP & INDSTAT official indicators via World Bank API
+UNIDO_INDICATORS = {
+    "mht_va_pct": "NV.MNF.TECH.ZS.UN",   # Medium & high-tech manufacturing value added (% MVA, UNIDO CIP / SDG 9.b.1)
+    "mht_exp_pct": "TX.MNF.TECH.ZS.UN",  # Medium & high-tech exports (% manufactured exports, UNIDO CIP)
+    "mach_va_pct": "NV.MNF.MTRN.ZS.UN",  # Machinery & transport equipment (% MVA, UNIDO INDSTAT)
+    "chem_va_pct": "NV.MNF.CHEM.ZS.UN",  # Chemicals (% MVA, UNIDO INDSTAT)
+    "txtl_va_pct": "NV.MNF.TXTL.ZS.UN",  # Textiles & clothing (% MVA, UNIDO INDSTAT)
+    "food_va_pct": "NV.MNF.FBTO.ZS.UN",  # Food, beverages & tobacco (% MVA, UNIDO INDSTAT)
 }

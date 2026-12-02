@@ -1,4 +1,38 @@
-import type { AtlasData, AuditReport, PowerNode, VectorCountry, VectorMapData, VectorMapMeta } from '../types/atlas';
+import type {
+  AtlasData,
+  AuditReport,
+  PowerNode,
+  PowerPlantDetail,
+  VectorCountry,
+  VectorMapData,
+  VectorMapMeta,
+} from '../types/atlas';
+
+const DEFAULT_FUEL_TYPES = [
+  'coal',
+  'gas',
+  'oil',
+  'nuclear',
+  'hydro',
+  'solar',
+  'wind',
+  'biomass',
+  'geothermal',
+  'other',
+];
+
+type RawPlantTuple = [string, number, number, number, string?];
+
+type RawPowerNodeTuple = [
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  string?,
+  RawPlantTuple[]?,
+];
 
 interface RawVectorCountry extends Omit<VectorCountry, 'rings'> {
   rings?: [number, number][][];
@@ -8,7 +42,7 @@ interface RawVectorCountry extends Omit<VectorCountry, 'rings'> {
 interface RawVectorMapPayload {
   meta: VectorMapMeta & { ring_scale?: number };
   countries: RawVectorCountry[];
-  power_nodes: [number, number, number, number, number, number][];
+  power_nodes: RawPowerNodeTuple[];
 }
 
 export interface LoadedBundle {
@@ -43,6 +77,8 @@ function decodeDeltaRing(flat: number[], scale: number): [number, number][] {
 
 function decodeVectorMap(raw: RawVectorMapPayload): VectorMapData {
   const scale = raw.meta.ring_scale || 10000;
+  const fuelTypes = raw.meta.fuel_types && raw.meta.fuel_types.length > 0 ? raw.meta.fuel_types : DEFAULT_FUEL_TYPES;
+
   const countries: VectorCountry[] = raw.countries.map((c) => {
     const rings: [number, number][][] = c.rings
       ? c.rings
@@ -57,17 +93,32 @@ function decodeVectorMap(raw: RawVectorMapPayload): VectorMapData {
       era_chains: c.era_chains,
       low_carbon_pct: c.low_carbon_pct,
       rd_pct: c.rd_pct ?? null,
+      mht_va_pct: c.mht_va_pct ?? null,
+      pop_m: c.pop_m ?? null,
     };
   });
 
-  const power_nodes: PowerNode[] = raw.power_nodes.map((n) => ({
-    x: n[0] > 1.5 ? n[0] / scale : n[0],
-    y: n[1] > 1.5 ? n[1] / scale : n[1],
-    mw: n[2],
-    clean_pct: n[3],
-    coal_pct: n[4],
-    count: n[5],
-  }));
+  const power_nodes: PowerNode[] = raw.power_nodes.map((n, idx) => {
+    const rawPlants = Array.isArray(n[7]) ? n[7] : [];
+    const plants: PowerPlantDetail[] = rawPlants.map((p) => ({
+      name: p[0],
+      fuel: fuelTypes[p[1]] ?? 'other',
+      mw: p[2],
+      year: p[3] && p[3] > 0 ? p[3] : null,
+      owner: p[4] || undefined,
+    }));
+    return {
+      id: idx,
+      x: n[0] > 1.5 ? n[0] / scale : n[0],
+      y: n[1] > 1.5 ? n[1] / scale : n[1],
+      mw: n[2],
+      clean_pct: n[3],
+      coal_pct: n[4],
+      count: n[5],
+      iso3: typeof n[6] === 'string' ? n[6] : '',
+      plants,
+    };
+  });
 
   return {
     meta: raw.meta,

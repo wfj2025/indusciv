@@ -11,6 +11,7 @@ interface ProvenanceModalProps {
 
 export const ProvenanceModal: React.FC<ProvenanceModalProps> = ({ audit, lang, onClose }) => {
   const wbTotal = Object.values(audit.ingested_counts.worldbank_records).reduce((a, b) => a + b, 0);
+  const unidoTotal = Object.values(audit.ingested_counts.unido_records ?? {}).reduce((a, b) => a + b, 0);
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -55,6 +56,10 @@ export const ProvenanceModal: React.FC<ProvenanceModalProps> = ({ audit, lang, o
             <div className="stat-cell">
               <div className="stat-cell-label">{pickText(lang, '世界银行指标记录', 'World Bank Data Points')}</div>
               <div className="stat-cell-value tabular">{wbTotal.toLocaleString()}</div>
+            </div>
+            <div className="stat-cell">
+              <div className="stat-cell-label">{pickText(lang, 'UNIDO 工发组织统计点', 'UNIDO CIP / INDSTAT')}</div>
+              <div className="stat-cell-value tabular">{unidoTotal.toLocaleString()}</div>
             </div>
             <div className="stat-cell">
               <div className="stat-cell-label">{pickText(lang, 'Maddison + OWID 历史点', 'Maddison & OWID Points')}</div>

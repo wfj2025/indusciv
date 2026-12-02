@@ -85,19 +85,45 @@ def project_ring_delta(coords: Any) -> tuple[list[int], list[float]]:
     return flat, [minx, miny, maxx, maxy]
 
 
-def normalize_fuel(raw: str) -> str:
+FUEL_TYPES = [
+    "coal",
+    "gas",
+    "oil",
+    "nuclear",
+    "hydro",
+    "solar",
+    "wind",
+    "biomass",
+    "geothermal",
+    "other",
+]
+FUEL_TO_IDX = {f: i for i, f in enumerate(FUEL_TYPES)}
+
+
+def normalize_detailed_fuel(raw: str) -> tuple[str, int]:
+    """Return (broad_category, detailed_fuel_idx) for WRI primary_fuel."""
     f = (raw or "").strip().lower()
     if f in ("coal", "petcoke"):
-        return "coal"
-    if f in ("gas", "oil", "cogeneration"):
-        return "oil_gas"
+        return "coal", FUEL_TO_IDX["coal"]
+    if f == "gas":
+        return "oil_gas", FUEL_TO_IDX["gas"]
+    if f in ("oil", "cogeneration"):
+        return "oil_gas", FUEL_TO_IDX["oil"]
     if f == "nuclear":
-        return "nuclear"
+        return "nuclear", FUEL_TO_IDX["nuclear"]
     if f == "hydro":
-        return "hydro"
-    if f in ("solar", "wind", "geothermal", "biomass", "wave and tidal", "storage"):
-        return "renewable"
-    return "other"
+        return "hydro", FUEL_TO_IDX["hydro"]
+    if f == "solar":
+        return "renewable", FUEL_TO_IDX["solar"]
+    if f == "wind":
+        return "renewable", FUEL_TO_IDX["wind"]
+    if f == "biomass":
+        return "renewable", FUEL_TO_IDX["biomass"]
+    if f == "geothermal":
+        return "renewable", FUEL_TO_IDX["geothermal"]
+    if f in ("wave and tidal", "storage"):
+        return "renewable", FUEL_TO_IDX["other"]
+    return "other", FUEL_TO_IDX["other"]
 
 
 def build_vector_map() -> dict[str, Any]:
@@ -119,7 +145,7 @@ def build_vector_map() -> dict[str, Any]:
             continue
 
         geom = shape(feat["geometry"])
-        # 0.085 deg (~9 km) preserves crisp 1:50m coastlines while keeping standalone HTML < 650 KB
+        # 0.085 deg (~9 km) preserves crisp 1:50m coastlines while keeping standalone HTML compact
         simp = geom.simplify(0.085, preserve_topology=True)
         polys: list[Polygon] = []
         if isinstance(simp, Polygon):
@@ -160,8 +186,9 @@ def build_vector_map() -> dict[str, Any]:
         f"({total_rings:,} polygons, {total_vertices:,} vertices, delta-encoded)."
     )
 
-    # Spatially bin ~35,000 real WRI power plants onto crisp 1.35° geo-cells for the Energy Transition lens
-    power_cells: dict[tuple[int, int], dict[str, float]] = {}
+    # Spatially bin ~35,000 real WRI power plants onto crisp 1.35° geo-cells for the Energy Transition lens,
+    # retaining the top 5 largest individual power plants per cluster for detailed hover & dossier inspection.
+    power_cells: dict[tuple[int, int], dict[str, Any]] = {}
     plants_total = 0
     plants_matched = 0
     total_mw = 0.0
@@ -184,22 +211,51 @@ def build_vector_map() -> dict[str, Any]:
                 key = (round(lat / cell_deg), round(lon / cell_deg))
                 cell = power_cells.get(key)
                 if cell is None:
-                    cell = {"lat_w": 0.0, "lon_w": 0.0, "mw": 0.0, "coal": 0.0, "clean": 0.0, "cnt": 0.0}
+                    cell = {
+                        "lat_w": 0.0,
+                        "lon_w": 0.0,
+                        "mw": 0.0,
+                        "coal": 0.0,
+                        "clean": 0.0,
+                        "cnt": 0,
+                        "iso_mw": {},
+                        "plants": [],
+                    }
                     power_cells[key] = cell
                 cell["lat_w"] += lat * cap
                 cell["lon_w"] += lon * cap
                 cell["mw"] += cap
                 cell["cnt"] += 1
-                fuel = normalize_fuel(row.get("primary_fuel", ""))
-                if fuel == "coal":
+                broad_fuel, fuel_idx = normalize_detailed_fuel(row.get("primary_fuel", ""))
+                if broad_fuel == "coal":
                     cell["coal"] += cap
-                elif fuel in ("nuclear", "hydro", "renewable"):
+                elif broad_fuel in ("nuclear", "hydro", "renewable"):
                     cell["clean"] += cap
+
+                iso = (row.get("country") or "").strip().upper()[:3]
+                if iso:
+                    cell["iso_mw"][iso] = cell["iso_mw"].get(iso, 0.0) + cap
+
+                p_name = (row.get("name") or "").strip()[:42]
+                p_owner = (row.get("owner") or "").strip()[:30]
+                raw_yr = (row.get("commissioning_year") or "").strip()
+                p_yr = 0
+                if raw_yr:
+                    try:
+                        yf = int(round(float(raw_yr)))
+                        if 1880 <= yf <= 2030:
+                            p_yr = yf
+                    except ValueError:
+                        pass
+
+                cell["plants"].append((cap, p_name, fuel_idx, p_yr, p_owner))
                 plants_matched += 1
                 total_mw += cap
 
-    # Compact power node tuples: [x*10000, y*10000, mw_int, clean_pct, coal_pct, count]
-    power_nodes: list[list[int]] = []
+    # Compact power node tuples:
+    # [x*10000, y*10000, mw_int, clean_pct, coal_pct, count, iso3, [[name, fuel_idx, mw_int, year, owner], ...]]
+    power_nodes: list[list[Any]] = []
+    detailed_plants_exported = 0
     for cell in power_cells.values():
         mw = cell["mw"]
         if mw < 45.0:
@@ -209,6 +265,17 @@ def build_vector_map() -> dict[str, Any]:
         wx, wy = latlon_to_world(clat, clon)
         clean_pct = int(round((cell["clean"] / mw) * 100))
         coal_pct = int(round((cell["coal"] / mw) * 100))
+        dom_iso = max(cell["iso_mw"].items(), key=lambda kv: kv[1])[0] if cell["iso_mw"] else ""
+
+        top_plants_raw = sorted(cell["plants"], key=lambda p: p[0], reverse=True)[:5]
+        top_plants = [
+            [p_name or "Unnamed Plant", fuel_idx, max(1, int(round(cap))), p_yr, p_owner]
+            if p_owner
+            else [p_name or "Unnamed Plant", fuel_idx, max(1, int(round(cap))), p_yr]
+            for cap, p_name, fuel_idx, p_yr, p_owner in top_plants_raw
+        ]
+        detailed_plants_exported += len(top_plants)
+
         power_nodes.append([
             int(round(wx * RING_SCALE)),
             int(round(wy * RING_SCALE)),
@@ -216,12 +283,14 @@ def build_vector_map() -> dict[str, Any]:
             clean_pct,
             coal_pct,
             int(cell["cnt"]),
+            dom_iso,
+            top_plants,
         ])
 
     power_nodes.sort(key=lambda n: n[2])
     print(
         f"  -> Aggregated {plants_matched:,}/{plants_total:,} plants ({total_mw / 1000:,.1f} GW) "
-        f"into {len(power_nodes):,} spatial energy nodes."
+        f"into {len(power_nodes):,} spatial energy nodes ({detailed_plants_exported:,} detailed plant records)."
     )
 
     return {
@@ -238,6 +307,7 @@ def build_vector_map() -> dict[str, Any]:
             "power_plants_matched": plants_matched,
             "power_capacity_gw": round(total_mw / 1000.0, 1),
             "power_node_count": len(power_nodes),
+            "fuel_types": FUEL_TYPES,
         },
         "countries": countries_vec,
         "power_nodes": power_nodes,
