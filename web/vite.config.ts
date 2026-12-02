@@ -3,11 +3,16 @@ import { defineConfig } from 'vite'
 
 // https://vite.dev/config/
 export default defineConfig({
+  base: './',
   plugins: [react()],
   server: {
+    host: '0.0.0.0',
     port: 5188,
+    allowedHosts: true,
   },
   preview: {
+    host: '0.0.0.0',
     port: 5188,
+    allowedHosts: true,
   },
 })
