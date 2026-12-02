@@ -236,8 +236,9 @@ def build_vector_map() -> dict[str, Any]:
                 if iso:
                     cell["iso_mw"][iso] = cell["iso_mw"].get(iso, 0.0) + cap
 
-                p_name = (row.get("name") or "").strip()[:42]
-                p_owner = (row.get("owner") or "").strip()[:30]
+                p_name = (row.get("name") or "").strip()[:48]
+                p_owner = (row.get("owner") or "").strip()[:36]
+                p_source = (row.get("source") or "").strip()[:40]
                 raw_yr = (row.get("commissioning_year") or "").strip()
                 p_yr = 0
                 if raw_yr:
@@ -248,18 +249,57 @@ def build_vector_map() -> dict[str, Any]:
                     except ValueError:
                         pass
 
-                cell["plants"].append((cap, p_name, fuel_idx, p_yr, p_owner))
+                p_gen = 0.0
+                for gcol in (
+                    "generation_gwh_2019",
+                    "generation_gwh_2018",
+                    "generation_gwh_2017",
+                    "estimated_generation_gwh_2017",
+                    "estimated_generation_gwh_2016",
+                ):
+                    raw_g = (row.get(gcol) or "").strip()
+                    if raw_g:
+                        try:
+                            gv = float(raw_g)
+                            if gv > 0:
+                                p_gen = round(gv, 1)
+                                break
+                        except ValueError:
+                            pass
+
+                cell["plants"].append((cap, p_name, fuel_idx, p_yr, p_gen, round(lat, 3), round(lon, 3), p_owner, p_source))
                 plants_matched += 1
                 total_mw += cap
 
-    # Compact power node tuples:
-    # [x*10000, y*10000, mw_int, clean_pct, coal_pct, count, iso3, [[name, fuel_idx, mw_int, year, owner], ...]]
+    # Sort cells by total capacity ascending (matching power_nodes ordering)
+    valid_cells = [c for c in power_cells.values() if c["mw"] >= 45.0]
+    valid_cells.sort(key=lambda c: int(round(c["mw"])))
+
+    # Deduplicate source strings for compact power_plants.json
+    source_table: list[str] = []
+    source_to_idx: dict[str, int] = {}
+
+    def get_source_idx(src: str) -> int:
+        if not src:
+            return -1
+        idx = source_to_idx.get(src)
+        if idx is None:
+            idx = len(source_table)
+            source_to_idx[src] = idx
+            source_table.append(src)
+        return idx
+
+    # Compact power node tuples for vectormap.json (top 5 preview per cluster):
+    # [x*10000, y*10000, mw_int, clean_pct, coal_pct, count, iso3, [[name, fuel_idx, mw_int, year, gen_gwh, lat, lon, owner, source], ...]]
+    # Full plant list per node for lazy-loaded power_plants.json:
+    # [[name, fuel_idx, mw_int, year, gen_gwh, lat, lon, owner, source_idx], ...]
     power_nodes: list[list[Any]] = []
-    detailed_plants_exported = 0
-    for cell in power_cells.values():
+    all_cluster_plants: list[list[list[Any]]] = []
+    detailed_plants_preview = 0
+    detailed_plants_full = 0
+
+    for cell in valid_cells:
         mw = cell["mw"]
-        if mw < 45.0:
-            continue
         clat = cell["lat_w"] / mw
         clon = cell["lon_w"] / mw
         wx, wy = latlon_to_world(clat, clon)
@@ -267,14 +307,17 @@ def build_vector_map() -> dict[str, Any]:
         coal_pct = int(round((cell["coal"] / mw) * 100))
         dom_iso = max(cell["iso_mw"].items(), key=lambda kv: kv[1])[0] if cell["iso_mw"] else ""
 
-        top_plants_raw = sorted(cell["plants"], key=lambda p: p[0], reverse=True)[:5]
+        sorted_plants = sorted(cell["plants"], key=lambda p: p[0], reverse=True)
         top_plants = [
-            [p_name or "Unnamed Plant", fuel_idx, max(1, int(round(cap))), p_yr, p_owner]
-            if p_owner
-            else [p_name or "Unnamed Plant", fuel_idx, max(1, int(round(cap))), p_yr]
-            for cap, p_name, fuel_idx, p_yr, p_owner in top_plants_raw
+            [p_name or "Unnamed Plant", fuel_idx, max(1, int(round(cap))), p_yr, p_gen, plat, plon, p_owner, p_source]
+            for cap, p_name, fuel_idx, p_yr, p_gen, plat, plon, p_owner, p_source in sorted_plants[:5]
         ]
-        detailed_plants_exported += len(top_plants)
+        full_plants = [
+            [p_name or "Unnamed Plant", fuel_idx, max(1, int(round(cap))), p_yr, p_gen, plat, plon, p_owner, get_source_idx(p_source)]
+            for cap, p_name, fuel_idx, p_yr, p_gen, plat, plon, p_owner, p_source in sorted_plants
+        ]
+        detailed_plants_preview += len(top_plants)
+        detailed_plants_full += len(full_plants)
 
         power_nodes.append([
             int(round(wx * RING_SCALE)),
@@ -286,11 +329,11 @@ def build_vector_map() -> dict[str, Any]:
             dom_iso,
             top_plants,
         ])
+        all_cluster_plants.append(full_plants)
 
-    power_nodes.sort(key=lambda n: n[2])
     print(
         f"  -> Aggregated {plants_matched:,}/{plants_total:,} plants ({total_mw / 1000:,.1f} GW) "
-        f"into {len(power_nodes):,} spatial energy nodes ({detailed_plants_exported:,} detailed plant records)."
+        f"into {len(power_nodes):,} spatial energy nodes ({detailed_plants_preview:,} preview + {detailed_plants_full:,} full plant records)."
     )
 
     return {
@@ -305,12 +348,19 @@ def build_vector_map() -> dict[str, Any]:
             "vertex_count": total_vertices,
             "power_plants_total": plants_total,
             "power_plants_matched": plants_matched,
+            "power_plants_exported": detailed_plants_full,
             "power_capacity_gw": round(total_mw / 1000.0, 1),
             "power_node_count": len(power_nodes),
             "fuel_types": FUEL_TYPES,
         },
         "countries": countries_vec,
         "power_nodes": power_nodes,
+        "power_plants_payload": {
+            "fuel_types": FUEL_TYPES,
+            "sources": source_table,
+            "total_plants": detailed_plants_full,
+            "nodes": all_cluster_plants,
+        },
     }
 
 

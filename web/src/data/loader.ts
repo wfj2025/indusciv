@@ -21,7 +21,17 @@ const DEFAULT_FUEL_TYPES = [
   'other',
 ];
 
-type RawPlantTuple = [string, number, number, number, string?];
+type RawPlantTuple = [
+  string,
+  number,
+  number,
+  number,
+  number?,
+  number?,
+  number?,
+  string?,
+  (string | number)?,
+];
 
 type RawPowerNodeTuple = [
   number,
@@ -33,6 +43,13 @@ type RawPowerNodeTuple = [
   string?,
   RawPlantTuple[]?,
 ];
+
+interface RawPowerPlantsArchive {
+  fuel_types: string[];
+  sources: string[];
+  total_plants: number;
+  nodes: RawPlantTuple[][];
+}
 
 interface RawVectorCountry extends Omit<VectorCountry, 'rings'> {
   rings?: [number, number][][];
@@ -59,6 +76,31 @@ declare global {
       audit: AuditReport;
     };
   }
+}
+
+function decodePlantTuple(
+  p: RawPlantTuple,
+  fuelTypes: string[],
+  sourceTable?: string[]
+): PowerPlantDetail {
+  const rawSrc = p[8];
+  const source =
+    typeof rawSrc === 'number'
+      ? rawSrc >= 0 && sourceTable
+        ? sourceTable[rawSrc]
+        : undefined
+      : rawSrc || undefined;
+  return {
+    name: p[0],
+    fuel: fuelTypes[p[1]] ?? 'other',
+    mw: p[2],
+    year: p[3] && p[3] > 0 ? p[3] : null,
+    gen_gwh: typeof p[4] === 'number' && p[4] > 0 ? p[4] : null,
+    lat: typeof p[5] === 'number' ? p[5] : null,
+    lon: typeof p[6] === 'number' ? p[6] : null,
+    owner: p[7] || undefined,
+    source,
+  };
 }
 
 function decodeDeltaRing(flat: number[], scale: number): [number, number][] {
@@ -100,13 +142,7 @@ function decodeVectorMap(raw: RawVectorMapPayload): VectorMapData {
 
   const power_nodes: PowerNode[] = raw.power_nodes.map((n, idx) => {
     const rawPlants = Array.isArray(n[7]) ? n[7] : [];
-    const plants: PowerPlantDetail[] = rawPlants.map((p) => ({
-      name: p[0],
-      fuel: fuelTypes[p[1]] ?? 'other',
-      mw: p[2],
-      year: p[3] && p[3] > 0 ? p[3] : null,
-      owner: p[4] || undefined,
-    }));
+    const plants: PowerPlantDetail[] = rawPlants.map((p) => decodePlantTuple(p, fuelTypes));
     return {
       id: idx,
       x: n[0] > 1.5 ? n[0] / scale : n[0],
@@ -125,6 +161,26 @@ function decodeVectorMap(raw: RawVectorMapPayload): VectorMapData {
     countries,
     power_nodes,
   };
+}
+
+let powerArchivePromise: Promise<RawPowerPlantsArchive | null> | null = null;
+
+/** Lazy-load the complete 33,797-plant WRI archive on first cluster click (cached in memory). */
+export async function loadClusterPlants(nodeId: number): Promise<PowerPlantDetail[] | null> {
+  if (window.__INDUSCIV_BUNDLE__) {
+    // Offline single-file HTML mode cannot fetch external JSON over file://
+    return null;
+  }
+  if (!powerArchivePromise) {
+    const base = import.meta.env.BASE_URL || './';
+    powerArchivePromise = fetch(`${base}data/power_plants.json`)
+      .then((res) => (res.ok ? (res.json() as Promise<RawPowerPlantsArchive>) : null))
+      .catch(() => null);
+  }
+  const archive = await powerArchivePromise;
+  if (!archive || !archive.nodes[nodeId]) return null;
+  const fuelTypes = archive.fuel_types?.length ? archive.fuel_types : DEFAULT_FUEL_TYPES;
+  return archive.nodes[nodeId].map((p) => decodePlantTuple(p, fuelTypes, archive.sources));
 }
 
 export async function loadAtlasBundle(): Promise<LoadedBundle> {

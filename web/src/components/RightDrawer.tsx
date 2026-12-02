@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, ArrowRight, Compass, GitCompareArrows, Sparkles, X, Zap } from 'lucide-react';
+import { loadClusterPlants } from '../data/loader';
 import {
   DISTRICT_LABELS,
   DRIVER_META,
@@ -23,7 +24,340 @@ import type {
   LensId,
   MigrationArc,
   PowerNode,
+  PowerPlantDetail,
 } from '../types/atlas';
+
+function formatCoord(lat: number | null | undefined, lon: number | null | undefined): string | null {
+  if (lat == null || lon == null) return null;
+  const ns = lat >= 0 ? 'N' : 'S';
+  const ew = lon >= 0 ? 'E' : 'W';
+  return `${Math.abs(lat).toFixed(3)}°${ns}, ${Math.abs(lon).toFixed(3)}°${ew}`;
+}
+
+interface PowerClusterDossierProps {
+  atlas: AtlasData;
+  node: PowerNode;
+  lang: Lang;
+  onClose: () => void;
+}
+
+const PowerClusterDossier: React.FC<PowerClusterDossierProps> = ({ atlas, node, lang, onClose }) => {
+  const [fullPlants, setFullPlants] = useState<PowerPlantDetail[] | null>(null);
+  const [loadingFull, setLoadingFull] = useState<boolean>(false);
+  const [fuelFilter, setFuelFilter] = useState<string>('all');
+  const [query, setQuery] = useState<string>('');
+  const [visibleLimit, setVisibleLimit] = useState<number>(30);
+
+  useEffect(() => {
+    setFuelFilter('all');
+    setQuery('');
+    setVisibleLimit(30);
+    setFullPlants(null);
+
+    if (node.count <= node.plants.length) {
+      setLoadingFull(false);
+      return;
+    }
+
+    let cancelled = false;
+    setLoadingFull(true);
+    loadClusterPlants(node.id).then((list) => {
+      if (cancelled) return;
+      if (list && list.length > 0) {
+        setFullPlants(list);
+      }
+      setLoadingFull(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [node]);
+
+  const activePlants = fullPlants ?? node.plants;
+
+  const fuelCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const p of activePlants) {
+      map.set(p.fuel, (map.get(p.fuel) ?? 0) + 1);
+    }
+    return Array.from(map.entries()).sort((a, b) => b[1] - a[1]);
+  }, [activePlants]);
+
+  const filteredPlants = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return activePlants.filter((p) => {
+      if (fuelFilter !== 'all' && p.fuel !== fuelFilter) return false;
+      if (!q) return true;
+      return (
+        p.name.toLowerCase().includes(q) ||
+        (p.owner && p.owner.toLowerCase().includes(q)) ||
+        (p.source && p.source.toLowerCase().includes(q))
+      );
+    });
+  }, [activePlants, fuelFilter, query]);
+
+  const cProf = node.iso3 ? atlas.countries[node.iso3] : null;
+  const countryLabel = cProf
+    ? `${pickText(lang, cProf.name_zh, cProf.name_en)} (${node.iso3})`
+    : node.iso3 || pickText(lang, '全球电网节点', 'Global Grid Node');
+  const otherPct = Math.max(0, 100 - node.clean_pct - node.coal_pct);
+  const showingAll = activePlants.length >= node.count;
+  const displayed = filteredPlants.slice(0, visibleLimit);
+
+  return (
+    <aside className="right-drawer" aria-label="WRI Power Plant Cluster Dossier">
+      <div className="drawer-header">
+        <div>
+          <div className="drawer-kicker" style={{ color: '#3ba57a', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+            <Zap size={12} />
+            {UI_TEXT.powerDossier[lang]}
+          </div>
+          <h2 className="drawer-title">
+            {countryLabel} · {node.count} {pickText(lang, '座电厂', 'Plants')}
+          </h2>
+          <p className="drawer-subtitle">
+            {pickText(
+              lang,
+              'WRI Global Power Plant Database v1.3 全量单厂档案（按装机容量降序）',
+              'WRI Global Power Plant Database v1.3 full plant records (sorted by capacity)'
+            )}
+          </p>
+        </div>
+        <button className="icon-close-btn" onClick={onClose} aria-label="Close">
+          <X size={15} />
+        </button>
+      </div>
+
+      <div className="drawer-section" style={{ borderTop: 'none', paddingTop: 6 }}>
+        <div className="stat-grid">
+          <div className="stat-cell">
+            <div className="stat-cell-label">{pickText(lang, '集群总装机容量', 'Cluster Total Capacity')}</div>
+            <div className="stat-cell-value tabular" style={{ color: '#e2b144' }}>
+              {formatCapacityMw(node.mw)}
+            </div>
+          </div>
+          <div className="stat-cell">
+            <div className="stat-cell-label">{pickText(lang, '收录电厂数量', 'Plants in Cluster')}</div>
+            <div className="stat-cell-value tabular">
+              {node.count} {pickText(lang, '座', 'units')}
+            </div>
+          </div>
+          <div className="stat-cell">
+            <div className="stat-cell-label">{pickText(lang, '低碳装机占比', 'Low-Carbon Share')}</div>
+            <div className="stat-cell-value tabular" style={{ color: '#3ba57a' }}>
+              {node.clean_pct}%
+            </div>
+          </div>
+          <div className="stat-cell">
+            <div className="stat-cell-label">{pickText(lang, '煤电装机占比', 'Coal Share')}</div>
+            <div className="stat-cell-value tabular" style={{ color: '#e06c38' }}>
+              {node.coal_pct}%
+            </div>
+          </div>
+        </div>
+
+        {/* Cluster Fuel Mix Bar */}
+        <div style={{ marginTop: 10 }}>
+          <div style={{ height: 8, borderRadius: 3, overflow: 'hidden', display: 'flex', background: '#0c1219' }}>
+            {node.clean_pct > 0 && <div style={{ width: `${node.clean_pct}%`, background: '#3ba57a' }} />}
+            {otherPct > 0 && <div style={{ width: `${otherPct}%`, background: '#5b9bd5' }} />}
+            {node.coal_pct > 0 && <div style={{ width: `${node.coal_pct}%`, background: '#e06c38' }} />}
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, color: '#9ba8b6', marginTop: 4 }}>
+            <span style={{ color: '#3ba57a' }}>{pickText(lang, '低碳', 'Clean')} {node.clean_pct}%</span>
+            <span style={{ color: '#5b9bd5' }}>{pickText(lang, '气/油/混合', 'Gas/Oil')} {otherPct}%</span>
+            <span style={{ color: '#e06c38' }}>{pickText(lang, '煤电', 'Coal')} {node.coal_pct}%</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="drawer-section">
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+          <div className="drawer-section-label" style={{ marginBottom: 0 }}>
+            {showingAll
+              ? pickText(lang, `全部电厂明细 (${filteredPlants.length}/${node.count} 座)`, `All Plants (${filteredPlants.length}/${node.count})`)
+              : pickText(lang, `主要电厂明细 (前 ${activePlants.length}/${node.count} 座)`, `Top Plants (${activePlants.length}/${node.count})`)}
+          </div>
+          {loadingFull && (
+            <span style={{ fontSize: 10.5, color: '#e2b144' }}>
+              {pickText(lang, '加载全量明细中…', 'Loading all…')}
+            </span>
+          )}
+        </div>
+
+        {/* Search & Fuel Filter for clusters with >5 plants */}
+        {activePlants.length > 5 && (
+          <div style={{ marginBottom: 10, display: 'flex', flexDirection: 'column', gap: 7 }}>
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setVisibleLimit(30);
+              }}
+              placeholder={pickText(lang, '筛选电厂名称、运营方或数据源…', 'Filter plant name, owner, or source…')}
+              style={{
+                width: '100%',
+                boxSizing: 'border-box',
+                height: 28,
+                padding: '0 9px',
+                borderRadius: 4,
+                border: '1px solid rgba(226,232,240,0.14)',
+                background: '#0c1219',
+                color: '#edeae4',
+                fontSize: 11.5,
+              }}
+            />
+            {fuelCounts.length > 1 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                <button
+                  className={`btn-editorial ${fuelFilter === 'all' ? 'active' : ''}`}
+                  style={{ height: 22, fontSize: 10.5, padding: '0 7px' }}
+                  onClick={() => {
+                    setFuelFilter('all');
+                    setVisibleLimit(30);
+                  }}
+                >
+                  {pickText(lang, '全部', 'All')} ({activePlants.length})
+                </button>
+                {fuelCounts.map(([fk, cnt]) => {
+                  const fm = FUEL_LABELS[fk] ?? FUEL_LABELS.other;
+                  return (
+                    <button
+                      key={fk}
+                      className={`btn-editorial ${fuelFilter === fk ? 'active' : ''}`}
+                      style={{ height: 22, fontSize: 10.5, padding: '0 7px' }}
+                      onClick={() => {
+                        setFuelFilter(fk);
+                        setVisibleLimit(30);
+                      }}
+                    >
+                      <span style={{ width: 6, height: 6, borderRadius: '50%', background: fm.color }} />
+                      {pickText(lang, fm.zh, fm.en)} ({cnt})
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {displayed.map((pl, idx) => {
+            const fm = FUEL_LABELS[pl.fuel] ?? FUEL_LABELS.other;
+            const sharePct = node.mw > 0 ? Math.min(100, (pl.mw / node.mw) * 100) : 0;
+            const coord = formatCoord(pl.lat, pl.lon);
+            return (
+              <div
+                key={`${pl.name}-${idx}`}
+                style={{
+                  padding: '9px 10px',
+                  borderRadius: 5,
+                  background: '#16202b',
+                  border: '1px solid rgba(226,232,240,0.09)',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <span style={{ fontSize: 12.5, fontWeight: 600, color: '#edeae4' }}>
+                    {idx + 1}. {pl.name}
+                  </span>
+                  <span
+                    className="tabular"
+                    style={{ fontSize: 12, fontWeight: 700, color: fm.color, flexShrink: 0 }}
+                  >
+                    {formatCapacityMw(pl.mw)}
+                  </span>
+                </div>
+
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                    marginTop: 4,
+                    fontSize: 11,
+                    color: '#9ba8b6',
+                  }}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                    <span style={{ width: 7, height: 7, borderRadius: '50%', background: fm.color }} />
+                    <span style={{ color: '#cdd6df' }}>{pickText(lang, fm.zh, fm.en)}</span>
+                    <span className="tabular" style={{ color: '#687686' }}>
+                      · {pickText(lang, '投产', 'Comm.')} {pl.year ?? pickText(lang, '未收录', 'N/A')}
+                    </span>
+                  </span>
+                  <span className="tabular" style={{ color: '#687686' }}>
+                    {sharePct.toFixed(1)}%
+                  </span>
+                </div>
+
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: '3px 10px',
+                    marginTop: 4,
+                    fontSize: 10.5,
+                    color: '#8a99a8',
+                  }}
+                >
+                  {pl.gen_gwh != null && (
+                    <span className="tabular">
+                      {pickText(lang, '年估算发电', 'Est. Gen')}:{' '}
+                      <strong style={{ color: '#cdd6df', fontWeight: 600 }}>
+                        {pl.gen_gwh >= 1000
+                          ? `${(pl.gen_gwh / 1000).toFixed(2)} TWh`
+                          : `${pl.gen_gwh.toLocaleString()} GWh`}
+                      </strong>
+                    </span>
+                  )}
+                  {coord && <span className="tabular">{coord}</span>}
+                </div>
+
+                {(pl.owner || pl.source) && (
+                  <div style={{ marginTop: 3, fontSize: 10.5, color: '#687686', lineHeight: 1.35 }}>
+                    {pl.owner ? `${pickText(lang, '运营方', 'Owner')}: ${pl.owner}` : ''}
+                    {pl.owner && pl.source ? ' · ' : ''}
+                    {pl.source ? `${pickText(lang, '来源', 'Source')}: ${pl.source}` : ''}
+                  </div>
+                )}
+
+                <div className="bar-track" style={{ height: 4, marginTop: 6 }}>
+                  <div className="bar-fill" style={{ width: `${sharePct}%`, background: fm.color }} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {filteredPlants.length > visibleLimit && (
+          <button
+            className="btn-editorial"
+            style={{ width: '100%', justifyContent: 'center', marginTop: 10 }}
+            onClick={() => setVisibleLimit((v) => v + 30)}
+          >
+            {pickText(
+              lang,
+              `加载更多电厂（剩余 ${filteredPlants.length - visibleLimit} 座）`,
+              `Load more plants (${filteredPlants.length - visibleLimit} remaining)`
+            )}
+          </button>
+        )}
+
+        {!showingAll && !loadingFull && (
+          <div style={{ marginTop: 8, fontSize: 11, color: '#687686' }}>
+            {pickText(
+              lang,
+              '注：离线单文件模式仅内嵌每集群前 5 座电厂；通过本地服务访问可查看全部电厂明细。',
+              'Note: Offline standalone mode embeds top 5 plants per cluster; run via local server for full archive.'
+            )}
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+};
 
 interface RightDrawerProps {
   atlas: AtlasData;
@@ -108,166 +442,13 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
 
   // ==================== -0.5. WRI POWER PLANT CLUSTER DOSSIER ====================
   if (selectedPowerNode) {
-    const cProf = selectedPowerNode.iso3 ? atlas.countries[selectedPowerNode.iso3] : null;
-    const countryLabel = cProf
-      ? `${pickText(lang, cProf.name_zh, cProf.name_en)} (${selectedPowerNode.iso3})`
-      : selectedPowerNode.iso3 || pickText(lang, '全球电网节点', 'Global Grid Node');
-    const otherPct = Math.max(0, 100 - selectedPowerNode.clean_pct - selectedPowerNode.coal_pct);
-    const extraCount = Math.max(0, selectedPowerNode.count - selectedPowerNode.plants.length);
-
     return (
-      <aside className="right-drawer" aria-label="WRI Power Plant Cluster Dossier">
-        <div className="drawer-header">
-          <div>
-            <div className="drawer-kicker" style={{ color: '#3ba57a', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-              <Zap size={12} />
-              {UI_TEXT.powerDossier[lang]}
-            </div>
-            <h2 className="drawer-title">
-              {countryLabel} · {selectedPowerNode.count} {pickText(lang, '座电厂', 'Plants')}
-            </h2>
-            <p className="drawer-subtitle">
-              {pickText(
-                lang,
-                'WRI Global Power Plant Database v1.3 实证单厂明细（按装机容量降序）',
-                'WRI Global Power Plant Database v1.3 individual plant records (sorted by capacity)'
-              )}
-            </p>
-          </div>
-          <button className="icon-close-btn" onClick={onCloseSelection} aria-label="Close">
-            <X size={15} />
-          </button>
-        </div>
-
-        <div className="drawer-section" style={{ borderTop: 'none', paddingTop: 6 }}>
-          <div className="stat-grid">
-            <div className="stat-cell">
-              <div className="stat-cell-label">{pickText(lang, '集群总装机容量', 'Cluster Total Capacity')}</div>
-              <div className="stat-cell-value tabular" style={{ color: '#e2b144' }}>
-                {formatCapacityMw(selectedPowerNode.mw)}
-              </div>
-            </div>
-            <div className="stat-cell">
-              <div className="stat-cell-label">{pickText(lang, '收录电厂数量', 'Plants in Cluster')}</div>
-              <div className="stat-cell-value tabular">
-                {selectedPowerNode.count} {pickText(lang, '座', 'units')}
-              </div>
-            </div>
-            <div className="stat-cell">
-              <div className="stat-cell-label">{pickText(lang, '低碳装机占比', 'Low-Carbon Share')}</div>
-              <div className="stat-cell-value tabular" style={{ color: '#3ba57a' }}>
-                {selectedPowerNode.clean_pct}%
-              </div>
-            </div>
-            <div className="stat-cell">
-              <div className="stat-cell-label">{pickText(lang, '煤电装机占比', 'Coal Share')}</div>
-              <div className="stat-cell-value tabular" style={{ color: '#e06c38' }}>
-                {selectedPowerNode.coal_pct}%
-              </div>
-            </div>
-          </div>
-
-          {/* Cluster Fuel Mix Bar */}
-          <div style={{ marginTop: 10 }}>
-            <div style={{ height: 8, borderRadius: 3, overflow: 'hidden', display: 'flex', background: '#0c1219' }}>
-              {selectedPowerNode.clean_pct > 0 && (
-                <div style={{ width: `${selectedPowerNode.clean_pct}%`, background: '#3ba57a' }} />
-              )}
-              {otherPct > 0 && (
-                <div style={{ width: `${otherPct}%`, background: '#5b9bd5' }} />
-              )}
-              {selectedPowerNode.coal_pct > 0 && (
-                <div style={{ width: `${selectedPowerNode.coal_pct}%`, background: '#e06c38' }} />
-              )}
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, color: '#9ba8b6', marginTop: 4 }}>
-              <span style={{ color: '#3ba57a' }}>{pickText(lang, '低碳', 'Clean')} {selectedPowerNode.clean_pct}%</span>
-              <span style={{ color: '#5b9bd5' }}>{pickText(lang, '气/油/混合', 'Gas/Oil')} {otherPct}%</span>
-              <span style={{ color: '#e06c38' }}>{pickText(lang, '煤电', 'Coal')} {selectedPowerNode.coal_pct}%</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="drawer-section">
-          <div className="drawer-section-label">
-            {pickText(
-              lang,
-              `主要电厂详细信息（展示前 ${selectedPowerNode.plants.length} 座）`,
-              `Individual Power Plants (Top ${selectedPowerNode.plants.length})`
-            )}
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {selectedPowerNode.plants.map((pl, idx) => {
-              const fm = FUEL_LABELS[pl.fuel] ?? FUEL_LABELS.other;
-              const sharePct = selectedPowerNode.mw > 0 ? Math.min(100, (pl.mw / selectedPowerNode.mw) * 100) : 0;
-              return (
-                <div
-                  key={idx}
-                  style={{
-                    padding: '9px 10px',
-                    borderRadius: 5,
-                    background: '#16202b',
-                    border: '1px solid rgba(226,232,240,0.09)',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                    <span style={{ fontSize: 12.5, fontWeight: 600, color: '#edeae4' }}>
-                      {idx + 1}. {pl.name}
-                    </span>
-                    <span
-                      className="tabular"
-                      style={{ fontSize: 12, fontWeight: 700, color: fm.color, flexShrink: 0 }}
-                    >
-                      {formatCapacityMw(pl.mw)}
-                    </span>
-                  </div>
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 8,
-                      marginTop: 4,
-                      fontSize: 11,
-                      color: '#9ba8b6',
-                    }}
-                  >
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                      <span style={{ width: 7, height: 7, borderRadius: '50%', background: fm.color }} />
-                      <span style={{ color: '#cdd6df' }}>{pickText(lang, fm.zh, fm.en)}</span>
-                      {pl.year ? (
-                        <span className="tabular" style={{ color: '#687686' }}>
-                          · {pickText(lang, '投产', 'Comm.')} {pl.year}
-                        </span>
-                      ) : null}
-                    </span>
-                    <span className="tabular" style={{ color: '#687686' }}>
-                      {sharePct.toFixed(1)}% {pickText(lang, '集群占比', 'share')}
-                    </span>
-                  </div>
-                  {pl.owner && (
-                    <div style={{ marginTop: 3, fontSize: 10.5, color: '#687686' }}>
-                      {pickText(lang, '运营/业主', 'Owner')}: {pl.owner}
-                    </div>
-                  )}
-                  <div className="bar-track" style={{ height: 4, marginTop: 6 }}>
-                    <div className="bar-fill" style={{ width: `${sharePct}%`, background: fm.color }} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          {extraCount > 0 && (
-            <div style={{ marginTop: 8, fontSize: 11, color: '#687686' }}>
-              {pickText(
-                lang,
-                `注：该 1.35° 空间网格内另含 ${extraCount} 座较小规模电厂，已计入集群总装机与能源占比。`,
-                `Note: ${extraCount} smaller power plants in this 1.35° cell are included in the cluster total.`
-              )}
-            </div>
-          )}
-        </div>
-      </aside>
+      <PowerClusterDossier
+        atlas={atlas}
+        node={selectedPowerNode}
+        lang={lang}
+        onClose={onCloseSelection}
+      />
     );
   }
 

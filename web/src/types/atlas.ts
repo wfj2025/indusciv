@@ -257,7 +257,11 @@ export interface PowerPlantDetail {
   fuel: string;
   mw: number;
   year: number | null;
+  gen_gwh?: number | null;
+  lat?: number | null;
+  lon?: number | null;
   owner?: string;
+  source?: string;
 }
 
 export interface PowerNode {

@@ -731,6 +731,7 @@ def reconcile_all() -> dict[str, Any]:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
 
     vec_out_path = WEB_PUBLIC_DATA_DIR / "vectormap.json"
+    plants_out_path = WEB_PUBLIC_DATA_DIR / "power_plants.json"
     atlas_out_path = WEB_PUBLIC_DATA_DIR / "atlas.json"
     audit_web_path = WEB_PUBLIC_DATA_DIR / "audit_report.json"
     audit_root_path = DATA_DIR / "audit_report.json"
@@ -757,6 +758,10 @@ def reconcile_all() -> dict[str, Any]:
     }
 
     vec_out_path.write_text(json.dumps(vec_payload, separators=(",", ":")), encoding="utf-8")
+    plants_out_path.write_text(
+        json.dumps(vec_data["power_plants_payload"], ensure_ascii=False, separators=(",", ":")),
+        encoding="utf-8",
+    )
     atlas_out_path.write_text(json.dumps(atlas_payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     audit_text = json.dumps(audit_report, ensure_ascii=False, indent=2)
     audit_web_path.write_text(audit_text, encoding="utf-8")
@@ -764,6 +769,7 @@ def reconcile_all() -> dict[str, Any]:
 
     print(
         f"[Done] Wrote vectormap.json ({vec_out_path.stat().st_size / 1024:.1f} KB), "
+        f"power_plants.json ({plants_out_path.stat().st_size / 1024:.1f} KB), "
         f"atlas.json ({atlas_out_path.stat().st_size / 1024:.1f} KB), "
         f"audit_report.json in {audit_report['pipeline_duration_sec']}s."
     )

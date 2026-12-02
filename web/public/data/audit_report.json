@@ -1,6 +1,6 @@
 {
-  "generated_at_utc": "2026-12-02T03:35:55Z",
-  "pipeline_duration_sec": 2.22,
+  "generated_at_utc": "2026-12-02T05:39:48Z",
+  "pipeline_duration_sec": 2.82,
   "status": "PASS",
   "spatial_backbone": {
     "source": "Natural Earth 1:50m Admin-0 Countries",
@@ -13,6 +13,7 @@
     "vertex_count": 18694,
     "power_plants_total": 34934,
     "power_plants_matched": 34934,
+    "power_plants_exported": 33797,
     "power_capacity_gw": 5707.0,
     "power_node_count": 2888,
     "fuel_types": [
