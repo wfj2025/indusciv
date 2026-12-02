@@ -99,6 +99,31 @@ FUEL_TYPES = [
 ]
 FUEL_TO_IDX = {f: i for i, f in enumerate(FUEL_TYPES)}
 
+# Annual timeline checkpoints for 60fps dynamic power-grid animation across 1760–2025
+POWER_TIMELINE_YEARS = [1900, 1930, 1950, 1970, 1985, 2000, 2008, 2015, 2020, 2025]
+
+# (typical_build_years, typical_technical_lifetime, default_mid_year_when_missing)
+FUEL_LIFECYCLE: dict[str, tuple[int, int, int]] = {
+    "coal": (3, 45, 1995),
+    "gas": (2, 35, 2003),
+    "oil": (2, 35, 1986),
+    "nuclear": (6, 50, 1984),
+    "hydro": (5, 80, 1978),
+    "solar": (1, 28, 2016),
+    "wind": (2, 28, 2013),
+    "biomass": (2, 30, 2008),
+    "geothermal": (3, 40, 1996),
+    "other": (2, 35, 2002),
+}
+
+
+def estimate_commissioning_year(name: str, fuel_name: str) -> int:
+    """Deterministic era-based fallback commissioning year when WRI commissioning_year is blank."""
+    _, _, base_yr = FUEL_LIFECYCLE.get(fuel_name, (2, 35, 2000))
+    # Stable small spread (-6..+6 yrs) derived from plant name so clusters grow organically over time
+    h = sum(ord(ch) * (i + 1) for i, ch in enumerate(name)) % 13 - 6
+    return max(1920, min(2021, base_yr + h))
+
 
 def normalize_detailed_fuel(raw: str) -> tuple[str, int]:
     """Return (broad_category, detailed_fuel_idx) for WRI primary_fuel."""
@@ -187,7 +212,7 @@ def build_vector_map() -> dict[str, Any]:
     )
 
     # Spatially bin ~35,000 real WRI power plants onto crisp 1.35° geo-cells for the Energy Transition lens,
-    # retaining the top 5 largest individual power plants per cluster for detailed hover & dossier inspection.
+    # retaining top-5 preview in vectormap.json and full 34k archive in lazy-loaded power_plants.json.
     power_cells: dict[tuple[int, int], dict[str, Any]] = {}
     plants_total = 0
     plants_matched = 0
@@ -227,6 +252,7 @@ def build_vector_map() -> dict[str, Any]:
                 cell["mw"] += cap
                 cell["cnt"] += 1
                 broad_fuel, fuel_idx = normalize_detailed_fuel(row.get("primary_fuel", ""))
+                fuel_name = FUEL_TYPES[fuel_idx]
                 if broad_fuel == "coal":
                     cell["coal"] += cap
                 elif broad_fuel in ("nuclear", "hydro", "renewable"):
@@ -236,11 +262,12 @@ def build_vector_map() -> dict[str, Any]:
                 if iso:
                     cell["iso_mw"][iso] = cell["iso_mw"].get(iso, 0.0) + cap
 
-                p_name = (row.get("name") or "").strip()[:48]
+                p_name = (row.get("name") or "").strip()[:48] or "Unnamed Plant"
                 p_owner = (row.get("owner") or "").strip()[:36]
                 p_source = (row.get("source") or "").strip()[:40]
                 raw_yr = (row.get("commissioning_year") or "").strip()
                 p_yr = 0
+                yr_est = 0
                 if raw_yr:
                     try:
                         yf = int(round(float(raw_yr)))
@@ -248,6 +275,9 @@ def build_vector_map() -> dict[str, Any]:
                             p_yr = yf
                     except ValueError:
                         pass
+                if p_yr == 0:
+                    p_yr = estimate_commissioning_year(p_name, fuel_name)
+                    yr_est = 1
 
                 p_gen = 0.0
                 for gcol in (
@@ -267,12 +297,12 @@ def build_vector_map() -> dict[str, Any]:
                         except ValueError:
                             pass
 
-                cell["plants"].append((cap, p_name, fuel_idx, p_yr, p_gen, round(lat, 3), round(lon, 3), p_owner, p_source))
+                cell["plants"].append((cap, p_name, fuel_idx, p_yr, p_gen, round(lat, 3), round(lon, 3), p_owner, p_source, yr_est))
                 plants_matched += 1
                 total_mw += cap
 
-    # Sort cells by total capacity ascending (matching power_nodes ordering)
-    valid_cells = [c for c in power_cells.values() if c["mw"] >= 45.0]
+    # Keep all clusters >= 5 MW (maximizes coverage for smaller/developing countries)
+    valid_cells = [c for c in power_cells.values() if c["mw"] >= 5.0]
     valid_cells.sort(key=lambda c: int(round(c["mw"])))
 
     # Deduplicate source strings for compact power_plants.json
@@ -289,10 +319,10 @@ def build_vector_map() -> dict[str, Any]:
             source_table.append(src)
         return idx
 
-    # Compact power node tuples for vectormap.json (top 5 preview per cluster):
-    # [x*10000, y*10000, mw_int, clean_pct, coal_pct, count, iso3, [[name, fuel_idx, mw_int, year, gen_gwh, lat, lon, owner, source], ...]]
+    # Compact power node tuples for vectormap.json:
+    # [x*10000, y*10000, mw_int, clean_pct, coal_pct, count, iso3, top5_plants, first_yr, timeline_mw_10]
     # Full plant list per node for lazy-loaded power_plants.json:
-    # [[name, fuel_idx, mw_int, year, gen_gwh, lat, lon, owner, source_idx], ...]
+    # [[name, fuel_idx, mw_int, year, gen_gwh, lat, lon, owner, source_idx, yr_est], ...]
     power_nodes: list[list[Any]] = []
     all_cluster_plants: list[list[list[Any]]] = []
     detailed_plants_preview = 0
@@ -308,13 +338,21 @@ def build_vector_map() -> dict[str, Any]:
         dom_iso = max(cell["iso_mw"].items(), key=lambda kv: kv[1])[0] if cell["iso_mw"] else ""
 
         sorted_plants = sorted(cell["plants"], key=lambda p: p[0], reverse=True)
+        first_yr = min(p[3] for p in sorted_plants)
+
+        # Compute cumulative active operating MW at each timeline checkpoint
+        timeline_mw: list[int] = []
+        for ty in POWER_TIMELINE_YEARS:
+            active_sum = sum(p[0] for p in sorted_plants if p[3] <= ty)
+            timeline_mw.append(int(round(active_sum)))
+
         top_plants = [
-            [p_name or "Unnamed Plant", fuel_idx, max(1, int(round(cap))), p_yr, p_gen, plat, plon, p_owner, p_source]
-            for cap, p_name, fuel_idx, p_yr, p_gen, plat, plon, p_owner, p_source in sorted_plants[:5]
+            [p_name, fuel_idx, max(1, int(round(cap))), p_yr, p_gen, plat, plon, p_owner, p_source, yr_est]
+            for cap, p_name, fuel_idx, p_yr, p_gen, plat, plon, p_owner, p_source, yr_est in sorted_plants[:5]
         ]
         full_plants = [
-            [p_name or "Unnamed Plant", fuel_idx, max(1, int(round(cap))), p_yr, p_gen, plat, plon, p_owner, get_source_idx(p_source)]
-            for cap, p_name, fuel_idx, p_yr, p_gen, plat, plon, p_owner, p_source in sorted_plants
+            [p_name, fuel_idx, max(1, int(round(cap))), p_yr, p_gen, plat, plon, p_owner, get_source_idx(p_source), yr_est]
+            for cap, p_name, fuel_idx, p_yr, p_gen, plat, plon, p_owner, p_source, yr_est in sorted_plants
         ]
         detailed_plants_preview += len(top_plants)
         detailed_plants_full += len(full_plants)
@@ -328,6 +366,8 @@ def build_vector_map() -> dict[str, Any]:
             int(cell["cnt"]),
             dom_iso,
             top_plants,
+            first_yr,
+            timeline_mw,
         ])
         all_cluster_plants.append(full_plants)
 
@@ -352,6 +392,7 @@ def build_vector_map() -> dict[str, Any]:
             "power_capacity_gw": round(total_mw / 1000.0, 1),
             "power_node_count": len(power_nodes),
             "fuel_types": FUEL_TYPES,
+            "power_timeline_years": POWER_TIMELINE_YEARS,
         },
         "countries": countries_vec,
         "power_nodes": power_nodes,

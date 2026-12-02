@@ -1,6 +1,6 @@
 {
-  "generated_at_utc": "2026-12-02T05:39:48Z",
-  "pipeline_duration_sec": 2.82,
+  "generated_at_utc": "2026-12-02T06:16:07Z",
+  "pipeline_duration_sec": 3.14,
   "status": "PASS",
   "spatial_backbone": {
     "source": "Natural Earth 1:50m Admin-0 Countries",
@@ -13,9 +13,9 @@
     "vertex_count": 18694,
     "power_plants_total": 34934,
     "power_plants_matched": 34934,
-    "power_plants_exported": 33797,
+    "power_plants_exported": 34774,
     "power_capacity_gw": 5707.0,
-    "power_node_count": 2888,
+    "power_node_count": 3423,
     "fuel_types": [
       "coal",
       "gas",
@@ -27,6 +27,18 @@
       "biomass",
       "geothermal",
       "other"
+    ],
+    "power_timeline_years": [
+      1900,
+      1930,
+      1950,
+      1970,
+      1985,
+      2000,
+      2008,
+      2015,
+      2020,
+      2025
     ]
   },
   "public_sources": {

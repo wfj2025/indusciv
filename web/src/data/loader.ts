@@ -21,6 +21,58 @@ const DEFAULT_FUEL_TYPES = [
   'other',
 ];
 
+export const DEFAULT_POWER_TIMELINE_YEARS = [1900, 1930, 1950, 1970, 1985, 2000, 2008, 2015, 2020, 2025];
+
+const FUEL_BUILD_LIFE: Record<string, [number, number]> = {
+  coal: [3, 45],
+  gas: [2, 35],
+  oil: [2, 35],
+  nuclear: [6, 50],
+  hydro: [5, 80],
+  solar: [1, 28],
+  wind: [2, 28],
+  biomass: [2, 30],
+  geothermal: [3, 40],
+  other: [2, 35],
+};
+
+export type PlantLifecycleStatus = 'planned' | 'building' | 'operating' | 'aging';
+
+export function getPlantLifecycleAtYear(
+  plant: PowerPlantDetail,
+  year: number
+): { status: PlantLifecycleStatus; buildStart: number; retireYear: number } {
+  const comm = plant.year ?? 2000;
+  const [buildYrs, lifeYrs] = FUEL_BUILD_LIFE[plant.fuel] ?? [2, 35];
+  const buildStart = comm - buildYrs;
+  const retireYear = comm + lifeYrs;
+  if (year < buildStart) return { status: 'planned', buildStart, retireYear };
+  if (year < comm) return { status: 'building', buildStart, retireYear };
+  if (year >= retireYear) return { status: 'aging', buildStart, retireYear };
+  return { status: 'operating', buildStart, retireYear };
+}
+
+export function getNodeMwAtYear(
+  node: PowerNode,
+  year: number,
+  timelineYears: number[] = DEFAULT_POWER_TIMELINE_YEARS
+): number {
+  const arr = node.timeline_mw;
+  if (!arr || arr.length === 0) return node.mw;
+  if (year < node.first_year) return 0;
+  if (year >= timelineYears[timelineYears.length - 1]) return arr[arr.length - 1];
+  if (year <= timelineYears[0]) return arr[0];
+  for (let i = 1; i < timelineYears.length; i++) {
+    const y0 = timelineYears[i - 1];
+    const y1 = timelineYears[i];
+    if (year <= y1) {
+      const t = (year - y0) / Math.max(1, y1 - y0);
+      return Math.round(arr[i - 1] + (arr[i] - arr[i - 1]) * t);
+    }
+  }
+  return node.mw;
+}
+
 type RawPlantTuple = [
   string,
   number,
@@ -31,6 +83,7 @@ type RawPlantTuple = [
   number?,
   string?,
   (string | number)?,
+  number?,
 ];
 
 type RawPowerNodeTuple = [
@@ -42,6 +95,8 @@ type RawPowerNodeTuple = [
   number,
   string?,
   RawPlantTuple[]?,
+  number?,
+  number[]?,
 ];
 
 interface RawPowerPlantsArchive {
@@ -95,6 +150,7 @@ function decodePlantTuple(
     fuel: fuelTypes[p[1]] ?? 'other',
     mw: p[2],
     year: p[3] && p[3] > 0 ? p[3] : null,
+    year_est: p[9] === 1,
     gen_gwh: typeof p[4] === 'number' && p[4] > 0 ? p[4] : null,
     lat: typeof p[5] === 'number' ? p[5] : null,
     lon: typeof p[6] === 'number' ? p[6] : null,
@@ -143,16 +199,21 @@ function decodeVectorMap(raw: RawVectorMapPayload): VectorMapData {
   const power_nodes: PowerNode[] = raw.power_nodes.map((n, idx) => {
     const rawPlants = Array.isArray(n[7]) ? n[7] : [];
     const plants: PowerPlantDetail[] = rawPlants.map((p) => decodePlantTuple(p, fuelTypes));
+    const mw = n[2];
+    const first_year = typeof n[8] === 'number' && n[8] > 0 ? n[8] : 1995;
+    const timeline_mw = Array.isArray(n[9]) && n[9].length > 0 ? n[9] : DEFAULT_POWER_TIMELINE_YEARS.map(() => mw);
     return {
       id: idx,
       x: n[0] > 1.5 ? n[0] / scale : n[0],
       y: n[1] > 1.5 ? n[1] / scale : n[1],
-      mw: n[2],
+      mw,
       clean_pct: n[3],
       coal_pct: n[4],
       count: n[5],
       iso3: typeof n[6] === 'string' ? n[6] : '',
       plants,
+      first_year,
+      timeline_mw,
     };
   });
 

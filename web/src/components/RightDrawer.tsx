@@ -1,6 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, ArrowRight, Compass, GitCompareArrows, Sparkles, X, Zap } from 'lucide-react';
-import { loadClusterPlants } from '../data/loader';
+import { AlertTriangle, ArrowLeft, ArrowRight, Compass, GitCompareArrows, Sparkles, X, Zap } from 'lucide-react';
+import {
+  DEFAULT_POWER_TIMELINE_YEARS,
+  getNodeMwAtYear,
+  getPlantLifecycleAtYear,
+  loadClusterPlants,
+  type PlantLifecycleStatus,
+} from '../data/loader';
 import {
   DISTRICT_LABELS,
   DRIVER_META,
@@ -27,6 +33,13 @@ import type {
   PowerPlantDetail,
 } from '../types/atlas';
 
+const PLANT_STATUS_META: Record<PlantLifecycleStatus, { zh: string; en: string; color: string }> = {
+  operating: { zh: '运营中', en: 'Operating', color: '#3ba57a' },
+  building: { zh: '建设中', en: 'Building', color: '#e2b144' },
+  aging: { zh: '超龄/拟退役', en: 'Aging/Retire', color: '#d97742' },
+  planned: { zh: '尚未开建', en: 'Pre-Build', color: '#687686' },
+};
+
 function formatCoord(lat: number | null | undefined, lon: number | null | undefined): string | null {
   if (lat == null || lon == null) return null;
   const ns = lat >= 0 ? 'N' : 'S';
@@ -34,22 +47,253 @@ function formatCoord(lat: number | null | undefined, lon: number | null | undefi
   return `${Math.abs(lat).toFixed(3)}°${ns}, ${Math.abs(lon).toFixed(3)}°${ew}`;
 }
 
+interface CountryPowerDossierProps {
+  atlas: AtlasData;
+  iso3: string;
+  powerNodes: PowerNode[];
+  timelineYears: number[];
+  currentYear: number;
+  lang: Lang;
+  onClose: () => void;
+  onSelectPowerNode: (nodeId: number) => void;
+  onFlyToPoint: (x: number, y: number, zoom: number) => void;
+}
+
+const CountryPowerDossier: React.FC<CountryPowerDossierProps> = ({
+  atlas,
+  iso3,
+  powerNodes,
+  timelineYears,
+  currentYear,
+  lang,
+  onClose,
+  onSelectPowerNode,
+  onFlyToPoint,
+}) => {
+  const [query, setQuery] = useState<string>('');
+  const [limit, setLimit] = useState<number>(30);
+
+  useEffect(() => {
+    setQuery('');
+    setLimit(30);
+  }, [iso3]);
+
+  const cProf = atlas.countries[iso3];
+  const countryLabel = cProf ? `${pickText(lang, cProf.name_zh, cProf.name_en)} (${iso3})` : iso3;
+
+  const countryNodes = useMemo(() => {
+    return powerNodes
+      .filter((n) => n.iso3 === iso3)
+      .sort((a, b) => b.mw - a.mw);
+  }, [powerNodes, iso3]);
+
+  const filteredNodes = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return countryNodes;
+    return countryNodes.filter((n) =>
+      n.plants.some((p) => p.name.toLowerCase().includes(q) || (p.owner && p.owner.toLowerCase().includes(q)))
+    );
+  }, [countryNodes, query]);
+
+  const totalMw = countryNodes.reduce((s, n) => s + n.mw, 0);
+  const activeMw = countryNodes.reduce((s, n) => s + getNodeMwAtYear(n, currentYear, timelineYears), 0);
+  const totalPlants = countryNodes.reduce((s, n) => s + n.count, 0);
+  const activeNodesCnt = countryNodes.filter((n) => currentYear >= n.first_year - 3).length;
+
+  return (
+    <aside className="right-drawer" aria-label="National Power Grid Nodes">
+      <div className="drawer-header">
+        <div>
+          <div className="drawer-kicker" style={{ color: '#3ba57a', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+            <Zap size={12} />
+            {pickText(lang, '国家电力节点总览', 'National Power Grid Overview')} · {currentYear}
+          </div>
+          <h2 className="drawer-title">{countryLabel}</h2>
+          <p className="drawer-subtitle">
+            {pickText(
+              lang,
+              '点击下方任意电力节点，飞跃至地图并展开该节点全部单座电厂档案',
+              'Click any power node below to fly to it and inspect all individual power plants'
+            )}
+          </p>
+        </div>
+        <button className="icon-close-btn" onClick={onClose} aria-label="Close">
+          <X size={15} />
+        </button>
+      </div>
+
+      <div className="drawer-section" style={{ borderTop: 'none', paddingTop: 6 }}>
+        <div className="stat-grid">
+          <div className="stat-cell">
+            <div className="stat-cell-label">{pickText(lang, `${currentYear} 在运 / 总装机`, `${currentYear} Active / Total`)}</div>
+            <div className="stat-cell-value tabular" style={{ color: '#e2b144' }}>
+              {formatCapacityMw(activeMw)}
+              <span style={{ fontSize: 10.5, color: '#687686', fontWeight: 400 }}> / {formatCapacityMw(totalMw)}</span>
+            </div>
+          </div>
+          <div className="stat-cell">
+            <div className="stat-cell-label">{pickText(lang, '电力节点 / 收录电厂', 'Grid Nodes / Plants')}</div>
+            <div className="stat-cell-value tabular">
+              {activeNodesCnt}/{countryNodes.length} · {totalPlants.toLocaleString()} {pickText(lang, '座', 'pts')}
+            </div>
+          </div>
+          {cProf?.latest.elec_twh != null && (
+            <div className="stat-cell">
+              <div className="stat-cell-label">{pickText(lang, '全国年发电量 (OWID)', 'National Elec (OWID)')}</div>
+              <div className="stat-cell-value tabular">
+                {Math.round(cProf.latest.elec_twh).toLocaleString()} TWh
+              </div>
+            </div>
+          )}
+          {cProf?.latest.low_carbon_pct != null && (
+            <div className="stat-cell">
+              <div className="stat-cell-label">{pickText(lang, '全国低碳电力占比', 'National Clean %')}</div>
+              <div className="stat-cell-value tabular" style={{ color: '#3ba57a' }}>
+                {cProf.latest.low_carbon_pct}%
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="drawer-section">
+        <div className="drawer-section-label">
+          {pickText(lang, `本国全部电力节点 (${filteredNodes.length} 个，按装机降序)`, `All National Power Nodes (${filteredNodes.length})`)}
+        </div>
+
+        {countryNodes.length === 0 ? (
+          <p className="story-copy" style={{ fontSize: 12 }}>
+            {pickText(
+              lang,
+              'WRI Global Power Plant Database v1.3 未单独收录该国家/地区的电厂坐标（部分地区如香港被合并统计或暂缺）。',
+              'No georeferenced power plants recorded for this territory in WRI Global Power Plant Database v1.3.'
+            )}
+          </p>
+        ) : (
+          <>
+            {countryNodes.length > 8 && (
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setLimit(30);
+                }}
+                placeholder={pickText(lang, '按节点内主力电厂名称筛选…', 'Filter nodes by major plant name…')}
+                style={{
+                  width: '100%',
+                  boxSizing: 'border-box',
+                  height: 28,
+                  padding: '0 9px',
+                  marginBottom: 10,
+                  borderRadius: 4,
+                  border: '1px solid rgba(226,232,240,0.14)',
+                  background: '#0c1219',
+                  color: '#edeae4',
+                  fontSize: 11.5,
+                }}
+              />
+            )}
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+              {filteredNodes.slice(0, limit).map((nd, idx) => {
+                const topName = nd.plants[0]?.name ?? pickText(lang, '电厂集群', 'Power Cluster');
+                const ndActiveMw = getNodeMwAtYear(nd, currentYear, timelineYears);
+                const isBuilding = currentYear >= nd.first_year - 3 && currentYear < nd.first_year;
+                const isUnbuilt = currentYear < nd.first_year - 3;
+                const otherPct = Math.max(0, 100 - nd.clean_pct - nd.coal_pct);
+                return (
+                  <button
+                    key={nd.id}
+                    className="flow-link-btn"
+                    style={{ opacity: isUnbuilt ? 0.55 : 1 }}
+                    onClick={() => {
+                      onFlyToPoint(nd.x, nd.y, 3400);
+                      onSelectPowerNode(nd.id);
+                    }}
+                  >
+                    <div className="flow-link-top">
+                      <span style={{ color: '#edeae4', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 215 }}>
+                        {idx + 1}. {topName}
+                        {nd.count > 1 ? ` ${pickText(lang, `等 ${nd.count} 座`, `+${nd.count - 1}`)}` : ''}
+                      </span>
+                      <span className="tabular" style={{ color: '#e2b144', flexShrink: 0 }}>
+                        {formatCapacityMw(nd.mw)}
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, color: '#9ba8b6', marginTop: 4 }}>
+                      <span className="tabular">
+                        {isUnbuilt
+                          ? pickText(lang, `${currentYear} 未建 (首批 ${nd.first_year})`, `Pre-${nd.first_year}`)
+                          : isBuilding
+                            ? pickText(lang, `${currentYear} 建设中`, `${currentYear} Building`)
+                            : `${currentYear} ${pickText(lang, '在运', 'Active')} ${formatCapacityMw(ndActiveMw)}`}
+                      </span>
+                      <span className="tabular">
+                        <span style={{ color: '#3ba57a' }}>{pickText(lang, '低碳', 'Clean')} {nd.clean_pct}%</span>
+                        {' · '}
+                        <span style={{ color: '#e06c38' }}>{pickText(lang, '煤', 'Coal')} {nd.coal_pct}%</span>
+                      </span>
+                    </div>
+                    <div style={{ height: 4, borderRadius: 2, overflow: 'hidden', display: 'flex', background: '#0c1219', marginTop: 5 }}>
+                      {nd.clean_pct > 0 && <div style={{ width: `${nd.clean_pct}%`, background: '#3ba57a' }} />}
+                      {otherPct > 0 && <div style={{ width: `${otherPct}%`, background: '#5b9bd5' }} />}
+                      {nd.coal_pct > 0 && <div style={{ width: `${nd.coal_pct}%`, background: '#e06c38' }} />}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {filteredNodes.length > limit && (
+              <button
+                className="btn-editorial"
+                style={{ width: '100%', justifyContent: 'center', marginTop: 10 }}
+                onClick={() => setLimit((v) => v + 30)}
+              >
+                {pickText(
+                  lang,
+                  `展开更多电力节点（剩余 ${filteredNodes.length - limit} 个）`,
+                  `Show more nodes (${filteredNodes.length - limit} remaining)`
+                )}
+              </button>
+            )}
+          </>
+        )}
+      </div>
+    </aside>
+  );
+};
+
 interface PowerClusterDossierProps {
   atlas: AtlasData;
   node: PowerNode;
+  timelineYears: number[];
+  currentYear: number;
   lang: Lang;
   onClose: () => void;
+  onBackToCountry?: (iso3: string) => void;
 }
 
-const PowerClusterDossier: React.FC<PowerClusterDossierProps> = ({ atlas, node, lang, onClose }) => {
+const PowerClusterDossier: React.FC<PowerClusterDossierProps> = ({
+  atlas,
+  node,
+  timelineYears,
+  currentYear,
+  lang,
+  onClose,
+  onBackToCountry,
+}) => {
   const [fullPlants, setFullPlants] = useState<PowerPlantDetail[] | null>(null);
   const [loadingFull, setLoadingFull] = useState<boolean>(false);
   const [fuelFilter, setFuelFilter] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | PlantLifecycleStatus>('all');
   const [query, setQuery] = useState<string>('');
   const [visibleLimit, setVisibleLimit] = useState<number>(30);
 
   useEffect(() => {
     setFuelFilter('all');
+    setStatusFilter('all');
     setQuery('');
     setVisibleLimit(30);
     setFullPlants(null);
@@ -75,6 +319,14 @@ const PowerClusterDossier: React.FC<PowerClusterDossierProps> = ({ atlas, node, 
 
   const activePlants = fullPlants ?? node.plants;
 
+  const statusCounts = useMemo(() => {
+    const counts: Record<PlantLifecycleStatus, number> = { operating: 0, building: 0, aging: 0, planned: 0 };
+    for (const p of activePlants) {
+      counts[getPlantLifecycleAtYear(p, currentYear).status] += 1;
+    }
+    return counts;
+  }, [activePlants, currentYear]);
+
   const fuelCounts = useMemo(() => {
     const map = new Map<string, number>();
     for (const p of activePlants) {
@@ -87,6 +339,7 @@ const PowerClusterDossier: React.FC<PowerClusterDossierProps> = ({ atlas, node, 
     const q = query.trim().toLowerCase();
     return activePlants.filter((p) => {
       if (fuelFilter !== 'all' && p.fuel !== fuelFilter) return false;
+      if (statusFilter !== 'all' && getPlantLifecycleAtYear(p, currentYear).status !== statusFilter) return false;
       if (!q) return true;
       return (
         p.name.toLowerCase().includes(q) ||
@@ -94,23 +347,35 @@ const PowerClusterDossier: React.FC<PowerClusterDossierProps> = ({ atlas, node, 
         (p.source && p.source.toLowerCase().includes(q))
       );
     });
-  }, [activePlants, fuelFilter, query]);
+  }, [activePlants, fuelFilter, statusFilter, currentYear, query]);
 
   const cProf = node.iso3 ? atlas.countries[node.iso3] : null;
+  const countryShort = cProf ? pickText(lang, cProf.name_zh, cProf.name_en) : node.iso3;
   const countryLabel = cProf
     ? `${pickText(lang, cProf.name_zh, cProf.name_en)} (${node.iso3})`
     : node.iso3 || pickText(lang, '全球电网节点', 'Global Grid Node');
   const otherPct = Math.max(0, 100 - node.clean_pct - node.coal_pct);
   const showingAll = activePlants.length >= node.count;
   const displayed = filteredPlants.slice(0, visibleLimit);
+  const activeMw = getNodeMwAtYear(node, currentYear, timelineYears);
 
   return (
     <aside className="right-drawer" aria-label="WRI Power Plant Cluster Dossier">
       <div className="drawer-header">
         <div>
+          {node.iso3 && onBackToCountry && (
+            <button
+              className="btn-editorial"
+              style={{ height: 22, fontSize: 10.5, padding: '0 7px', marginBottom: 6 }}
+              onClick={() => onBackToCountry(node.iso3)}
+            >
+              <ArrowLeft size={11} />
+              {pickText(lang, `返回 ${countryShort} 全部电力节点`, `All ${countryShort} Power Nodes`)}
+            </button>
+          )}
           <div className="drawer-kicker" style={{ color: '#3ba57a', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
             <Zap size={12} />
-            {UI_TEXT.powerDossier[lang]}
+            {UI_TEXT.powerDossier[lang]} · {currentYear}
           </div>
           <h2 className="drawer-title">
             {countryLabel} · {node.count} {pickText(lang, '座电厂', 'Plants')}
@@ -118,8 +383,8 @@ const PowerClusterDossier: React.FC<PowerClusterDossierProps> = ({ atlas, node, 
           <p className="drawer-subtitle">
             {pickText(
               lang,
-              'WRI Global Power Plant Database v1.3 全量单厂档案（按装机容量降序）',
-              'WRI Global Power Plant Database v1.3 full plant records (sorted by capacity)'
+              'WRI v1.3 全量单厂档案（按装机降序，随底部年度进度条动态切换建设/运营/退役状态）',
+              'WRI v1.3 full plant records (lifecycle dynamically tracks the year scrubber)'
             )}
           </p>
         </div>
@@ -131,9 +396,10 @@ const PowerClusterDossier: React.FC<PowerClusterDossierProps> = ({ atlas, node, 
       <div className="drawer-section" style={{ borderTop: 'none', paddingTop: 6 }}>
         <div className="stat-grid">
           <div className="stat-cell">
-            <div className="stat-cell-label">{pickText(lang, '集群总装机容量', 'Cluster Total Capacity')}</div>
+            <div className="stat-cell-label">{pickText(lang, `${currentYear} 在运 / 总装机`, `${currentYear} Active / Total`)}</div>
             <div className="stat-cell-value tabular" style={{ color: '#e2b144' }}>
-              {formatCapacityMw(node.mw)}
+              {formatCapacityMw(activeMw)}
+              <span style={{ fontSize: 10.5, color: '#687686', fontWeight: 400 }}> / {formatCapacityMw(node.mw)}</span>
             </div>
           </div>
           <div className="stat-cell">
@@ -168,6 +434,32 @@ const PowerClusterDossier: React.FC<PowerClusterDossierProps> = ({ atlas, node, 
             <span style={{ color: '#5b9bd5' }}>{pickText(lang, '气/油/混合', 'Gas/Oil')} {otherPct}%</span>
             <span style={{ color: '#e06c38' }}>{pickText(lang, '煤电', 'Coal')} {node.coal_pct}%</span>
           </div>
+        </div>
+
+        {/* Lifecycle Status Filter Strip at currentYear */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 10 }}>
+          <button
+            className={`btn-editorial ${statusFilter === 'all' ? 'active' : ''}`}
+            style={{ height: 22, fontSize: 10.5, padding: '0 7px' }}
+            onClick={() => setStatusFilter('all')}
+          >
+            {currentYear} {pickText(lang, '全部状态', 'All')} ({activePlants.length})
+          </button>
+          {(['operating', 'building', 'aging', 'planned'] as PlantLifecycleStatus[]).map((st) => {
+            if (statusCounts[st] === 0) return null;
+            const meta = PLANT_STATUS_META[st];
+            return (
+              <button
+                key={st}
+                className={`btn-editorial ${statusFilter === st ? 'active' : ''}`}
+                style={{ height: 22, fontSize: 10.5, padding: '0 7px' }}
+                onClick={() => setStatusFilter(st)}
+              >
+                <span style={{ width: 6, height: 6, borderRadius: '50%', background: meta.color }} />
+                {pickText(lang, meta.zh, meta.en)} ({statusCounts[st]})
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -218,7 +510,7 @@ const PowerClusterDossier: React.FC<PowerClusterDossierProps> = ({ atlas, node, 
                     setVisibleLimit(30);
                   }}
                 >
-                  {pickText(lang, '全部', 'All')} ({activePlants.length})
+                  {pickText(lang, '全燃料', 'All Fuels')} ({activePlants.length})
                 </button>
                 {fuelCounts.map(([fk, cnt]) => {
                   const fm = FUEL_LABELS[fk] ?? FUEL_LABELS.other;
@@ -247,6 +539,8 @@ const PowerClusterDossier: React.FC<PowerClusterDossierProps> = ({ atlas, node, 
             const fm = FUEL_LABELS[pl.fuel] ?? FUEL_LABELS.other;
             const sharePct = node.mw > 0 ? Math.min(100, (pl.mw / node.mw) * 100) : 0;
             const coord = formatCoord(pl.lat, pl.lon);
+            const lc = getPlantLifecycleAtYear(pl, currentYear);
+            const stMeta = PLANT_STATUS_META[lc.status];
             return (
               <div
                 key={`${pl.name}-${idx}`}
@@ -255,6 +549,7 @@ const PowerClusterDossier: React.FC<PowerClusterDossierProps> = ({ atlas, node, 
                   borderRadius: 5,
                   background: '#16202b',
                   border: '1px solid rgba(226,232,240,0.09)',
+                  opacity: lc.status === 'planned' ? 0.52 : 1,
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
@@ -280,15 +575,27 @@ const PowerClusterDossier: React.FC<PowerClusterDossierProps> = ({ atlas, node, 
                     color: '#9ba8b6',
                   }}
                 >
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
                     <span style={{ width: 7, height: 7, borderRadius: '50%', background: fm.color }} />
                     <span style={{ color: '#cdd6df' }}>{pickText(lang, fm.zh, fm.en)}</span>
-                    <span className="tabular" style={{ color: '#687686' }}>
-                      · {pickText(lang, '投产', 'Comm.')} {pl.year ?? pickText(lang, '未收录', 'N/A')}
+                    <span
+                      style={{
+                        fontSize: 10,
+                        padding: '1px 5px',
+                        borderRadius: 3,
+                        background: 'rgba(255,255,255,0.05)',
+                        color: stMeta.color,
+                        fontWeight: 600,
+                      }}
+                    >
+                      {pickText(lang, stMeta.zh, stMeta.en)}
                     </span>
                   </span>
-                  <span className="tabular" style={{ color: '#687686' }}>
-                    {sharePct.toFixed(1)}%
+                  <span className="tabular" style={{ color: '#687686', flexShrink: 0 }}>
+                    {pl.year ? `${pl.year_est ? '~' : ''}${pl.year}` : '—'}
+                    {pl.year_est ? pickText(lang, ' 估', ' est') : ''}
+                    {' → '}
+                    {lc.retireYear}
                   </span>
                 </div>
 
@@ -361,6 +668,8 @@ const PowerClusterDossier: React.FC<PowerClusterDossierProps> = ({ atlas, node, 
 
 interface RightDrawerProps {
   atlas: AtlasData;
+  powerNodes: PowerNode[];
+  powerTimelineYears?: number[];
   eraIndex: number;
   currentYear: number;
   lens: LensId;
@@ -375,15 +684,19 @@ interface RightDrawerProps {
   selectedArc: MigrationArc | null;
   selectedTrade: ComtradeCorridor | null;
   selectedPowerNode: PowerNode | null;
+  selectedPowerCountryIso: string | null;
   onCloseSelection: () => void;
   onSelectEra: (idx: number) => void;
   onSelectHub: (hubId: string) => void;
   onSelectCompareHub: (hubId: string | null) => void;
   onSelectArc: (arcId: string) => void;
   onSelectTrade: (tradeId: string | null) => void;
+  onSelectPowerNode: (nodeId: number | null) => void;
+  onSelectPowerCountry: (iso3: string | null) => void;
   onChangeShockConfig: (cfg: ShockConfig) => void;
   onLaunchCorridorShock: (exporter: string, importer: TargetImporter, chain: ChainId) => void;
   onFlyToHub: (hub: IndustrialHub) => void;
+  onFlyToPoint: (x: number, y: number, zoom: number) => void;
 }
 
 const CLASSIC_MATCHUPS: { a: string; b: string; zh: string; en: string }[] = [
@@ -395,6 +708,8 @@ const CLASSIC_MATCHUPS: { a: string; b: string; zh: string; en: string }[] = [
 
 export const RightDrawer: React.FC<RightDrawerProps> = ({
   atlas,
+  powerNodes,
+  powerTimelineYears,
   eraIndex,
   currentYear,
   lens,
@@ -409,19 +724,24 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
   selectedArc,
   selectedTrade,
   selectedPowerNode,
+  selectedPowerCountryIso,
   onCloseSelection,
   onSelectEra,
   onSelectHub,
   onSelectCompareHub,
   onSelectArc,
   onSelectTrade,
+  onSelectPowerNode,
+  onSelectPowerCountry,
   onChangeShockConfig,
   onLaunchCorridorShock,
   onFlyToHub,
+  onFlyToPoint,
 }) => {
   const hubMap = new Map(atlas.hubs.map((h) => [h.id, h]));
   const chainMap = new Map(atlas.chains.map((c) => [c.id, c]));
   const currentEra = atlas.eras[eraIndex];
+  const timelineYears = powerTimelineYears ?? DEFAULT_POWER_TIMELINE_YEARS;
 
   const shortName = (h: IndustrialHub) =>
     pickText(lang, h.name_zh, h.name_en).split('（')[0].split(' (')[0];
@@ -446,8 +766,31 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
       <PowerClusterDossier
         atlas={atlas}
         node={selectedPowerNode}
+        timelineYears={timelineYears}
+        currentYear={currentYear}
         lang={lang}
         onClose={onCloseSelection}
+        onBackToCountry={(iso3) => {
+          onSelectPowerNode(null);
+          onSelectPowerCountry(iso3);
+        }}
+      />
+    );
+  }
+
+  // ==================== -0.4. NATIONAL POWER GRID OVERVIEW ====================
+  if (selectedPowerCountryIso) {
+    return (
+      <CountryPowerDossier
+        atlas={atlas}
+        iso3={selectedPowerCountryIso}
+        powerNodes={powerNodes}
+        timelineYears={timelineYears}
+        currentYear={currentYear}
+        lang={lang}
+        onClose={onCloseSelection}
+        onSelectPowerNode={(id) => onSelectPowerNode(id)}
+        onFlyToPoint={onFlyToPoint}
       />
     );
   }

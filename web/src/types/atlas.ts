@@ -257,6 +257,7 @@ export interface PowerPlantDetail {
   fuel: string;
   mw: number;
   year: number | null;
+  year_est?: boolean;
   gen_gwh?: number | null;
   lat?: number | null;
   lon?: number | null;
@@ -274,6 +275,8 @@ export interface PowerNode {
   count: number;
   iso3: string;
   plants: PowerPlantDetail[];
+  first_year: number;
+  timeline_mw: number[];
 }
 
 export interface VectorMapMeta {
@@ -289,6 +292,7 @@ export interface VectorMapMeta {
   power_capacity_gw: number;
   power_node_count: number;
   fuel_types?: string[];
+  power_timeline_years?: number[];
 }
 
 export interface VectorMapData {

@@ -58,6 +58,7 @@ export const App: React.FC = () => {
   const [selectedArcId, setSelectedArcId] = useState<string | null>(null);
   const [selectedTradeId, setSelectedTradeId] = useState<string | null>(null);
   const [selectedPowerNodeId, setSelectedPowerNodeId] = useState<number | null>(null);
+  const [selectedPowerCountryIso, setSelectedPowerCountryIso] = useState<string | null>(null);
   const [cameraTarget, setCameraTarget] = useState<CameraTarget | null>(null);
 
   const [showExplorer, setShowExplorer] = useState<boolean>(false);
@@ -102,6 +103,7 @@ export const App: React.FC = () => {
           setSelectedArcId(null);
           setSelectedTradeId(null);
           setSelectedPowerNodeId(null);
+          setSelectedPowerCountryIso(null);
         }
       } else if (['1', '2', '3', '4', '5'].includes(e.key)) {
         setIsPlaying(false);
@@ -131,6 +133,7 @@ export const App: React.FC = () => {
       setSelectedArcId(null);
       setSelectedTradeId(null);
       setSelectedPowerNodeId(null);
+      setSelectedPowerCountryIso(null);
       setCompareHubId(null);
       setSelectedHubId(hub.id);
       setFocusMode(false);
@@ -144,6 +147,7 @@ export const App: React.FC = () => {
       setSelectedArcId(arcId);
       setSelectedTradeId(null);
       setSelectedPowerNodeId(null);
+      setSelectedPowerCountryIso(null);
       setCompareHubId(null);
       if (!arcId || !bundle) return;
       setFocusMode(false);
@@ -167,6 +171,7 @@ export const App: React.FC = () => {
       setCompareHubId(null);
       setSelectedArcId(null);
       setSelectedPowerNodeId(null);
+      setSelectedPowerCountryIso(null);
       setSelectedTradeId(corridor.id);
       setFocusMode(false);
       flyTo(0.565, 0.225, 965);
@@ -233,6 +238,7 @@ export const App: React.FC = () => {
             setLens(nextLens);
             if (nextLens !== 'energy') {
               setSelectedPowerNodeId(null);
+              setSelectedPowerCountryIso(null);
             }
             if (nextLens === 'trade') {
               setSelectedHubId(null);
@@ -276,11 +282,13 @@ export const App: React.FC = () => {
         selectedArcId={selectedArcId}
         selectedTradeId={selectedTradeId}
         selectedPowerNodeId={selectedPowerNodeId}
+        selectedPowerCountryIso={selectedPowerCountryIso}
         cameraTarget={cameraTarget}
         onSelectHub={(id) => {
           setCompareHubId(null);
           setSelectedTradeId(null);
           setSelectedPowerNodeId(null);
+          setSelectedPowerCountryIso(null);
           setSelectedHubId(id);
           if (id) setFocusMode(false);
         }}
@@ -290,6 +298,7 @@ export const App: React.FC = () => {
           setCompareHubId(null);
           setSelectedArcId(null);
           setSelectedPowerNodeId(null);
+          setSelectedPowerCountryIso(null);
           setSelectedTradeId(id);
           if (id) setFocusMode(false);
         }}
@@ -301,11 +310,22 @@ export const App: React.FC = () => {
           setSelectedPowerNodeId(id);
           if (id != null) setFocusMode(false);
         }}
+        onSelectPowerCountry={(iso3) => {
+          setSelectedHubId(null);
+          setCompareHubId(null);
+          setSelectedArcId(null);
+          setSelectedTradeId(null);
+          setSelectedPowerNodeId(null);
+          setSelectedPowerCountryIso(iso3);
+          if (iso3) setFocusMode(false);
+        }}
       />
 
       {!focusMode && (
         <RightDrawer
           atlas={atlas}
+          powerNodes={vectorMap.power_nodes}
+          powerTimelineYears={vectorMap.meta.power_timeline_years}
           eraIndex={eraIndex}
           currentYear={currentYear}
           lens={lens}
@@ -320,18 +340,21 @@ export const App: React.FC = () => {
           selectedArc={selectedArc}
           selectedTrade={selectedTrade}
           selectedPowerNode={selectedPowerNode}
+          selectedPowerCountryIso={selectedPowerCountryIso}
           onCloseSelection={() => {
             setSelectedHubId(null);
             setCompareHubId(null);
             setSelectedArcId(null);
             setSelectedTradeId(null);
             setSelectedPowerNodeId(null);
+            setSelectedPowerCountryIso(null);
           }}
           onSelectEra={handleSelectEra}
           onSelectHub={(id) => {
             setSelectedArcId(null);
             setSelectedTradeId(null);
             setSelectedPowerNodeId(null);
+            setSelectedPowerCountryIso(null);
             setSelectedHubId(id);
           }}
           onSelectCompareHub={setCompareHubId}
@@ -339,6 +362,7 @@ export const App: React.FC = () => {
             setSelectedHubId(null);
             setSelectedTradeId(null);
             setSelectedPowerNodeId(null);
+            setSelectedPowerCountryIso(null);
             handleSelectArc(id);
           }}
           onSelectTrade={(id) => {
@@ -346,7 +370,14 @@ export const App: React.FC = () => {
             setCompareHubId(null);
             setSelectedArcId(null);
             setSelectedPowerNodeId(null);
+            setSelectedPowerCountryIso(null);
             setSelectedTradeId(id);
+          }}
+          onSelectPowerNode={(id) => {
+            setSelectedPowerNodeId(id);
+          }}
+          onSelectPowerCountry={(iso3) => {
+            setSelectedPowerCountryIso(iso3);
           }}
           onChangeShockConfig={setShockConfig}
           onLaunchCorridorShock={(exporter: string, importer: TargetImporter, chain: ChainId) => {
@@ -363,9 +394,11 @@ export const App: React.FC = () => {
             setSelectedArcId(null);
             setSelectedTradeId(null);
             setSelectedPowerNodeId(null);
+            setSelectedPowerCountryIso(null);
             setLens('shock');
           }}
           onFlyToHub={(hub) => flyTo(hub.x, hub.y, 3300)}
+          onFlyToPoint={flyTo}
         />
       )}
 

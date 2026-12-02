@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { DEFAULT_POWER_TIMELINE_YEARS, getNodeMwAtYear } from '../data/loader';
 import {
   FUEL_LABELS,
   LIFECYCLE_LABELS,
@@ -46,11 +47,13 @@ interface VectorMapCanvasProps {
   selectedArcId: string | null;
   selectedTradeId: string | null;
   selectedPowerNodeId: number | null;
+  selectedPowerCountryIso: string | null;
   cameraTarget: CameraTarget | null;
   onSelectHub: (hubId: string | null) => void;
   onSelectArc: (arcId: string | null) => void;
   onSelectTrade: (tradeId: string | null) => void;
   onSelectPowerNode: (nodeId: number | null) => void;
+  onSelectPowerCountry: (iso3: string | null) => void;
 }
 
 interface CameraState {
@@ -118,11 +121,13 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
   selectedArcId,
   selectedTradeId,
   selectedPowerNodeId,
+  selectedPowerCountryIso,
   cameraTarget,
   onSelectHub,
   onSelectArc,
   onSelectTrade,
   onSelectPowerNode,
+  onSelectPowerCountry,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [hoverInfo, setHoverInfo] = useState<HoverInfo | null>(null);
@@ -477,26 +482,48 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
 
       ctx.restore(); // Exit world-transform space
 
-      // 4. Energy Lens: Real 34,934 WRI Power Plants (3,845 Spatial Energy Nodes)
+      // 4. Energy Lens: Dynamic Annual WRI Power Plants (3,423 Spatial Energy Nodes across 1760–2025)
       if (lens === 'energy') {
         const nodes = vectorMap.power_nodes;
+        const timelineYears = vectorMap.meta.power_timeline_years ?? DEFAULT_POWER_TIMELINE_YEARS;
+        const pulse = 0.65 + 0.35 * Math.sin(nowMs * 0.005);
         for (let i = 0; i < nodes.length; i++) {
           const nd = nodes[i];
+          if (currentYear < nd.first_year - 3) continue;
+
           const [sx, sy] = worldToScreen(nd.x, nd.y, w, h, cam);
           if (sx < -12 || sx > w + 12 || sy < -12 || sy > h + 12) continue;
 
           const isSelected = selectedPowerNodeId === nd.id;
           const isHovered = hoveredPowerIdRef.current === nd.id;
-          const r = Math.max(1.5, Math.min(7.5, Math.log10(nd.mw + 10) * (cam.zoom / 1150) * 1.45));
+          const isCountryFocus = selectedPowerCountryIso != null && nd.iso3 === selectedPowerCountryIso;
+          const dimmedByCountry = selectedPowerCountryIso != null && !isCountryFocus && !isSelected && !isHovered;
+          const isBuilding = currentYear < nd.first_year;
+          const activeMw = isBuilding ? Math.min(nd.mw, 120) : getNodeMwAtYear(nd, currentYear, timelineYears);
+          if (!isBuilding && activeMw <= 0) continue;
+
+          const r = Math.max(
+            1.6,
+            Math.min(7.8, Math.log10(activeMw + 10) * (cam.zoom / 1150) * 1.45)
+          );
           let fill = '#5b9bd5';
           if (nd.coal_pct >= 45) fill = '#e06c38';
           else if (nd.clean_pct >= 55) fill = '#3ba57a';
 
-          ctx.beginPath();
-          ctx.arc(sx, sy, isSelected || isHovered ? r + 1.4 : r, 0, Math.PI * 2);
-          ctx.fillStyle = fill;
-          ctx.globalAlpha = isSelected || isHovered ? 1 : 0.78;
-          ctx.fill();
+          if (isBuilding) {
+            ctx.beginPath();
+            ctx.arc(sx, sy, r + 0.8, 0, Math.PI * 2);
+            ctx.strokeStyle = '#e2b144';
+            ctx.lineWidth = 1.4;
+            ctx.globalAlpha = dimmedByCountry ? 0.2 : 0.85 * pulse;
+            ctx.stroke();
+          } else {
+            ctx.beginPath();
+            ctx.arc(sx, sy, isSelected || isHovered ? r + 1.4 : isCountryFocus ? r + 0.6 : r, 0, Math.PI * 2);
+            ctx.fillStyle = fill;
+            ctx.globalAlpha = dimmedByCountry ? 0.16 : isSelected || isHovered || isCountryFocus ? 0.96 : 0.78;
+            ctx.fill();
+          }
 
           if (isSelected || isHovered) {
             ctx.beginPath();
@@ -846,8 +873,10 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     countryPaths,
     combinedLandPath,
     vectorMap.power_nodes,
+    vectorMap.meta.power_timeline_years,
     atlas,
     eraIndex,
+    currentYear,
     lens,
     lang,
     visibleArcs,
@@ -859,6 +888,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     selectedArcId,
     selectedTradeId,
     selectedPowerNodeId,
+    selectedPowerCountryIso,
     hubMap,
     chainMap,
     chainIdxMap,
@@ -974,11 +1004,12 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
       if (bestDis) return { type: 'shock_disrupted' as const, flow: bestDis };
     }
 
-    // 3. Energy lens power cluster hit
+    // 3. Energy lens power cluster hit (skip clusters not yet under construction at currentYear)
     if (lens === 'energy') {
       let bestNode: PowerNode | null = null;
       let bestDist = 10;
       for (const nd of vectorMap.power_nodes) {
+        if (currentYear < nd.first_year - 3) continue;
         const [nx, ny] = worldToScreen(nd.x, nd.y, w, h, cam);
         const d = Math.hypot(nx - sx, ny - sy);
         if (d < bestDist) {
@@ -1048,10 +1079,13 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
 
     const canvas = canvasRef.current;
     if (canvas) {
-      canvas.style.cursor =
-        hit?.type === 'hub' || hit?.type === 'arc' || hit?.type === 'trade' || hit?.type === 'power'
-          ? 'pointer'
-          : 'grab';
+      const isClickable =
+        hit?.type === 'hub' ||
+        hit?.type === 'arc' ||
+        hit?.type === 'trade' ||
+        hit?.type === 'power' ||
+        (lens === 'energy' && hit?.type === 'country');
+      canvas.style.cursor = isClickable ? 'pointer' : 'grab';
     }
 
     if (!hit) {
@@ -1132,6 +1166,9 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
       });
     } else if (hit.type === 'power') {
       const nd = hit.node;
+      const timelineYears = vectorMap.meta.power_timeline_years ?? DEFAULT_POWER_TIMELINE_YEARS;
+      const activeMw = getNodeMwAtYear(nd, currentYear, timelineYears);
+      const isBuilding = currentYear < nd.first_year;
       const countryProf = nd.iso3 ? atlas.countries[nd.iso3] : null;
       const countryTag = countryProf
         ? pickText(lang, countryProf.name_zh, countryProf.name_en)
@@ -1142,15 +1179,17 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
         screenY: e.clientY,
         title: `${pickText(lang, 'WRI 真实电厂集群', 'WRI Power Cluster')} (${nd.count} ${pickText(lang, '座', 'plants')})${countryTag ? ` · ${countryTag}` : ''}`,
         lines: [
-          `${pickText(lang, '装机容量', 'Capacity')}: ${formatCapacityMw(nd.mw)} · ${pickText(lang, '低碳', 'Clean')} ${nd.clean_pct}% · ${pickText(lang, '煤电', 'Coal')} ${nd.coal_pct}%`,
+          isBuilding
+            ? `${currentYear} ${pickText(lang, '状态：首批电厂建设中', 'Status: Under Construction')} · ${pickText(lang, '规划总装机', 'Total')} ${formatCapacityMw(nd.mw)}`
+            : `${currentYear} ${pickText(lang, '在运', 'Active')}: ${formatCapacityMw(activeMw)} / ${formatCapacityMw(nd.mw)} · ${pickText(lang, '低碳', 'Clean')} ${nd.clean_pct}% · ${pickText(lang, '煤电', 'Coal')} ${nd.coal_pct}%`,
         ],
         plants: nd.plants.slice(0, 5),
         footer:
           extraCount > 0
             ? pickText(
                 lang,
-                `另含 ${extraCount} 座中小电厂 · 点击节点查看完整电厂档案`,
-                `+${extraCount} smaller plants · Click node for full dossier`
+                `另含 ${extraCount} 座电厂 · 点击节点查看全部 ${nd.count} 座电厂档案`,
+                `+${extraCount} more plants · Click node to view all ${nd.count} plants`
               )
             : pickText(lang, '点击节点在右侧查看电厂完整档案', 'Click node to open full plant dossier'),
       });
@@ -1166,6 +1205,16 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
       const prof = atlas.countries[vc.iso3];
       const title = prof ? `${pickText(lang, prof.name_zh, prof.name_en)} (${vc.iso3})` : `${vc.name} (${vc.iso3})`;
       const lines: string[] = [];
+      let footer: string | undefined;
+      if (lens === 'energy') {
+        const cNodes = vectorMap.power_nodes.filter((n) => n.iso3 === vc.iso3);
+        const cPlants = cNodes.reduce((s, n) => s + n.count, 0);
+        const cMw = cNodes.reduce((s, n) => s + n.mw, 0);
+        lines.push(
+          `${pickText(lang, 'WRI 电力节点', 'WRI Grid Nodes')}: ${cNodes.length} ${pickText(lang, '个节点', 'nodes')} · ${cPlants.toLocaleString()} ${pickText(lang, '座电厂', 'plants')} (${formatCapacityMw(cMw)})`
+        );
+        footer = pickText(lang, '点击国家在右侧查看全国电力节点总览', 'Click country to inspect all national power nodes');
+      }
       if (prof) {
         const snap = prof.eras[eraIndex];
         const popVal = snap?.pop_m ?? prof.latest.pop_m ?? vc.pop_m;
@@ -1211,7 +1260,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
         }
         lines.push(`${pickText(lang, '工业综合指数', 'Industrial Index')}: ${vc.era_power[eraIndex]}/100`);
       }
-      setHoverInfo({ screenX: e.clientX, screenY: e.clientY, title, lines });
+      setHoverInfo({ screenX: e.clientX, screenY: e.clientY, title, lines, footer });
     }
   };
 
@@ -1225,22 +1274,31 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
       onSelectHub(null);
       onSelectArc(null);
       onSelectPowerNode(null);
+      onSelectPowerCountry(null);
       onSelectTrade(hit.trade.id);
     } else if (hit?.type === 'hub') {
       onSelectArc(null);
       onSelectTrade(null);
       onSelectPowerNode(null);
+      onSelectPowerCountry(null);
       onSelectHub(hit.hub.id);
     } else if (hit?.type === 'arc') {
       onSelectHub(null);
       onSelectTrade(null);
       onSelectPowerNode(null);
+      onSelectPowerCountry(null);
       onSelectArc(hit.arc.id);
     } else if (hit?.type === 'power') {
       onSelectHub(null);
       onSelectArc(null);
       onSelectTrade(null);
       onSelectPowerNode(hit.node.id);
+    } else if (lens === 'energy' && hit?.type === 'country') {
+      onSelectHub(null);
+      onSelectArc(null);
+      onSelectTrade(null);
+      onSelectPowerNode(null);
+      onSelectPowerCountry(hit.country.iso3);
     }
   };
 
