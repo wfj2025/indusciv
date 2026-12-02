@@ -7,7 +7,7 @@ etl-cached:
 	python3 etl/run_pipeline.py --skip-fetch
 
 dev:
-	cd web && npm run dev -- --host 0.0.0.0 --port 5173
+	cd web && npm run dev -- --host 0.0.0.0 --port 5188
 
 build:
 	cd web && npm run build
