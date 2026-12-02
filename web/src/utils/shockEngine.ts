@@ -102,6 +102,48 @@ export const CHAIN_ELASTICITY: Record<
     note_zh: '极低短期替代：先进晶圆与EUV存在硬缺口',
     note_en: 'Rigid bottleneck: sub-5nm fabs cannot be replaced fast',
   },
+  chemicals_petro: {
+    sigma: 2.2,
+    replaceability: 0.65,
+    passThrough: 0.54,
+    note_zh: '能源原料约束：中东/美国页岩气与亚洲炼化互为缓冲',
+    note_en: 'Feedstock-bound: Gulf/US shale & Asian crackers buffer supply',
+  },
+  machinery_robotics: {
+    sigma: 1.7,
+    replaceability: 0.48,
+    passThrough: 0.66,
+    note_zh: '精密装备壁垒：德日瑞高端数控与机器人认证周期长',
+    note_en: 'Precision moat: DEU/JPN/CHE CNC & robotics take years to qualify',
+  },
+  aerospace_defense: {
+    sigma: 1.2,
+    replaceability: 0.28,
+    passThrough: 0.84,
+    note_zh: '双寡头适航壁垒：航发与复材供应链极难短期替代',
+    note_en: 'Certification moat: aero-engine & airframe tiers highly rigid',
+  },
+  pharma_biotech: {
+    sigma: 1.5,
+    replaceability: 0.42,
+    passThrough: 0.75,
+    note_zh: '法规与原料药壁垒：FDA/EMA合规与原料药产能集中度高',
+    note_en: 'Regulatory moat: API & CDMO sites face strict GMP transfer timelines',
+  },
+  food_agri: {
+    sigma: 2.8,
+    replaceability: 0.78,
+    passThrough: 0.42,
+    note_zh: '较高替代：南美/北美/大洋洲产区跨季节互补性强',
+    note_en: 'High substitutability: Americas & Oceania harvest zones rebalance',
+  },
+  minerals_metals: {
+    sigma: 1.4,
+    replaceability: 0.36,
+    passThrough: 0.78,
+    note_zh: '资源刚性约束：铜锂镍钴稀土矿山与冶炼建设周期长达 5–8 年',
+    note_en: 'Resource-bound: mines & refineries require 5–8 year lead times',
+  },
 };
 
 export const SHOCK_PRESETS: ShockPreset[] = [

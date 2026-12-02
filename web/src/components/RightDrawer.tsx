@@ -11,6 +11,7 @@ import {
 import {
   DISTRICT_LABELS,
   DRIVER_META,
+  FLOW_TYPE_META,
   FUEL_LABELS,
   LIFECYCLE_LABELS,
   POWER_FILTER_META,
@@ -1205,6 +1206,26 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
             <p className="drawer-subtitle">
               {pickText(lang, selectedHub.tagline_zh, selectedHub.tagline_en)}
             </p>
+            {selectedHub.founded_year != null && (
+              <div
+                style={{
+                  marginTop: 5,
+                  fontSize: 11,
+                  color: '#d4b46a',
+                  lineHeight: 1.35,
+                }}
+              >
+                <span className="tabular" style={{ fontWeight: 600 }}>
+                  {pickText(lang, `始于 ${selectedHub.founded_year} 年`, `Est. ${selectedHub.founded_year}`)}
+                </span>
+                {selectedHub.founded_event_zh && (
+                  <span style={{ color: '#9ba8b6' }}>
+                    {' · '}
+                    {pickText(lang, selectedHub.founded_event_zh, selectedHub.founded_event_en ?? '')}
+                  </span>
+                )}
+              </div>
+            )}
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
               <div className="state-badge" style={{ color: st.color, marginTop: 0 }}>
                 <span className="legend-dot" style={{ background: st.color }} />
@@ -1479,9 +1500,24 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
               {UI_TEXT.advisorTitle[lang]} · {ch ? pickText(lang, ch.name_zh, ch.name_en) : selectedArc.chain}
             </div>
             <h2 className="drawer-title">{pickText(lang, selectedArc.title_zh, selectedArc.title_en)}</h2>
-            <p className="drawer-subtitle tabular" style={{ color: '#e2b144' }}>
-              {selectedArc.year_span}
-            </p>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4, flexWrap: 'wrap' }}>
+              <span className="drawer-subtitle tabular" style={{ color: '#e2b144', margin: 0 }}>
+                {selectedArc.year_span}
+              </span>
+              {(() => {
+                const fm = FLOW_TYPE_META[selectedArc.flow_type ?? 'cost_offshoring'];
+                return (
+                  <span
+                    className="state-badge"
+                    style={{ color: fm.color, marginTop: 0, fontSize: 10.5, padding: '1px 7px' }}
+                    title={pickText(lang, fm.desc_zh, fm.desc_en)}
+                  >
+                    <span className="legend-dot" style={{ background: fm.color }} />
+                    <span>{pickText(lang, fm.zh, fm.en)}</span>
+                  </span>
+                );
+              })()}
+            </div>
           </div>
           <button className="icon-close-btn" onClick={onCloseSelection} aria-label="Close">
             <X size={15} />

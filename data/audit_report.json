@@ -1,6 +1,6 @@
 {
-  "generated_at_utc": "2026-12-02T06:47:18Z",
-  "pipeline_duration_sec": 3.13,
+  "generated_at_utc": "2026-12-02T07:59:06Z",
+  "pipeline_duration_sec": 2.81,
   "status": "PASS",
   "spatial_backbone": {
     "source": "Natural Earth 1:50m Admin-0 Countries",
@@ -97,7 +97,7 @@
       "url": "https://comtradeapi.un.org/public/v1/preview/C/A/HS",
       "filename": "un_comtrade_bilateral.json",
       "license": "UN Open Data",
-      "coverage": "Real bilateral exports across 18 core industrial economies for HS 61/62, 72, 87, 8517/8471, 8542 & 8507/8541"
+      "coverage": "Real bilateral exports across 18 core industrial economies covering all 12 HS industrial chains"
     },
     "unido_industrial_stats": {
       "name": "UNIDO Industrial Statistics — CIP & INDSTAT (via World Bank API)",
@@ -132,39 +132,57 @@
       "txtl_va_pct": 1658,
       "food_va_pct": 1653
     },
-    "un_comtrade_records": 5033,
-    "un_comtrade_corridors": 228
+    "un_comtrade_records": 11589,
+    "un_comtrade_corridors": 456
   },
   "atlas_coverage": {
     "eras": 5,
-    "chains": 6,
-    "industrial_hubs": 82,
+    "chains": 12,
+    "industrial_hubs": 168,
     "wonders": 20,
-    "migration_arcs": 53,
+    "migration_arcs": 114,
     "arcs_by_chain": {
-      "textiles": 10,
+      "textiles": 11,
       "steel_ship": 7,
-      "automotive": 11,
-      "electronics": 8,
-      "semiconductors": 10,
-      "cleantech_ai": 7
+      "automotive": 17,
+      "electronics": 9,
+      "semiconductors": 13,
+      "cleantech_ai": 9,
+      "chemicals_petro": 9,
+      "machinery_robotics": 8,
+      "aerospace_defense": 8,
+      "pharma_biotech": 8,
+      "food_agri": 6,
+      "minerals_metals": 9
     },
     "arcs_by_era": {
       "0": 2,
-      "1": 6,
-      "2": 10,
-      "3": 14,
-      "4": 21
+      "1": 13,
+      "2": 21,
+      "3": 29,
+      "4": 49
     },
     "maritime_chokepoints": 6,
-    "tracked_economies": 50,
-    "economies_with_worldbank_manf": 49,
+    "tracked_economies": 68,
+    "economies_with_worldbank_manf": 55,
     "economies_without_worldbank_manf": [
-      "TWN"
+      "BGR",
+      "COD",
+      "DZA",
+      "KEN",
+      "KHM",
+      "KWT",
+      "LKA",
+      "OMN",
+      "QAT",
+      "SRB",
+      "SVK",
+      "TWN",
+      "UZB"
     ],
     "comtrade_summary": {
-      "raw_records": 5033,
-      "corridors_published": 228,
+      "raw_records": 11589,
+      "corridors_published": 456,
       "economies_covered": 18,
       "chain_totals_2023_b": {
         "textiles": 195.9,
@@ -172,7 +190,13 @@
         "electronics": 468.5,
         "cleantech_ai": 169.8,
         "semiconductors": 617.1,
-        "automotive": 749.5
+        "automotive": 749.5,
+        "food_agri": 70.5,
+        "minerals_metals": 152.1,
+        "chemicals_petro": 485.7,
+        "pharma_biotech": 297.6,
+        "machinery_robotics": 1227.7,
+        "aerospace_defense": 134.0
       }
     }
   },

@@ -8,7 +8,20 @@ export type ChainId =
   | 'automotive'
   | 'electronics'
   | 'semiconductors'
-  | 'cleantech_ai';
+  | 'cleantech_ai'
+  | 'chemicals_petro'
+  | 'machinery_robotics'
+  | 'aerospace_defense'
+  | 'pharma_biotech'
+  | 'food_agri'
+  | 'minerals_metals';
+
+export type FlowType =
+  | 'cost_offshoring'
+  | 'outbound_expansion'
+  | 'nearshoring'
+  | 'reshoring'
+  | 'resource_upstream';
 
 export type LensId =
   | 'overview'
@@ -102,6 +115,9 @@ export interface IndustrialHub {
   x: number;
   y: number;
   hex_idx: number;
+  founded_year?: number;
+  founded_event_zh?: string;
+  founded_event_en?: string;
   tagline_en: string;
   tagline_zh: string;
   districts: string[];
@@ -119,6 +135,7 @@ export interface MigrationArc {
   year_span: string;
   year_start?: number;
   year_end?: number;
+  flow_type?: FlowType;
   from: string;
   to: string;
   weight: number;

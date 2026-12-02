@@ -1,4 +1,4 @@
-import type { Lang, LifecycleState } from '../types/atlas';
+import type { FlowType, Lang, LifecycleState } from '../types/atlas';
 
 export const UI_TEXT = {
   brandTitle: { zh: 'INDUSCIV', en: 'INDUSCIV' },
@@ -13,7 +13,7 @@ export const UI_TEXT = {
   explorerBtn: { zh: '数据探索器', en: 'Explorer' },
   auditBtn: { zh: '数据溯源', en: 'Provenance' },
   lensesHeader: { zh: '战略镜头', en: 'Strategic Lenses' },
-  chainsHeader: { zh: '六大产业迁徙链', en: 'Six Industrial Chains' },
+  chainsHeader: { zh: '十二大全球产业链', en: '12 Global Industrial Chains' },
   lensOverview: { zh: '工业文明总览', en: 'Industrial Civilization' },
   lensOverviewDesc: {
     zh: 'Natural Earth 1:50m 矢量底图、产业带热力与全部迁徙航线',
@@ -38,7 +38,7 @@ export const UI_TEXT = {
   },
   tradeDossier: { zh: 'UN Comtrade 真实贸易走廊', en: 'UN Comtrade Trade Corridor' },
   tradeYearLabel: { zh: '贸易年份', en: 'Trade Year' },
-  tradeChainAll: { zh: '全部6大HS产业', en: 'All 6 HS Chains' },
+  tradeChainAll: { zh: '全部12大HS产业', en: 'All 12 HS Chains' },
   tradeMirrorNote: {
     zh: '注：部分非直报地区（如台湾/孟加拉）采用主要贸易伙伴官方镜像进口数据（Mirror Import）补齐。',
     en: 'Note: Non-reporting territories (e.g. TWN/BGD) use official partner Mirror Import data.',
@@ -243,6 +243,47 @@ export const UNIDO_SECTOR_META = [
   { key: 'food', zh: '食品饮料烟草', en: 'Food & Beverages', color: '#e2b144' },
   { key: 'other', zh: '其他制造', en: 'Other Mfg.', color: '#4c5b6b' },
 ] as const;
+
+export const FLOW_TYPE_META: Record<
+  FlowType,
+  { zh: string; en: string; color: string; desc_zh: string; desc_en: string }
+> = {
+  cost_offshoring: {
+    zh: '成本梯度外迁',
+    en: 'Cost Offshoring',
+    color: '#d4a84f',
+    desc_zh: '由要素成本与规模效应驱动的跨国梯度转移',
+    desc_en: 'Cross-border cost & scale-driven migration',
+  },
+  outbound_expansion: {
+    zh: '产能反向出海',
+    en: 'Outbound Expansion',
+    color: '#34d399',
+    desc_zh: '本土强势产业主动赴海外建厂与全球化布局',
+    desc_en: 'Active global factory expansion by leading industrial powers',
+  },
+  nearshoring: {
+    zh: '近岸与友岸重构',
+    en: 'Nearshoring',
+    color: '#60a5fa',
+    desc_zh: '面向欧美大市场的邻近自贸区（墨/东欧/北非等）集聚',
+    desc_en: 'Regional FTA clustering close to US/EU end-markets',
+  },
+  reshoring: {
+    zh: '技术/安全回流',
+    en: 'Strategic Reshoring',
+    color: '#c084fc',
+    desc_zh: '产业政策与地缘安全驱动的关键产能逆向回流（如芯片/医药）',
+    desc_en: 'Policy & security-driven strategic reshoring (e.g. chips/biopharma)',
+  },
+  resource_upstream: {
+    zh: '资源锁定与产地冶炼',
+    en: 'Resource Upstream',
+    color: '#f59e0b',
+    desc_zh: '围绕关键矿产、低价油气与大宗农产的产地精炼与动脉',
+    desc_en: 'Feedstock, critical-mineral & agro-industrial upstream corridors',
+  },
+};
 
 export function pickText(lang: Lang, zh: string, en: string): string {
   return lang === 'zh' ? zh : en;

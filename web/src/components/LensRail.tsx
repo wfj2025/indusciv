@@ -271,7 +271,14 @@ export const LensRail: React.FC<LensRailProps> = ({
       )}
 
       <div className="rail-section-title">{UI_TEXT.chainsHeader[lang]}</div>
-      <div className="lens-list">
+      <div
+        className="lens-list"
+        style={{
+          display: 'grid',
+          gridTemplateColumns: '1fr 1fr',
+          gap: 4,
+        }}
+      >
         {atlas.chains.map((chain) => {
           const lid: LensId = `chain:${chain.id}`;
           const cnt = arcCountForChain(chain.id);
@@ -280,11 +287,17 @@ export const LensRail: React.FC<LensRailProps> = ({
               key={chain.id}
               id={`lens-btn-${chain.id}`}
               className={`lens-btn ${lens === lid ? 'active' : ''}`}
+              style={{ padding: '5px 7px', fontSize: 11.5, gap: 5 }}
+              title={pickText(lang, chain.name_zh, chain.name_en)}
               onClick={() => onSelectLens(lid)}
             >
-              <span className="lens-swatch" style={{ background: chain.color }} />
-              <span>{pickText(lang, chain.name_zh, chain.name_en)}</span>
-              <span className="lens-count tabular">{cnt}</span>
+              <span className="lens-swatch" style={{ background: chain.color, flexShrink: 0 }} />
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {pickText(lang, chain.short_zh, chain.short_en)}
+              </span>
+              <span className="lens-count tabular" style={{ marginLeft: 'auto', fontSize: 10 }}>
+                {cnt}
+              </span>
             </button>
           );
         })}

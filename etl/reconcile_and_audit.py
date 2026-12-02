@@ -12,6 +12,18 @@ from typing import Any
 from build_vectormap import build_vector_map, latlon_to_world
 from config import CHAINS, DATA_DIR, ERAS, PUBLIC_SOURCES, RAW_DIR, WEB_PUBLIC_DATA_DIR
 from curated_industrial_atlas import INDUSTRIAL_HUBS, MARITIME_CHOKEPOINTS, MARITIME_ROUTES, MIGRATION_ARCS
+from industrial_expansion import (
+    EXISTING_HUB_FOUNDING,
+    EXISTING_HUB_NEW_CHAINS,
+    EXTRA_INDUSTRIAL_HUBS,
+    EXTRA_MIGRATION_ARCS,
+)
+from industrial_expansion_part2 import (
+    ARC_FLOW_TYPE_OVERRIDES,
+    EXISTING_HUB_CHAINS_PART2,
+    EXTRA_INDUSTRIAL_HUBS_PART2,
+    EXTRA_MIGRATION_ARCS_PART2,
+)
 
 # Bilingual country names for top tracked economies in Explorer, Hover Telemetry & City View
 COUNTRY_NAMES: dict[str, tuple[str, str]] = {
@@ -23,8 +35,14 @@ COUNTRY_NAMES: dict[str, tuple[str, str]] = {
     "NLD": ("Netherlands", "荷兰"),
     "ITA": ("Italy", "意大利"),
     "ESP": ("Spain", "西班牙"),
+    "PRT": ("Portugal", "葡萄牙"),
+    "DNK": ("Denmark", "丹麦"),
+    "GRC": ("Greece", "希腊"),
     "POL": ("Poland", "波兰"),
     "CZE": ("Czechia", "捷克"),
+    "SVK": ("Slovakia", "斯洛伐克"),
+    "SRB": ("Serbia", "塞尔维亚"),
+    "BGR": ("Bulgaria", "保加利亚"),
     "SWE": ("Sweden", "瑞典"),
     "CHE": ("Switzerland", "瑞士"),
     "AUT": ("Austria", "奥地利"),
@@ -43,28 +61,40 @@ COUNTRY_NAMES: dict[str, tuple[str, str]] = {
     "MYS": ("Malaysia", "马来西亚"),
     "THA": ("Thailand", "泰国"),
     "VNM": ("Vietnam", "越南"),
+    "KHM": ("Cambodia", "柬埔寨"),
     "IDN": ("Indonesia", "印度尼西亚"),
     "PHL": ("Philippines", "菲律宾"),
     "IND": ("India", "印度"),
     "BGD": ("Bangladesh", "孟加拉国"),
     "PAK": ("Pakistan", "巴基斯坦"),
+    "LKA": ("Sri Lanka", "斯里兰卡"),
     "AUS": ("Australia", "澳大利亚"),
+    "NZL": ("New Zealand", "新西兰"),
     "CAN": ("Canada", "加拿大"),
     "MEX": ("Mexico", "墨西哥"),
     "BRA": ("Brazil", "巴西"),
     "ARG": ("Argentina", "阿根廷"),
     "CHL": ("Chile", "智利"),
+    "COL": ("Colombia", "哥伦比亚"),
+    "PER": ("Peru", "秘鲁"),
     "ZAF": ("South Africa", "南非"),
     "EGY": ("Egypt", "埃及"),
     "MAR": ("Morocco", "摩洛哥"),
+    "DZA": ("Algeria", "阿尔及利亚"),
     "NGA": ("Nigeria", "尼日利亚"),
+    "KEN": ("Kenya", "肯尼亚"),
+    "COD": ("DR Congo", "刚果（金）"),
     "SAU": ("Saudi Arabia", "沙特阿拉伯"),
     "ARE": ("UAE", "阿联酋"),
+    "QAT": ("Qatar", "卡塔尔"),
+    "OMN": ("Oman", "阿曼"),
+    "KWT": ("Kuwait", "科威特"),
     "ISR": ("Israel", "以色列"),
     "ETH": ("Ethiopia", "埃塞俄比亚"),
     "HUN": ("Hungary", "匈牙利"),
     "ROU": ("Romania", "罗马尼亚"),
     "KAZ": ("Kazakhstan", "哈萨克斯坦"),
+    "UZB": ("Uzbekistan", "乌兹别克斯坦"),
 }
 
 TIMELINE_YEARS = [1820, 1870, 1913, 1950, 1970, 1980, 1990, 2000, 2004, 2007, 2010, 2013, 2016, 2019, 2022]
@@ -274,6 +304,12 @@ def build_comtrade_payload(
         "electronics": {"code": "HS 8517+8471", "zh": "智能手机、通信与计算机/AI服务器", "en": "Phones, Telecom & Computers/Servers"},
         "semiconductors": {"code": "HS 8542", "zh": "集成电路与芯片", "en": "Electronic Integrated Circuits"},
         "cleantech_ai": {"code": "HS 8507+8541", "zh": "锂离子动力电池与光伏组件", "en": "Li-ion Batteries & Solar PV"},
+        "chemicals_petro": {"code": "HS 29+39", "zh": "有机化工与合成树脂塑料", "en": "Organic Chemicals & Plastics"},
+        "machinery_robotics": {"code": "HS 84", "zh": "工业机械、机床与自动化设备", "en": "Industrial Machinery & Automation"},
+        "aerospace_defense": {"code": "HS 88", "zh": "航空航天器及核心部件", "en": "Aircraft, Spacecraft & Parts"},
+        "pharma_biotech": {"code": "HS 30+9018", "zh": "医药制剂与医疗外科器械", "en": "Pharmaceuticals & MedTech"},
+        "food_agri": {"code": "HS 04+15+21", "zh": "乳品、油脂与深加工食品", "en": "Dairy, Oils & Processed Food"},
+        "minerals_metals": {"code": "HS 26+74+76", "zh": "金属矿砂、精炼铜与原铝", "en": "Metal Ores, Copper & Aluminium"},
     }
 
     payload = {
@@ -548,17 +584,50 @@ def reconcile_all() -> dict[str, Any]:
 
     country_profiles, global_timeline = build_country_profiles(maddison, population, energy, wb, unido)
 
+    # Merge base hubs (enriched with historical founding dates & new chains) + expanded global hubs (Part 1 & Part 2)
+    merged_hubs: list[dict[str, Any]] = []
+    for base_hub in [*INDUSTRIAL_HUBS, *EXTRA_INDUSTRIAL_HUBS, *EXTRA_INDUSTRIAL_HUBS_PART2]:
+        h = dict(base_hub)
+        hid = h["id"]
+        if any(existing["id"] == hid for existing in merged_hubs):
+            continue
+        founding = EXISTING_HUB_FOUNDING.get(hid)
+        if founding and "founded_year" not in h:
+            h["founded_year"] = founding[0]
+            h["founded_event_zh"] = founding[1]
+            h["founded_event_en"] = founding[2]
+        extra_chains = list(EXISTING_HUB_NEW_CHAINS.get(hid, [])) + list(EXISTING_HUB_CHAINS_PART2.get(hid, []))
+        if extra_chains:
+            new_eras = []
+            for e_idx, es in enumerate(h["eras"]):
+                es_copy = dict(es)
+                chains_list = list(es_copy.get("chains", []))
+                if es_copy.get("state") != "dormant" and es_copy.get("power", 0) >= 22:
+                    for ch in extra_chains:
+                        if ch in ("pharma_biotech", "aerospace_defense") and e_idx < 2:
+                            continue
+                        if ch in ("chemicals_petro", "machinery_robotics", "food_agri", "minerals_metals") and e_idx < 1:
+                            continue
+                        if ch not in chains_list:
+                            chains_list.append(ch)
+                es_copy["chains"] = chains_list
+                new_eras.append(es_copy)
+            h["eras"] = new_eras
+        merged_hubs.append(h)
+
     # Enrich industrial hubs with exact vector world coordinates & yields
-    print("[Reconcile] Enriching industrial hubs & computing Civilization yields...")
+    print(f"[Reconcile] Enriching {len(merged_hubs)} industrial hubs & computing Civilization yields...")
     hub_by_id: dict[str, Any] = {}
     enriched_hubs: list[dict[str, Any]] = []
     hub_audit_warnings: list[str] = []
 
-    for hub in INDUSTRIAL_HUBS:
+    for hub in merged_hubs:
         wx, wy = latlon_to_world(hub["lat"], hub["lon"])
         c_prof = country_profiles.get(hub["iso3"])
         if c_prof is None:
             hub_audit_warnings.append(f"Hub {hub['id']} ISO3 {hub['iso3']} missing from country_profiles")
+        if "founded_year" not in hub:
+            hub_audit_warnings.append(f"Hub {hub['id']} missing founded_year")
 
         yields = compute_hub_yields(hub, c_prof)
         eh = {
@@ -641,8 +710,9 @@ def reconcile_all() -> dict[str, Any]:
     arcs_out = []
     chain_arc_counts: dict[str, int] = {c["id"]: 0 for c in CHAINS}
     era_arc_counts: dict[int, int] = {e["index"]: 0 for e in ERAS}
+    flow_type_counts: dict[str, int] = {}
 
-    for arc in MIGRATION_ARCS:
+    for arc in [*MIGRATION_ARCS, *EXTRA_MIGRATION_ARCS, *EXTRA_MIGRATION_ARCS_PART2]:
         if arc["from"] not in hub_by_id or arc["to"] not in hub_by_id:
             arc_errors.append(f"Arc {arc['id']} references unknown hub: {arc['from']} -> {arc['to']}")
             continue
@@ -651,7 +721,9 @@ def reconcile_all() -> dict[str, Any]:
         parts = [p.strip() for p in arc["year_span"].replace("-", "–").split("–")]
         ys = int(parts[0]) if parts and parts[0].isdigit() else ERAS[arc["era"]]["year_start"]
         ye = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else ERAS[arc["era"]]["year_end"]
-        arcs_out.append({**arc, "year_start": ys, "year_end": ye})
+        ftype = arc.get("flow_type") or ARC_FLOW_TYPE_OVERRIDES.get(arc["id"], "cost_offshoring")
+        flow_type_counts[ftype] = flow_type_counts.get(ftype, 0) + 1
+        arcs_out.append({**arc, "year_start": ys, "year_end": ye, "flow_type": ftype})
 
     comtrade_payload, comtrade_stats = build_comtrade_payload(
         RAW_DIR / "un_comtrade_bilateral.json",

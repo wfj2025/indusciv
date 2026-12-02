@@ -5,6 +5,7 @@ import {
   plantMatchesFuelFilter,
 } from '../data/loader';
 import {
+  FLOW_TYPE_META,
   FUEL_LABELS,
   LIFECYCLE_LABELS,
   POWER_FILTER_META,
@@ -112,6 +113,55 @@ function pointInRing(wx: number, wy: number, ring: [number, number][]): boolean 
     if (intersect) inside = !inside;
   }
   return inside;
+}
+
+const ERA_ANCHOR_YEARS = [1820, 1913, 1980, 2010, 2024];
+
+function getHubStateAtYear(hub: IndustrialHub, currentYear: number, eraIndex: number) {
+  const es = hub.eras[eraIndex] ?? hub.eras[hub.eras.length - 1];
+  const fy = hub.founded_year;
+  if (fy != null) {
+    if (currentYear < fy - 5) {
+      return { visible: false, isFounding: false, power: 0, state: 'dormant' as const, chains: [] as ChainId[] };
+    }
+    if (currentYear < fy) {
+      return { visible: true, isFounding: true, power: 16, state: 'emerging' as const, chains: es.chains };
+    }
+  }
+
+  // Smooth linear interpolation across era anchor years
+  let interpPower = es.power;
+  if (currentYear <= ERA_ANCHOR_YEARS[0]) {
+    interpPower = hub.eras[0].power;
+  } else if (currentYear >= ERA_ANCHOR_YEARS[ERA_ANCHOR_YEARS.length - 1]) {
+    interpPower = hub.eras[hub.eras.length - 1].power;
+  } else {
+    for (let i = 0; i < ERA_ANCHOR_YEARS.length - 1; i++) {
+      const y0 = ERA_ANCHOR_YEARS[i];
+      const y1 = ERA_ANCHOR_YEARS[i + 1];
+      if (currentYear >= y0 && currentYear <= y1) {
+        const t = (currentYear - y0) / (y1 - y0);
+        const p0 = hub.eras[i]?.power ?? es.power;
+        const p1 = hub.eras[i + 1]?.power ?? es.power;
+        interpPower = Math.round(p0 + (p1 - p0) * t);
+        break;
+      }
+    }
+  }
+
+  // Gentle 10-year ramp-up right after founding year so new hubs emerge organically
+  if (fy != null && currentYear >= fy && currentYear < fy + 10) {
+    const ramp = 0.45 + 0.55 * ((currentYear - fy) / 10);
+    interpPower = Math.max(18, Math.round(interpPower * ramp));
+  }
+
+  return {
+    visible: true,
+    isFounding: false,
+    power: Math.max(4, Math.min(100, interpPower)),
+    state: es.state,
+    chains: es.chains,
+  };
 }
 
 export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
@@ -437,25 +487,25 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
         ctx.save();
         ctx.clip(combinedLandPath);
         for (const hub of atlas.hubs) {
-          const es = hub.eras[eraIndex];
-          if (es.power < 30) continue;
-          if (activeChainId && !es.chains.includes(activeChainId as never)) continue;
-          if (lens === 'rust' && es.state !== 'rust' && es.state !== 'reborn') continue;
+          const hs = getHubStateAtYear(hub, currentYear, eraIndex);
+          if (!hs.visible || hs.isFounding || hs.power < 28) continue;
+          if (activeChainId && !hs.chains.includes(activeChainId as never)) continue;
+          if (lens === 'rust' && hs.state !== 'rust' && hs.state !== 'reborn') continue;
 
-          const rad = 0.022 + (es.power / 100) * 0.036;
+          const rad = 0.02 + (hs.power / 100) * 0.034;
           let colorRgb: [number, number, number] = [226, 177, 68];
-          let peakAlpha = 0.24 + (es.power / 100) * 0.28;
+          let peakAlpha = 0.22 + (hs.power / 100) * 0.26;
 
           if (lens === 'rust') {
-            colorRgb = es.state === 'rust' ? [217, 102, 54] : [59, 165, 122];
+            colorRgb = hs.state === 'rust' ? [217, 102, 54] : [59, 165, 122];
             peakAlpha = 0.45;
           } else if (activeChainRgb) {
             colorRgb = activeChainRgb;
             peakAlpha = 0.44;
-          } else if (es.state === 'rust') {
+          } else if (hs.state === 'rust') {
             colorRgb = [201, 93, 54];
             peakAlpha = 0.28;
-          } else if (es.power >= 84) {
+          } else if (hs.power >= 84) {
             colorRgb = [224, 96, 62];
             peakAlpha = 0.36;
           }
@@ -611,16 +661,35 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
         const isSelected = arc.id === selectedArcId;
         const isHovered = arc.id === hoveredArcRef.current;
         const isCurrentEra = arc.era === eraIndex;
+        const flowType = arc.flow_type ?? 'cost_offshoring';
 
         ctx.save();
         ctx.beginPath();
         ctx.moveTo(sx0, sy0);
         ctx.quadraticCurveTo(scx, scy, sx1, sy1);
 
+        // Soft secondary halo for outbound_expansion & reshoring to highlight late-stage multi-directional shifts
+        if (isCurrentEra && (flowType === 'outbound_expansion' || flowType === 'reshoring')) {
+          ctx.save();
+          ctx.strokeStyle = flowType === 'reshoring' ? '#c084fc' : '#34d399';
+          ctx.globalAlpha = isSelected || isHovered ? 0.42 : 0.22;
+          ctx.lineWidth = (isSelected ? 3.2 : 1.8) + 3.2;
+          ctx.stroke();
+          ctx.restore();
+        }
+
         ctx.strokeStyle = chainColor;
-        ctx.globalAlpha = isSelected || isHovered ? 0.98 : isCurrentEra ? 0.78 : 0.3;
-        ctx.lineWidth = isSelected ? 3.2 : isHovered ? 2.6 : isCurrentEra ? 1.55 + arc.weight * 0.9 : 1.1;
-        if (!isCurrentEra && !isSelected) ctx.setLineDash([4, 4]);
+        ctx.globalAlpha = isSelected || isHovered ? 0.98 : isCurrentEra ? 0.8 : 0.28;
+        ctx.lineWidth = isSelected ? 3.2 : isHovered ? 2.6 : isCurrentEra ? 1.55 + arc.weight * 0.85 : 1.1;
+        if (!isCurrentEra && !isSelected) {
+          ctx.setLineDash([4, 4]);
+        } else if (flowType === 'nearshoring') {
+          ctx.setLineDash([8, 4, 2, 4]);
+        } else if (flowType === 'reshoring') {
+          ctx.setLineDash([5, 3]);
+        } else if (flowType === 'resource_upstream') {
+          ctx.setLineDash([10, 4]);
+        }
         ctx.stroke();
 
         // Directional arrowhead
@@ -787,65 +856,91 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
         });
       }
 
-      // 8. Industrial Hub Beacons & Smart Collision-Free Labels
+      // 8. Industrial Hub Beacons & Smart Collision-Free Labels (strictly gated by founded_year)
       const activeFlowHubIds =
         !showLayout
           ? new Set<string>(drawnArcs.flatMap((a) => [a.from, a.to]))
           : null;
 
+      const hubPulse = 0.6 + 0.4 * Math.sin(nowMs * 0.006);
       const sortedHubs = [...atlas.hubs]
-        .filter((h) => !activeFlowHubIds || activeFlowHubIds.has(h.id) || h.id === selectedHubId || h.id === compareHubId)
+        .map((h) => ({ hub: h, hs: getHubStateAtYear(h, currentYear, eraIndex) }))
+        .filter(({ hub, hs }) => {
+          if (!hs.visible && hub.id !== selectedHubId && hub.id !== compareHubId) return false;
+          if (activeFlowHubIds && !activeFlowHubIds.has(hub.id) && hub.id !== selectedHubId && hub.id !== compareHubId) {
+            return false;
+          }
+          return true;
+        })
         .sort((a, b) => {
-          if (a.id === selectedHubId) return 1;
-          if (b.id === selectedHubId) return -1;
-          return a.eras[eraIndex].power - b.eras[eraIndex].power;
+          if (a.hub.id === selectedHubId) return 1;
+          if (b.hub.id === selectedHubId) return -1;
+          return a.hs.power - b.hs.power;
         });
 
       const placedLabels: [number, number, number, number][] = [];
 
-      for (const hub of sortedHubs) {
-        const es = hub.eras[eraIndex];
+      for (const { hub, hs } of sortedHubs) {
         const [sx, sy] = worldToScreen(hub.x, hub.y, w, h, cam);
         if (sx < -20 || sx > w + 20 || sy < -20 || sy > h + 20) continue;
 
         const isSelected = hub.id === selectedHubId;
         const isCompared = hub.id === compareHubId;
         const isHovered = hub.id === hoveredHubRef.current;
-        const chainMatch = !activeChainId || es.chains.includes(activeChainId as never);
-        const stateColor = LIFECYCLE_LABELS[es.state].color;
+        const chainMatch = !activeChainId || hs.chains.includes(activeChainId as never);
+        const stateColor = hs.isFounding ? '#e2b144' : LIFECYCLE_LABELS[hs.state].color;
 
-        const baseR = es.state === 'dormant' ? 2.4 : 3.4 + (es.power / 100) * 4.8;
+        const baseR = hs.isFounding
+          ? 3.2
+          : hs.state === 'dormant'
+            ? 2.2
+            : 3.1 + (hs.power / 100) * 4.7;
         const radius = isSelected || isCompared ? baseR + 2.2 : isHovered ? baseR + 1.4 : baseR;
 
         ctx.save();
-        ctx.globalAlpha = chainMatch || isSelected || isCompared ? (es.state === 'dormant' ? 0.3 : 0.96) : 0.22;
+        ctx.globalAlpha = chainMatch || isSelected || isCompared ? (hs.isFounding ? 0.85 * hubPulse : hs.state === 'dormant' ? 0.35 : 0.96) : 0.2;
 
-        if (isSelected || isCompared || (es.state === 'peak' && es.power >= 86 && chainMatch)) {
+        if (hs.isFounding) {
+          // Pulsing hollow gold founding ring during [founded_year - 5, founded_year)
           ctx.beginPath();
-          ctx.arc(sx, sy, radius + 4.4, 0, Math.PI * 2);
-          ctx.strokeStyle = isSelected ? '#edeae4' : isCompared ? '#38a3b8' : stateColor;
-          ctx.lineWidth = isSelected || isCompared ? 2.0 : 1.0;
-          ctx.globalAlpha = isSelected || isCompared ? 0.95 : 0.38;
+          ctx.arc(sx, sy, radius + 1.6, 0, Math.PI * 2);
+          ctx.strokeStyle = '#e2b144';
+          ctx.lineWidth = 1.6;
+          ctx.setLineDash([2.5, 2]);
           ctx.stroke();
-          ctx.globalAlpha = chainMatch || isSelected || isCompared ? 0.96 : 0.22;
+          ctx.setLineDash([]);
+          ctx.beginPath();
+          ctx.arc(sx, sy, 1.5, 0, Math.PI * 2);
+          ctx.fillStyle = '#e2b144';
+          ctx.fill();
+        } else {
+          if (isSelected || isCompared || (hs.state === 'peak' && hs.power >= 86 && chainMatch)) {
+            ctx.beginPath();
+            ctx.arc(sx, sy, radius + 4.4, 0, Math.PI * 2);
+            ctx.strokeStyle = isSelected ? '#edeae4' : isCompared ? '#38a3b8' : stateColor;
+            ctx.lineWidth = isSelected || isCompared ? 2.0 : 1.0;
+            ctx.globalAlpha = isSelected || isCompared ? 0.95 : 0.38;
+            ctx.stroke();
+            ctx.globalAlpha = chainMatch || isSelected || isCompared ? 0.96 : 0.2;
+          }
+
+          ctx.beginPath();
+          ctx.arc(sx, sy, radius, 0, Math.PI * 2);
+          ctx.fillStyle = '#0c1219';
+          ctx.fill();
+          ctx.lineWidth = hs.state === 'rust' ? 2.0 : 1.75;
+          ctx.strokeStyle = isSelected ? '#ffffff' : isCompared ? '#38a3b8' : stateColor;
+          if (hs.state === 'rust') ctx.setLineDash([2.5, 2]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.beginPath();
+          ctx.arc(sx, sy, Math.max(1.5, radius * 0.45), 0, Math.PI * 2);
+          ctx.fillStyle = isSelected ? '#e3120b' : isCompared ? '#38a3b8' : stateColor;
+          ctx.fill();
         }
 
-        ctx.beginPath();
-        ctx.arc(sx, sy, radius, 0, Math.PI * 2);
-        ctx.fillStyle = '#0c1219';
-        ctx.fill();
-        ctx.lineWidth = es.state === 'rust' ? 2.0 : 1.75;
-        ctx.strokeStyle = isSelected ? '#ffffff' : isCompared ? '#38a3b8' : stateColor;
-        if (es.state === 'rust') ctx.setLineDash([2.5, 2]);
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        ctx.beginPath();
-        ctx.arc(sx, sy, Math.max(1.5, radius * 0.45), 0, Math.PI * 2);
-        ctx.fillStyle = isSelected ? '#e3120b' : isCompared ? '#38a3b8' : stateColor;
-        ctx.fill();
-
-        if (hub.wonder && hub.wonder.era <= eraIndex && chainMatch) {
+        if (hub.wonder && hub.wonder.era <= eraIndex && !hs.isFounding && chainMatch) {
           const wy = sy - radius - 5.5;
           ctx.fillStyle = '#e2b144';
           ctx.beginPath();
@@ -861,10 +956,11 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
           isSelected ||
           isCompared ||
           isHovered ||
-          (chainMatch &&
-            ((cam.zoom < 1500 && es.power >= 78) ||
-              (cam.zoom >= 1500 && cam.zoom < 2500 && es.power >= 52) ||
-              (cam.zoom >= 2500 && es.power >= 28)));
+          (!hs.isFounding &&
+            chainMatch &&
+            ((cam.zoom < 1500 && hs.power >= 80) ||
+              (cam.zoom >= 1500 && cam.zoom < 2500 && hs.power >= 58) ||
+              (cam.zoom >= 2500 && hs.power >= 32)));
 
         if (shouldLabel) {
           const label = pickText(lang, hub.name_zh, hub.name_en).split('（')[0].split(' (')[0];
@@ -930,10 +1026,12 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     const h = window.innerHeight;
     const cam = camRef.current;
 
-    // 1. Industrial hubs
+    // 1. Visible industrial hubs (strictly gated by founded_year)
     let bestHub: IndustrialHub | null = null;
     let bestHubDist = 15;
     for (const hub of atlas.hubs) {
+      const hs = getHubStateAtYear(hub, currentYear, eraIndex);
+      if (!hs.visible && hub.id !== selectedHubId && hub.id !== compareHubId) continue;
       const [hx, hy] = worldToScreen(hub.x, hub.y, w, h, cam);
       const d = Math.hypot(hx - sx, hy - sy);
       if (d < bestHubDist) {
@@ -1176,26 +1274,38 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
       });
     } else if (hit.type === 'hub') {
       const h = hit.hub;
-      const es = h.eras[eraIndex];
-      const st = LIFECYCLE_LABELS[es.state];
+      const hs = getHubStateAtYear(h, currentYear, eraIndex);
+      const st = LIFECYCLE_LABELS[hs.state];
+      const foundedLine =
+        h.founded_year != null
+          ? `${pickText(lang, `始于 ${h.founded_year}年`, `Est. ${h.founded_year}`)}${
+              h.founded_event_zh ? ` · ${pickText(lang, h.founded_event_zh, h.founded_event_en ?? '')}` : ''
+            }`
+          : null;
+      const lines = [pickText(lang, h.tagline_zh, h.tagline_en)];
+      if (foundedLine) lines.push(foundedLine);
+      lines.push(
+        hs.isFounding
+          ? pickText(lang, `${currentYear} 状态：筹建/破土期`, `${currentYear} Status: Founding / Construction`)
+          : `${pickText(lang, st.zh, st.en)} · ${currentYear} ${pickText(lang, '工业指数', 'Power')} ${hs.power}/100`
+      );
       setHoverInfo({
         screenX: e.clientX,
         screenY: e.clientY,
         title: pickText(lang, h.name_zh, h.name_en),
-        lines: [
-          pickText(lang, h.tagline_zh, h.tagline_en),
-          `${pickText(lang, st.zh, st.en)} · ${pickText(lang, '工业指数', 'Power')} ${es.power}/100`,
-        ],
+        lines,
       });
     } else if (hit.type === 'arc') {
       const a = hit.arc;
       const ch = chainMap.get(a.chain);
+      const fm = FLOW_TYPE_META[a.flow_type ?? 'cost_offshoring'];
       setHoverInfo({
         screenX: e.clientX,
         screenY: e.clientY,
         title: pickText(lang, a.title_zh, a.title_en),
         lines: [
           `${ch ? pickText(lang, ch.name_zh, ch.name_en) : a.chain} · ${a.year_span}`,
+          `${pickText(lang, '流动模式', 'Flow Mode')}: ${pickText(lang, fm.zh, fm.en)}`,
           pickText(lang, '点击查看迁徙四维驱动拆解', 'Click for 4-factor driver analysis'),
         ],
       });

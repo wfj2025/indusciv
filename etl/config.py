@@ -209,6 +209,66 @@ CHAINS = [
         "summary_en": "The twin frontiers of the 2020s: gigafactories for batteries & solar alongside gigawatt-scale AI compute corridors.",
         "summary_zh": "21世纪新双核：动力电池与光伏超级工厂，叠加吉瓦级 AI 算力与电力走廊。",
     },
+    {
+        "id": "chemicals_petro",
+        "name_en": "Chemicals, Petrochem & Materials",
+        "name_zh": "化工、石化与新材料",
+        "short_en": "Chem/Mat",
+        "short_zh": "化工材料",
+        "color": "#c98a3b",  # Warm refinery amber
+        "summary_en": "From German coal-tar dyes & Swiss chemistry to US Gulf Coast refining, Middle East mega-crackers, and China's chemical-materials scale.",
+        "summary_zh": "从德瑞煤焦油有机化工起步，经美国墨西哥湾炼化走廊，向中东油气基地与中国沿海超级化工园扩张。",
+    },
+    {
+        "id": "machinery_robotics",
+        "name_en": "Precision Machinery & Robotics",
+        "name_zh": "精密机床与工业机器人",
+        "short_en": "Robotics",
+        "short_zh": "机床机电",
+        "color": "#7b9ec9",  # Precision steel slate
+        "summary_en": "The 'mother machines' of industry: German Mittelstand & Swiss tooling, Japanese robotics, and China's automation surge.",
+        "summary_zh": "“工业母机”与自动化核心：德瑞精密机床、日本工业机器人与伺服系统，以及中国智造装备集群崛起。",
+    },
+    {
+        "id": "aerospace_defense",
+        "name_en": "Aerospace & Aviation",
+        "name_zh": "航空航天与高端装备",
+        "short_en": "Aerospace",
+        "short_zh": "航空航天",
+        "color": "#9bb3cc",  # Aero titanium silver-blue
+        "summary_en": "The apex of systems integration: Seattle & Southern California, Toulouse's Airbus valley, Montreal, São José dos Campos, and China's COMAC.",
+        "summary_zh": "现代系统工程巅峰：西雅图波音与图卢兹空客双雄，延伸至蒙特利尔、巴西航空谷及上海/西安大飞机产业链。",
+    },
+    {
+        "id": "pharma_biotech",
+        "name_en": "Pharma, Biotech & MedTech",
+        "name_zh": "生物医药与医疗器械",
+        "short_en": "Biotech",
+        "short_zh": "生物医药",
+        "color": "#4fb89a",  # Bio-mint teal
+        "summary_en": "From Basel & Boston/New Jersey R&D strongholds to Ireland's biologics hubs, India's generic API powerhouse, and China's CXO clusters.",
+        "summary_zh": "从巴塞尔与波士顿/新泽西原研高地，向爱尔兰生物制剂基地、印度原料药与仿制药中心及中国长三角 CXO 扩散。",
+    },
+    {
+        "id": "food_agri",
+        "name_en": "Food Processing & Agribusiness",
+        "name_zh": "食品加工与现代农工",
+        "short_en": "AgriFood",
+        "short_zh": "食品农工",
+        "color": "#b8a04b",  # Harvest ochre gold
+        "summary_en": "Industrialization of the food chain: from Chicago meatpacking & Rotterdam ports to Brazil/Argentina soy-protein hubs, New Zealand dairy, and Asian cold-chain clusters.",
+        "summary_zh": "农业工业化与全球冷链：从芝加哥肉联厂与荷兰食品谷，延展至巴西/阿根廷粮油肉类、新西兰乳业与东南亚精深加工基地。",
+    },
+    {
+        "id": "minerals_metals",
+        "name_en": "Critical Minerals & Non-Ferrous",
+        "name_zh": "关键矿产与有色冶炼",
+        "short_en": "Minerals",
+        "short_zh": "关键矿产",
+        "color": "#c97a40",  # Copper-ore terracotta
+        "summary_en": "The resource backbone of electrification: Chilean & Peruvian copper/lithium, Australian iron & spodumene, Indonesian nickel smelting, DRC cobalt, and China's rare-earth refining.",
+        "summary_zh": "电气化时代的矿业底座：智利/秘鲁铜锂、澳大利亚铁矿与锂辉石、印尼红土镍矿本土冶炼、刚果（金）钴铜及中国稀土精炼。",
+    },
 ]
 
 # Public dataset registry for automated download & provenance reporting
@@ -267,7 +327,7 @@ PUBLIC_SOURCES = {
         "url": "https://comtradeapi.un.org/public/v1/preview/C/A/HS",
         "filename": "un_comtrade_bilateral.json",
         "license": "UN Open Data",
-        "coverage": "Real bilateral exports across 18 core industrial economies for HS 61/62, 72, 87, 8517/8471, 8542 & 8507/8541",
+        "coverage": "Real bilateral exports across 18 core industrial economies covering all 12 HS industrial chains",
     },
     "unido_industrial_stats": {
         "name": "UNIDO Industrial Statistics — CIP & INDSTAT (via World Bank API)",
@@ -285,14 +345,15 @@ HEX_GRID_COLS = 188
 HEX_LAT_MIN = -56.0  # Exclude Antarctica to maximize inhabited industrial landmass visibility
 HEX_LAT_MAX = 74.0
 
-# Major countries tracked in World Bank batching (top 55 industrial & emerging economies covering >96% of global manufacturing)
+# Major countries tracked in World Bank batching (~69 industrial & emerging economies covering >98% of global manufacturing)
 WB_COUNTRIES = [
     "GBR", "USA", "DEU", "FRA", "BEL", "NLD", "ITA", "ESP", "POL", "CZE",
     "SWE", "CHE", "AUT", "FIN", "NOR", "RUS", "UKR", "TUR", "JPN", "KOR",
     "CHN", "HKG", "SGP", "MYS", "THA", "VNM", "IDN", "PHL", "IND", "BGD",
     "PAK", "AUS", "NZL", "CAN", "MEX", "BRA", "ARG", "CHL", "COL", "ZAF",
     "EGY", "MAR", "NGA", "SAU", "ARE", "ISR", "IRL", "HUN", "ROU", "PRT",
-    "DNK", "GRC", "KAZ", "PER", "ETH",
+    "DNK", "GRC", "KAZ", "PER", "ETH", "LKA", "QAT", "DZA", "KEN", "COD",
+    "SRB", "SVK", "BGR", "UZB", "OMN", "KWT", "JOR", "GHA", "AGO",
 ]
 
 WB_INDICATORS = {
