@@ -21,6 +21,21 @@ export type LensId =
   | 'maritime'
   | `chain:${ChainId}`;
 
+export type PowerFuelFilter =
+  | 'all'
+  | 'thermal'
+  | 'coal'
+  | 'gas'
+  | 'oil'
+  | 'hydro'
+  | 'nuclear'
+  | 'non_hydro'
+  | 'wind'
+  | 'solar'
+  | 'biomass'
+  | 'waste'
+  | 'geo_storage';
+
 export interface EraDef {
   id: string;
   index: number;
@@ -277,6 +292,8 @@ export interface PowerNode {
   plants: PowerPlantDetail[];
   first_year: number;
   timeline_mw: number[];
+  fuel_mw: Record<string, number>;
+  fuel_first_year: Record<string, number>;
 }
 
 export interface VectorMapMeta {

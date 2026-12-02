@@ -2,9 +2,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, ArrowLeft, ArrowRight, Compass, GitCompareArrows, Sparkles, X, Zap } from 'lucide-react';
 import {
   DEFAULT_POWER_TIMELINE_YEARS,
-  getNodeMwAtYear,
+  getNodeFuelView,
   getPlantLifecycleAtYear,
   loadClusterPlants,
+  plantMatchesFuelFilter,
   type PlantLifecycleStatus,
 } from '../data/loader';
 import {
@@ -12,6 +13,7 @@ import {
   DRIVER_META,
   FUEL_LABELS,
   LIFECYCLE_LABELS,
+  POWER_FILTER_META,
   UI_TEXT,
   UNIDO_SECTOR_META,
   YIELD_META,
@@ -29,6 +31,7 @@ import type {
   Lang,
   LensId,
   MigrationArc,
+  PowerFuelFilter,
   PowerNode,
   PowerPlantDetail,
 } from '../types/atlas';
@@ -52,6 +55,7 @@ interface CountryPowerDossierProps {
   iso3: string;
   powerNodes: PowerNode[];
   timelineYears: number[];
+  powerFuelFilter: PowerFuelFilter;
   currentYear: number;
   lang: Lang;
   onClose: () => void;
@@ -64,6 +68,7 @@ const CountryPowerDossier: React.FC<CountryPowerDossierProps> = ({
   iso3,
   powerNodes,
   timelineYears,
+  powerFuelFilter,
   currentYear,
   lang,
   onClose,
@@ -76,37 +81,40 @@ const CountryPowerDossier: React.FC<CountryPowerDossierProps> = ({
   useEffect(() => {
     setQuery('');
     setLimit(30);
-  }, [iso3]);
+  }, [iso3, powerFuelFilter]);
 
   const cProf = atlas.countries[iso3];
   const countryLabel = cProf ? `${pickText(lang, cProf.name_zh, cProf.name_en)} (${iso3})` : iso3;
+  const filterMeta = POWER_FILTER_META[powerFuelFilter] ?? POWER_FILTER_META.all;
 
   const countryNodes = useMemo(() => {
     return powerNodes
       .filter((n) => n.iso3 === iso3)
-      .sort((a, b) => b.mw - a.mw);
-  }, [powerNodes, iso3]);
+      .map((n) => ({ node: n, view: getNodeFuelView(n, powerFuelFilter, currentYear, timelineYears) }))
+      .filter((item) => item.view.totalMw > 0)
+      .sort((a, b) => b.view.totalMw - a.view.totalMw);
+  }, [powerNodes, iso3, powerFuelFilter, currentYear, timelineYears]);
 
   const filteredNodes = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return countryNodes;
-    return countryNodes.filter((n) =>
-      n.plants.some((p) => p.name.toLowerCase().includes(q) || (p.owner && p.owner.toLowerCase().includes(q)))
+    return countryNodes.filter(({ node }) =>
+      node.plants.some((p) => p.name.toLowerCase().includes(q) || (p.owner && p.owner.toLowerCase().includes(q)))
     );
   }, [countryNodes, query]);
 
-  const totalMw = countryNodes.reduce((s, n) => s + n.mw, 0);
-  const activeMw = countryNodes.reduce((s, n) => s + getNodeMwAtYear(n, currentYear, timelineYears), 0);
-  const totalPlants = countryNodes.reduce((s, n) => s + n.count, 0);
-  const activeNodesCnt = countryNodes.filter((n) => currentYear >= n.first_year - 3).length;
+  const totalMw = countryNodes.reduce((s, item) => s + item.view.totalMw, 0);
+  const activeMw = countryNodes.reduce((s, item) => s + (item.view.isBuilding ? 0 : item.view.activeMw), 0);
+  const totalPlants = countryNodes.reduce((s, item) => s + item.node.count, 0);
+  const activeNodesCnt = countryNodes.filter((item) => item.view.visible).length;
 
   return (
     <aside className="right-drawer" aria-label="National Power Grid Nodes">
       <div className="drawer-header">
         <div>
-          <div className="drawer-kicker" style={{ color: '#3ba57a', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+          <div className="drawer-kicker" style={{ color: filterMeta.color, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
             <Zap size={12} />
-            {pickText(lang, '国家电力节点总览', 'National Power Grid Overview')} · {currentYear}
+            {pickText(lang, '国家电力节点总览', 'National Power Grid Overview')} · {pickText(lang, filterMeta.zh, filterMeta.en)} · {currentYear}
           </div>
           <h2 className="drawer-title">{countryLabel}</h2>
           <p className="drawer-subtitle">
@@ -196,11 +204,13 @@ const CountryPowerDossier: React.FC<CountryPowerDossierProps> = ({
             )}
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-              {filteredNodes.slice(0, limit).map((nd, idx) => {
-                const topName = nd.plants[0]?.name ?? pickText(lang, '电厂集群', 'Power Cluster');
-                const ndActiveMw = getNodeMwAtYear(nd, currentYear, timelineYears);
-                const isBuilding = currentYear >= nd.first_year - 3 && currentYear < nd.first_year;
-                const isUnbuilt = currentYear < nd.first_year - 3;
+              {filteredNodes.slice(0, limit).map(({ node: nd, view }, idx) => {
+                const matchedTop =
+                  powerFuelFilter === 'all'
+                    ? nd.plants[0]
+                    : nd.plants.find((p) => plantMatchesFuelFilter(p.fuel, powerFuelFilter)) ?? nd.plants[0];
+                const topName = matchedTop?.name ?? pickText(lang, '电厂集群', 'Power Cluster');
+                const isUnbuilt = !view.visible;
                 const otherPct = Math.max(0, 100 - nd.clean_pct - nd.coal_pct);
                 return (
                   <button
@@ -217,17 +227,17 @@ const CountryPowerDossier: React.FC<CountryPowerDossierProps> = ({
                         {idx + 1}. {topName}
                         {nd.count > 1 ? ` ${pickText(lang, `等 ${nd.count} 座`, `+${nd.count - 1}`)}` : ''}
                       </span>
-                      <span className="tabular" style={{ color: '#e2b144', flexShrink: 0 }}>
-                        {formatCapacityMw(nd.mw)}
+                      <span className="tabular" style={{ color: filterMeta.color, flexShrink: 0 }}>
+                        {formatCapacityMw(view.totalMw)}
                       </span>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, color: '#9ba8b6', marginTop: 4 }}>
                       <span className="tabular">
                         {isUnbuilt
-                          ? pickText(lang, `${currentYear} 未建 (首批 ${nd.first_year})`, `Pre-${nd.first_year}`)
-                          : isBuilding
+                          ? pickText(lang, `${currentYear} 未建 (首批 ${view.firstYear})`, `Pre-${view.firstYear}`)
+                          : view.isBuilding
                             ? pickText(lang, `${currentYear} 建设中`, `${currentYear} Building`)
-                            : `${currentYear} ${pickText(lang, '在运', 'Active')} ${formatCapacityMw(ndActiveMw)}`}
+                            : `${currentYear} ${pickText(lang, '在运', 'Active')} ${formatCapacityMw(view.activeMw)}`}
                       </span>
                       <span className="tabular">
                         <span style={{ color: '#3ba57a' }}>{pickText(lang, '低碳', 'Clean')} {nd.clean_pct}%</span>
@@ -269,6 +279,7 @@ interface PowerClusterDossierProps {
   atlas: AtlasData;
   node: PowerNode;
   timelineYears: number[];
+  powerFuelFilter: PowerFuelFilter;
   currentYear: number;
   lang: Lang;
   onClose: () => void;
@@ -279,6 +290,7 @@ const PowerClusterDossier: React.FC<PowerClusterDossierProps> = ({
   atlas,
   node,
   timelineYears,
+  powerFuelFilter,
   currentYear,
   lang,
   onClose,
@@ -286,13 +298,17 @@ const PowerClusterDossier: React.FC<PowerClusterDossierProps> = ({
 }) => {
   const [fullPlants, setFullPlants] = useState<PowerPlantDetail[] | null>(null);
   const [loadingFull, setLoadingFull] = useState<boolean>(false);
-  const [fuelFilter, setFuelFilter] = useState<string>('all');
+  const [fuelFilter, setFuelFilter] = useState<PowerFuelFilter>(powerFuelFilter);
   const [statusFilter, setStatusFilter] = useState<'all' | PlantLifecycleStatus>('all');
   const [query, setQuery] = useState<string>('');
   const [visibleLimit, setVisibleLimit] = useState<number>(30);
 
   useEffect(() => {
-    setFuelFilter('all');
+    setFuelFilter(powerFuelFilter);
+  }, [powerFuelFilter]);
+
+  useEffect(() => {
+    setFuelFilter(powerFuelFilter);
     setStatusFilter('all');
     setQuery('');
     setVisibleLimit(30);
@@ -315,7 +331,7 @@ const PowerClusterDossier: React.FC<PowerClusterDossierProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [node]);
+  }, [node, powerFuelFilter]);
 
   const activePlants = fullPlants ?? node.plants;
 
@@ -338,7 +354,7 @@ const PowerClusterDossier: React.FC<PowerClusterDossierProps> = ({
   const filteredPlants = useMemo(() => {
     const q = query.trim().toLowerCase();
     return activePlants.filter((p) => {
-      if (fuelFilter !== 'all' && p.fuel !== fuelFilter) return false;
+      if (fuelFilter !== 'all' && !plantMatchesFuelFilter(p.fuel, fuelFilter)) return false;
       if (statusFilter !== 'all' && getPlantLifecycleAtYear(p, currentYear).status !== statusFilter) return false;
       if (!q) return true;
       return (
@@ -357,7 +373,8 @@ const PowerClusterDossier: React.FC<PowerClusterDossierProps> = ({
   const otherPct = Math.max(0, 100 - node.clean_pct - node.coal_pct);
   const showingAll = activePlants.length >= node.count;
   const displayed = filteredPlants.slice(0, visibleLimit);
-  const activeMw = getNodeMwAtYear(node, currentYear, timelineYears);
+  const nodeView = getNodeFuelView(node, fuelFilter, currentYear, timelineYears);
+  const activeMw = nodeView.activeMw;
 
   return (
     <aside className="right-drawer" aria-label="WRI Power Plant Cluster Dossier">
@@ -520,7 +537,7 @@ const PowerClusterDossier: React.FC<PowerClusterDossierProps> = ({
                       className={`btn-editorial ${fuelFilter === fk ? 'active' : ''}`}
                       style={{ height: 22, fontSize: 10.5, padding: '0 7px' }}
                       onClick={() => {
-                        setFuelFilter(fk);
+                        setFuelFilter(fk as PowerFuelFilter);
                         setVisibleLimit(30);
                       }}
                     >
@@ -670,6 +687,7 @@ interface RightDrawerProps {
   atlas: AtlasData;
   powerNodes: PowerNode[];
   powerTimelineYears?: number[];
+  powerFuelFilter: PowerFuelFilter;
   eraIndex: number;
   currentYear: number;
   lens: LensId;
@@ -710,6 +728,7 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
   atlas,
   powerNodes,
   powerTimelineYears,
+  powerFuelFilter,
   eraIndex,
   currentYear,
   lens,
@@ -767,6 +786,7 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
         atlas={atlas}
         node={selectedPowerNode}
         timelineYears={timelineYears}
+        powerFuelFilter={powerFuelFilter}
         currentYear={currentYear}
         lang={lang}
         onClose={onCloseSelection}
@@ -786,6 +806,7 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
         iso3={selectedPowerCountryIso}
         powerNodes={powerNodes}
         timelineYears={timelineYears}
+        powerFuelFilter={powerFuelFilter}
         currentYear={currentYear}
         lang={lang}
         onClose={onCloseSelection}

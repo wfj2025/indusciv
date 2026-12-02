@@ -1,6 +1,6 @@
 {
-  "generated_at_utc": "2026-12-02T06:16:07Z",
-  "pipeline_duration_sec": 3.14,
+  "generated_at_utc": "2026-12-02T06:47:18Z",
+  "pipeline_duration_sec": 3.13,
   "status": "PASS",
   "spatial_backbone": {
     "source": "Natural Earth 1:50m Admin-0 Countries",
@@ -22,10 +22,11 @@
       "oil",
       "nuclear",
       "hydro",
-      "solar",
       "wind",
+      "solar",
       "biomass",
-      "geothermal",
+      "waste",
+      "geo_storage",
       "other"
     ],
     "power_timeline_years": [

@@ -91,10 +91,11 @@ FUEL_TYPES = [
     "oil",
     "nuclear",
     "hydro",
-    "solar",
     "wind",
+    "solar",
     "biomass",
-    "geothermal",
+    "waste",
+    "geo_storage",
     "other",
 ]
 FUEL_TO_IDX = {f: i for i, f in enumerate(FUEL_TYPES)}
@@ -109,10 +110,11 @@ FUEL_LIFECYCLE: dict[str, tuple[int, int, int]] = {
     "oil": (2, 35, 1986),
     "nuclear": (6, 50, 1984),
     "hydro": (5, 80, 1978),
-    "solar": (1, 28, 2016),
     "wind": (2, 28, 2013),
+    "solar": (1, 28, 2016),
     "biomass": (2, 30, 2008),
-    "geothermal": (3, 40, 1996),
+    "waste": (2, 30, 2009),
+    "geo_storage": (3, 35, 2005),
     "other": (2, 35, 2002),
 }
 
@@ -138,16 +140,16 @@ def normalize_detailed_fuel(raw: str) -> tuple[str, int]:
         return "nuclear", FUEL_TO_IDX["nuclear"]
     if f == "hydro":
         return "hydro", FUEL_TO_IDX["hydro"]
-    if f == "solar":
-        return "renewable", FUEL_TO_IDX["solar"]
     if f == "wind":
         return "renewable", FUEL_TO_IDX["wind"]
+    if f == "solar":
+        return "renewable", FUEL_TO_IDX["solar"]
     if f == "biomass":
         return "renewable", FUEL_TO_IDX["biomass"]
-    if f == "geothermal":
-        return "renewable", FUEL_TO_IDX["geothermal"]
-    if f in ("wave and tidal", "storage"):
-        return "renewable", FUEL_TO_IDX["other"]
+    if f == "waste":
+        return "renewable", FUEL_TO_IDX["waste"]
+    if f in ("geothermal", "storage", "wave and tidal"):
+        return "renewable", FUEL_TO_IDX["geo_storage"]
     return "other", FUEL_TO_IDX["other"]
 
 
@@ -244,6 +246,8 @@ def build_vector_map() -> dict[str, Any]:
                         "clean": 0.0,
                         "cnt": 0,
                         "iso_mw": {},
+                        "fuel_mw": {},
+                        "fuel_first_yr": {},
                         "plants": [],
                     }
                     power_cells[key] = cell
@@ -278,6 +282,11 @@ def build_vector_map() -> dict[str, Any]:
                 if p_yr == 0:
                     p_yr = estimate_commissioning_year(p_name, fuel_name)
                     yr_est = 1
+
+                cell["fuel_mw"][fuel_idx] = cell["fuel_mw"].get(fuel_idx, 0.0) + cap
+                prev_fy = cell["fuel_first_yr"].get(fuel_idx)
+                if prev_fy is None or p_yr < prev_fy:
+                    cell["fuel_first_yr"][fuel_idx] = p_yr
 
                 p_gen = 0.0
                 for gcol in (
@@ -320,7 +329,8 @@ def build_vector_map() -> dict[str, Any]:
         return idx
 
     # Compact power node tuples for vectormap.json:
-    # [x*10000, y*10000, mw_int, clean_pct, coal_pct, count, iso3, top5_plants, first_yr, timeline_mw_10]
+    # [x*10000, y*10000, mw_int, clean_pct, coal_pct, count, iso3, top5_plants, first_yr, timeline_mw_10, fuel_stats]
+    # where fuel_stats = [[fuel_idx, mw_int, first_yr], ...]
     # Full plant list per node for lazy-loaded power_plants.json:
     # [[name, fuel_idx, mw_int, year, gen_gwh, lat, lon, owner, source_idx, yr_est], ...]
     power_nodes: list[list[Any]] = []
@@ -346,6 +356,11 @@ def build_vector_map() -> dict[str, Any]:
             active_sum = sum(p[0] for p in sorted_plants if p[3] <= ty)
             timeline_mw.append(int(round(active_sum)))
 
+        fuel_stats = [
+            [f_idx, max(1, int(round(f_mw))), cell["fuel_first_yr"][f_idx]]
+            for f_idx, f_mw in sorted(cell["fuel_mw"].items(), key=lambda kv: kv[1], reverse=True)
+        ]
+
         top_plants = [
             [p_name, fuel_idx, max(1, int(round(cap))), p_yr, p_gen, plat, plon, p_owner, p_source, yr_est]
             for cap, p_name, fuel_idx, p_yr, p_gen, plat, plon, p_owner, p_source, yr_est in sorted_plants[:5]
@@ -368,6 +383,7 @@ def build_vector_map() -> dict[str, Any]:
             top_plants,
             first_yr,
             timeline_mw,
+            fuel_stats,
         ])
         all_cluster_plants.append(full_plants)
 

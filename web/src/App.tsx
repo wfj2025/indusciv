@@ -14,7 +14,7 @@ import {
   type ShockConfig,
   type TargetImporter,
 } from './utils/shockEngine';
-import type { ChainId, ComtradeCorridor, IndustrialHub, Lang, LensId } from './types/atlas';
+import type { ChainId, ComtradeCorridor, IndustrialHub, Lang, LensId, PowerFuelFilter } from './types/atlas';
 
 const REGION_PRESETS: { id: keyof typeof UI_TEXT.regions; x: number; y: number; zoom: number }[] = [
   { id: 'global', x: 0.565, y: 0.225, zoom: 965 },
@@ -48,6 +48,7 @@ export const App: React.FC = () => {
 
   const [tradeYear, setTradeYear] = useState<2010 | 2023>(2023);
   const [tradeChainFilter, setTradeChainFilter] = useState<'all' | ChainId>('all');
+  const [powerFuelFilter, setPowerFuelFilter] = useState<PowerFuelFilter>('all');
   const [shockConfig, setShockConfig] = useState<ShockConfig>({
     presetId: SHOCK_PRESETS[0].id,
     ...SHOCK_PRESETS[0].config,
@@ -234,6 +235,7 @@ export const App: React.FC = () => {
           cumulativeTrails={cumulativeTrails}
           tradeYear={tradeYear}
           tradeChainFilter={tradeChainFilter}
+          powerFuelFilter={powerFuelFilter}
           onSelectLens={(nextLens) => {
             setLens(nextLens);
             if (nextLens !== 'energy') {
@@ -250,6 +252,7 @@ export const App: React.FC = () => {
           }}
           onChangeTradeYear={setTradeYear}
           onChangeTradeChain={setTradeChainFilter}
+          onChangePowerFuelFilter={setPowerFuelFilter}
         />
       )}
 
@@ -276,6 +279,7 @@ export const App: React.FC = () => {
         cumulativeTrails={cumulativeTrails}
         tradeYear={tradeYear}
         tradeChainFilter={tradeChainFilter}
+        powerFuelFilter={powerFuelFilter}
         shockResult={shockResult}
         selectedHubId={selectedHubId}
         compareHubId={compareHubId}
@@ -326,6 +330,7 @@ export const App: React.FC = () => {
           atlas={atlas}
           powerNodes={vectorMap.power_nodes}
           powerTimelineYears={vectorMap.meta.power_timeline_years}
+          powerFuelFilter={powerFuelFilter}
           eraIndex={eraIndex}
           currentYear={currentYear}
           lens={lens}

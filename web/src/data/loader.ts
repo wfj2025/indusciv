@@ -1,6 +1,7 @@
 import type {
   AtlasData,
   AuditReport,
+  PowerFuelFilter,
   PowerNode,
   PowerPlantDetail,
   VectorCountry,
@@ -14,10 +15,11 @@ const DEFAULT_FUEL_TYPES = [
   'oil',
   'nuclear',
   'hydro',
-  'solar',
   'wind',
+  'solar',
   'biomass',
-  'geothermal',
+  'waste',
+  'geo_storage',
   'other',
 ];
 
@@ -29,12 +31,35 @@ const FUEL_BUILD_LIFE: Record<string, [number, number]> = {
   oil: [2, 35],
   nuclear: [6, 50],
   hydro: [5, 80],
-  solar: [1, 28],
   wind: [2, 28],
+  solar: [1, 28],
   biomass: [2, 30],
-  geothermal: [3, 40],
+  waste: [2, 30],
+  geo_storage: [3, 35],
   other: [2, 35],
 };
+
+export const FUEL_FILTER_MEMBERS: Record<PowerFuelFilter, string[] | null> = {
+  all: null,
+  thermal: ['coal', 'gas', 'oil'],
+  coal: ['coal'],
+  gas: ['gas'],
+  oil: ['oil'],
+  hydro: ['hydro'],
+  nuclear: ['nuclear'],
+  non_hydro: ['wind', 'solar', 'biomass', 'waste', 'geo_storage'],
+  wind: ['wind'],
+  solar: ['solar'],
+  biomass: ['biomass'],
+  waste: ['waste'],
+  geo_storage: ['geo_storage'],
+};
+
+export function plantMatchesFuelFilter(fuel: string, filter: PowerFuelFilter): boolean {
+  const members = FUEL_FILTER_MEMBERS[filter];
+  if (!members) return true;
+  return members.includes(fuel);
+}
 
 export type PlantLifecycleStatus = 'planned' | 'building' | 'operating' | 'aging';
 
@@ -73,6 +98,63 @@ export function getNodeMwAtYear(
   return node.mw;
 }
 
+export interface NodeFuelView {
+  visible: boolean;
+  isBuilding: boolean;
+  activeMw: number;
+  totalMw: number;
+  firstYear: number;
+}
+
+export function getNodeFuelView(
+  node: PowerNode,
+  filter: PowerFuelFilter,
+  year: number,
+  timelineYears: number[] = DEFAULT_POWER_TIMELINE_YEARS
+): NodeFuelView {
+  if (filter === 'all') {
+    if (year < node.first_year - 3) {
+      return { visible: false, isBuilding: false, activeMw: 0, totalMw: node.mw, firstYear: node.first_year };
+    }
+    const isBuilding = year < node.first_year;
+    const activeMw = isBuilding ? Math.min(node.mw, 120) : getNodeMwAtYear(node, year, timelineYears);
+    return {
+      visible: isBuilding || activeMw > 0,
+      isBuilding,
+      activeMw,
+      totalMw: node.mw,
+      firstYear: node.first_year,
+    };
+  }
+
+  const members = FUEL_FILTER_MEMBERS[filter] ?? [];
+  let totalMw = 0;
+  let firstYear = 9999;
+  for (const f of members) {
+    const fMw = node.fuel_mw[f] ?? 0;
+    if (fMw > 0) {
+      totalMw += fMw;
+      const fy = node.fuel_first_year[f];
+      if (fy != null && fy < firstYear) firstYear = fy;
+    }
+  }
+  if (totalMw <= 0 || firstYear === 9999) {
+    return { visible: false, isBuilding: false, activeMw: 0, totalMw: 0, firstYear: 9999 };
+  }
+  if (year < firstYear - 3) {
+    return { visible: false, isBuilding: false, activeMw: 0, totalMw, firstYear };
+  }
+  const isBuilding = year < firstYear;
+  if (isBuilding) {
+    return { visible: true, isBuilding: true, activeMw: Math.min(totalMw, 120), totalMw, firstYear };
+  }
+  // Smooth ramp from firstYear -> 2021 capped by node's overall growth fraction
+  const span = Math.max(4, 2021 - firstYear);
+  const ramp = Math.min(1, 0.35 + 0.65 * ((year - firstYear) / span));
+  const activeMw = Math.max(1, Math.round(totalMw * ramp));
+  return { visible: true, isBuilding: false, activeMw, totalMw, firstYear };
+}
+
 type RawPlantTuple = [
   string,
   number,
@@ -86,6 +168,8 @@ type RawPlantTuple = [
   number?,
 ];
 
+type RawFuelStatTuple = [number, number, number];
+
 type RawPowerNodeTuple = [
   number,
   number,
@@ -97,6 +181,7 @@ type RawPowerNodeTuple = [
   RawPlantTuple[]?,
   number?,
   number[]?,
+  RawFuelStatTuple[]?,
 ];
 
 interface RawPowerPlantsArchive {
@@ -202,6 +287,15 @@ function decodeVectorMap(raw: RawVectorMapPayload): VectorMapData {
     const mw = n[2];
     const first_year = typeof n[8] === 'number' && n[8] > 0 ? n[8] : 1995;
     const timeline_mw = Array.isArray(n[9]) && n[9].length > 0 ? n[9] : DEFAULT_POWER_TIMELINE_YEARS.map(() => mw);
+    const fuel_mw: Record<string, number> = {};
+    const fuel_first_year: Record<string, number> = {};
+    const rawFuelStats = Array.isArray(n[10]) ? n[10] : [];
+    for (const fs of rawFuelStats) {
+      const fName = fuelTypes[fs[0]] ?? 'other';
+      fuel_mw[fName] = (fuel_mw[fName] ?? 0) + fs[1];
+      const prev = fuel_first_year[fName];
+      if (prev == null || fs[2] < prev) fuel_first_year[fName] = fs[2];
+    }
     return {
       id: idx,
       x: n[0] > 1.5 ? n[0] / scale : n[0],
@@ -214,6 +308,8 @@ function decodeVectorMap(raw: RawVectorMapPayload): VectorMapData {
       plants,
       first_year,
       timeline_mw,
+      fuel_mw,
+      fuel_first_year,
     };
   });
 

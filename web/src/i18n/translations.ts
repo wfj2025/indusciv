@@ -206,11 +206,29 @@ export const FUEL_LABELS: Record<string, { zh: string; en: string; color: string
   oil: { zh: '油电', en: 'Oil', color: '#c48148' },
   nuclear: { zh: '核电', en: 'Nuclear', color: '#e2b144' },
   hydro: { zh: '水电', en: 'Hydro', color: '#38a3b8' },
-  solar: { zh: '光伏', en: 'Solar', color: '#f0c451' },
   wind: { zh: '风电', en: 'Wind', color: '#3ba57a' },
+  solar: { zh: '光伏', en: 'Solar', color: '#f0c451' },
   biomass: { zh: '生物质', en: 'Biomass', color: '#7cc4a0' },
-  geothermal: { zh: '地热', en: 'Geothermal', color: '#d97742' },
+  waste: { zh: '垃圾发电', en: 'Waste', color: '#8fb868' },
+  geo_storage: { zh: '地热/储能', en: 'Geo/Storage', color: '#6ec4c4' },
+  geothermal: { zh: '地热', en: 'Geothermal', color: '#6ec4c4' },
   other: { zh: '其他', en: 'Other', color: '#8a99a8' },
+};
+
+export const POWER_FILTER_META: Record<string, { zh: string; en: string; color: string }> = {
+  all: { zh: '全部电源', en: 'All Power', color: '#edeae4' },
+  thermal: { zh: '火电', en: 'Thermal', color: '#e06c38' },
+  coal: { zh: '煤电', en: 'Coal', color: '#e06c38' },
+  gas: { zh: '气电', en: 'Gas', color: '#5b9bd5' },
+  oil: { zh: '油电/热电', en: 'Oil/Cogen', color: '#c48148' },
+  hydro: { zh: '水电', en: 'Hydro', color: '#38a3b8' },
+  nuclear: { zh: '核电', en: 'Nuclear', color: '#e2b144' },
+  non_hydro: { zh: '非水新能源', en: 'Non-Hydro', color: '#3ba57a' },
+  wind: { zh: '风电', en: 'Wind', color: '#3ba57a' },
+  solar: { zh: '光伏', en: 'Solar', color: '#f0c451' },
+  biomass: { zh: '生物质', en: 'Biomass', color: '#7cc4a0' },
+  waste: { zh: '垃圾发电', en: 'Waste', color: '#8fb868' },
+  geo_storage: { zh: '地热/储能', en: 'Geo/Storage', color: '#6ec4c4' },
 };
 
 export const UNIDO_SECTOR_META = [

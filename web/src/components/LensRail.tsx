@@ -1,7 +1,7 @@
 import React from 'react';
 import { AlertTriangle, Anchor, ArrowLeftRight, Cpu, Factory, Flame, Globe2, Zap } from 'lucide-react';
-import { LIFECYCLE_LABELS, UI_TEXT, pickText } from '../i18n/translations';
-import type { AtlasData, ChainId, Lang, LensId } from '../types/atlas';
+import { LIFECYCLE_LABELS, POWER_FILTER_META, UI_TEXT, pickText } from '../i18n/translations';
+import type { AtlasData, ChainId, Lang, LensId, PowerFuelFilter } from '../types/atlas';
 
 interface LensRailProps {
   atlas: AtlasData;
@@ -12,10 +12,16 @@ interface LensRailProps {
   cumulativeTrails: boolean;
   tradeYear: 2010 | 2023;
   tradeChainFilter: 'all' | ChainId;
+  powerFuelFilter: PowerFuelFilter;
   onSelectLens: (lens: LensId) => void;
   onChangeTradeYear: (year: 2010 | 2023) => void;
   onChangeTradeChain: (chain: 'all' | ChainId) => void;
+  onChangePowerFuelFilter: (filter: PowerFuelFilter) => void;
 }
+
+const PRIMARY_POWER_FILTERS: PowerFuelFilter[] = ['all', 'thermal', 'hydro', 'nuclear', 'non_hydro'];
+const THERMAL_SUB_FILTERS: PowerFuelFilter[] = ['thermal', 'coal', 'gas', 'oil'];
+const NON_HYDRO_SUB_FILTERS: PowerFuelFilter[] = ['non_hydro', 'wind', 'solar', 'biomass', 'waste', 'geo_storage'];
 
 export const LensRail: React.FC<LensRailProps> = ({
   atlas,
@@ -26,9 +32,11 @@ export const LensRail: React.FC<LensRailProps> = ({
   cumulativeTrails,
   tradeYear,
   tradeChainFilter,
+  powerFuelFilter,
   onSelectLens,
   onChangeTradeYear,
   onChangeTradeChain,
+  onChangePowerFuelFilter,
 }) => {
   const arcCountForChain = (chainId: string) =>
     atlas.arcs.filter((a) => {
@@ -94,6 +102,15 @@ export const LensRail: React.FC<LensRailProps> = ({
     ? atlas.chains.find((c) => c.id === lens.slice(6))
     : null;
 
+  const activePrimaryPower: PowerFuelFilter =
+    THERMAL_SUB_FILTERS.includes(powerFuelFilter)
+      ? 'thermal'
+      : NON_HYDRO_SUB_FILTERS.includes(powerFuelFilter)
+        ? 'non_hydro'
+        : powerFuelFilter;
+
+  const activePowerMeta = POWER_FILTER_META[powerFuelFilter] ?? POWER_FILTER_META.all;
+
   return (
     <aside className="lens-rail" aria-label="Strategic Lenses">
       <div className="rail-section-title">{UI_TEXT.lensesHeader[lang]}</div>
@@ -110,6 +127,93 @@ export const LensRail: React.FC<LensRailProps> = ({
           </button>
         ))}
       </div>
+
+      {/* Inline Power Source Filter when Energy lens is active */}
+      {lens === 'energy' && (
+        <div
+          style={{
+            marginBottom: 12,
+            padding: '8px 9px',
+            borderRadius: 5,
+            background: '#16202b',
+            border: '1px solid rgba(226,232,240,0.12)',
+          }}
+        >
+          <div style={{ fontSize: 10.5, color: '#9ba8b6', fontWeight: 600, marginBottom: 6 }}>
+            {pickText(lang, '电源类型筛选 (WRI 34,936 座)', 'Power Source Filter (WRI)')}
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+            {PRIMARY_POWER_FILTERS.map((fid) => {
+              const meta = POWER_FILTER_META[fid];
+              const isAct = activePrimaryPower === fid;
+              return (
+                <button
+                  key={fid}
+                  id={`power-filter-${fid}`}
+                  className={`btn-editorial ${isAct ? 'active' : ''}`}
+                  style={{ height: 23, fontSize: 10.5, padding: '0 7px' }}
+                  onClick={() => onChangePowerFuelFilter(fid)}
+                >
+                  {fid !== 'all' && (
+                    <span style={{ width: 6, height: 6, borderRadius: '50%', background: meta.color }} />
+                  )}
+                  <span>{pickText(lang, meta.zh, meta.en)}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {activePrimaryPower === 'thermal' && (
+            <div style={{ marginTop: 7, paddingTop: 6, borderTop: '1px solid rgba(226,232,240,0.08)' }}>
+              <div style={{ fontSize: 10, color: '#687686', marginBottom: 4 }}>
+                {pickText(lang, '火电细分：', 'Thermal subtypes:')}
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                {THERMAL_SUB_FILTERS.map((sf) => {
+                  const meta = POWER_FILTER_META[sf];
+                  const label = sf === 'thermal' ? pickText(lang, '全部火电', 'All Thermal') : pickText(lang, meta.zh, meta.en);
+                  return (
+                    <button
+                      key={sf}
+                      className={`btn-editorial ${powerFuelFilter === sf ? 'active' : ''}`}
+                      style={{ height: 21, fontSize: 10, padding: '0 6px' }}
+                      onClick={() => onChangePowerFuelFilter(sf)}
+                    >
+                      <span style={{ width: 5, height: 5, borderRadius: '50%', background: meta.color }} />
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {activePrimaryPower === 'non_hydro' && (
+            <div style={{ marginTop: 7, paddingTop: 6, borderTop: '1px solid rgba(226,232,240,0.08)' }}>
+              <div style={{ fontSize: 10, color: '#687686', marginBottom: 4 }}>
+                {pickText(lang, '非水新能源细分：', 'Non-hydro subtypes:')}
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                {NON_HYDRO_SUB_FILTERS.map((sf) => {
+                  const meta = POWER_FILTER_META[sf];
+                  const label = sf === 'non_hydro' ? pickText(lang, '全部非水', 'All Non-Hydro') : pickText(lang, meta.zh, meta.en);
+                  return (
+                    <button
+                      key={sf}
+                      className={`btn-editorial ${powerFuelFilter === sf ? 'active' : ''}`}
+                      style={{ height: 21, fontSize: 10, padding: '0 6px' }}
+                      onClick={() => onChangePowerFuelFilter(sf)}
+                    >
+                      <span style={{ width: 5, height: 5, borderRadius: '50%', background: meta.color }} />
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Inline UN Comtrade Year & HS Filter when Trade lens is active */}
       {lens === 'trade' && (
@@ -218,20 +322,40 @@ export const LensRail: React.FC<LensRailProps> = ({
             </div>
           </>
         ) : lens === 'energy' ? (
-          <>
-            <div className="legend-row">
-              <span className="legend-dot" style={{ background: '#e06c38' }} />
-              <span>{pickText(lang, '煤电主导节点 (WRI)', 'Coal-heavy node (WRI)')}</span>
-            </div>
-            <div className="legend-row">
-              <span className="legend-dot" style={{ background: '#5b9bd5' }} />
-              <span>{pickText(lang, '气电/混合装机', 'Gas / Mixed grid')}</span>
-            </div>
-            <div className="legend-row">
-              <span className="legend-dot" style={{ background: '#3ba57a' }} />
-              <span>{pickText(lang, '水/核/风光低碳主导', 'Hydro / Nuclear / Renewables')}</span>
-            </div>
-          </>
+          powerFuelFilter === 'all' ? (
+            <>
+              <div className="legend-row">
+                <span className="legend-dot" style={{ background: '#e06c38' }} />
+                <span>{pickText(lang, '煤电主导节点 (火电)', 'Coal-dominant node')}</span>
+              </div>
+              <div className="legend-row">
+                <span className="legend-dot" style={{ background: '#5b9bd5' }} />
+                <span>{pickText(lang, '气电/油电/混合装机', 'Gas / Oil / Mixed grid')}</span>
+              </div>
+              <div className="legend-row">
+                <span className="legend-dot" style={{ background: '#38a3b8' }} />
+                <span>{pickText(lang, '水电/核电/非水新能源主导', 'Hydro / Nuclear / Renewables')}</span>
+              </div>
+              <div className="legend-row">
+                <span className="legend-dot" style={{ background: 'transparent', border: '1.5px solid #e2b144' }} />
+                <span>{pickText(lang, '金色空心环：当年建设中', 'Gold ring: Under construction')}</span>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="legend-row">
+                <span className="legend-dot" style={{ background: activePowerMeta.color }} />
+                <span>
+                  {pickText(lang, '当前筛选：', 'Filtered: ')}
+                  {pickText(lang, activePowerMeta.zh, activePowerMeta.en)}
+                </span>
+              </div>
+              <div className="legend-row">
+                <span className="legend-dot" style={{ background: 'transparent', border: '1.5px solid #e2b144' }} />
+                <span>{pickText(lang, '圆点大小 = 该电源装机 (MW)', 'Dot size = Source MW')}</span>
+              </div>
+            </>
+          )
         ) : lens === 'unido' ? (
           <>
             <div className="legend-row">
