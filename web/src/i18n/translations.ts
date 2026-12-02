@@ -122,6 +122,11 @@ export const UI_TEXT = {
     eastAsia: { zh: '东亚', en: 'East Asia' },
     southSeAsia: { zh: '南亚/东盟', en: 'S/SE Asia' },
   },
+  displayMode: {
+    both: { zh: '叠加展示', en: 'Overlay' },
+    layout: { zh: '仅产业布局', en: 'Layout Only' },
+    flows: { zh: '仅迁徙路径', en: 'Flows Only' },
+  },
   explorer: {
     title: { zh: '全球工业数据探索器', en: 'Global Industrial Data Explorer' },
     subtitle: {

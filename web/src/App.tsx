@@ -14,7 +14,7 @@ import {
   type ShockConfig,
   type TargetImporter,
 } from './utils/shockEngine';
-import type { ChainId, ComtradeCorridor, IndustrialHub, Lang, LensId, PowerFuelFilter } from './types/atlas';
+import type { ChainId, ComtradeCorridor, IndustrialHub, Lang, LensId, MapDisplayMode, PowerFuelFilter } from './types/atlas';
 
 const REGION_PRESETS: { id: keyof typeof UI_TEXT.regions; x: number; y: number; zoom: number }[] = [
   { id: 'global', x: 0.565, y: 0.225, zoom: 965 },
@@ -49,6 +49,7 @@ export const App: React.FC = () => {
   const [tradeYear, setTradeYear] = useState<2010 | 2023>(2023);
   const [tradeChainFilter, setTradeChainFilter] = useState<'all' | ChainId>('all');
   const [powerFuelFilter, setPowerFuelFilter] = useState<PowerFuelFilter>('all');
+  const [mapDisplayMode, setMapDisplayMode] = useState<MapDisplayMode>('both');
   const [shockConfig, setShockConfig] = useState<ShockConfig>({
     presetId: SHOCK_PRESETS[0].id,
     ...SHOCK_PRESETS[0].config,
@@ -256,7 +257,7 @@ export const App: React.FC = () => {
         />
       )}
 
-      <nav className={`map-controls-bar ${focusMode ? 'rail-collapsed' : ''}`} aria-label="Region Quick Jump">
+      <nav className={`map-controls-bar ${focusMode ? 'rail-collapsed' : ''}`} aria-label="Region Quick Jump & Layer Mode">
         {REGION_PRESETS.map((reg) => (
           <button
             key={reg.id}
@@ -265,6 +266,27 @@ export const App: React.FC = () => {
             onClick={() => flyTo(reg.x, reg.y, reg.zoom)}
           >
             {UI_TEXT.regions[reg.id][lang]}
+          </button>
+        ))}
+        <span style={{ width: 1, height: 16, background: 'rgba(226,232,240,0.16)', margin: '0 2px', alignSelf: 'center' }} />
+        {(['both', 'layout', 'flows'] as MapDisplayMode[]).map((mode) => (
+          <button
+            key={mode}
+            id={`display-mode-${mode}`}
+            className="region-pill"
+            style={
+              mapDisplayMode === mode
+                ? {
+                    background: 'rgba(226, 177, 68, 0.22)',
+                    borderColor: '#e2b144',
+                    color: '#f5f2eb',
+                    fontWeight: 600,
+                  }
+                : undefined
+            }
+            onClick={() => setMapDisplayMode(mode)}
+          >
+            {UI_TEXT.displayMode[mode][lang]}
           </button>
         ))}
       </nav>
@@ -280,6 +302,7 @@ export const App: React.FC = () => {
         tradeYear={tradeYear}
         tradeChainFilter={tradeChainFilter}
         powerFuelFilter={powerFuelFilter}
+        mapDisplayMode={mapDisplayMode}
         shockResult={shockResult}
         selectedHubId={selectedHubId}
         compareHubId={compareHubId}

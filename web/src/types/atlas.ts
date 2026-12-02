@@ -36,6 +36,8 @@ export type PowerFuelFilter =
   | 'waste'
   | 'geo_storage';
 
+export type MapDisplayMode = 'both' | 'layout' | 'flows';
+
 export interface EraDef {
   id: string;
   index: number;

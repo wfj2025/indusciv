@@ -20,6 +20,7 @@ import type {
   IndustrialHub,
   Lang,
   LensId,
+  MapDisplayMode,
   MigrationArc,
   PowerFuelFilter,
   PowerNode,
@@ -48,6 +49,7 @@ interface VectorMapCanvasProps {
   tradeYear: 2010 | 2023;
   tradeChainFilter: 'all' | ChainId;
   powerFuelFilter: PowerFuelFilter;
+  mapDisplayMode: MapDisplayMode;
   shockResult: ShockResult | null;
   selectedHubId: string | null;
   compareHubId: string | null;
@@ -123,6 +125,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
   tradeYear,
   tradeChainFilter,
   powerFuelFilter,
+  mapDisplayMode,
   shockResult,
   selectedHubId,
   compareHubId,
@@ -426,8 +429,11 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
         ctx.fill(path);
       }
 
+      const showLayout = mapDisplayMode !== 'flows';
+      const showFlows = mapDisplayMode !== 'layout';
+
       // 3. Clipped Sub-National Industrial Belt Heat Halos (strictly inside real Natural Earth coastlines!)
-      if (lens !== 'energy' && lens !== 'maritime' && lens !== 'trade' && lens !== 'shock') {
+      if (showLayout && lens !== 'energy' && lens !== 'maritime' && lens !== 'trade' && lens !== 'shock') {
         ctx.save();
         ctx.clip(combinedLandPath);
         for (const hub of atlas.hubs) {
@@ -491,7 +497,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
       ctx.restore(); // Exit world-transform space
 
       // 4. Energy Lens: Dynamic Annual WRI Power Plants filtered by powerFuelFilter
-      if (lens === 'energy') {
+      if (showLayout && lens === 'energy') {
         const nodes = vectorMap.power_nodes;
         const timelineYears = vectorMap.meta.power_timeline_years ?? DEFAULT_POWER_TIMELINE_YEARS;
         const pulse = 0.65 + 0.35 * Math.sin(nowMs * 0.005);
@@ -550,46 +556,51 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
 
       // 5. Maritime Trunk Routes
       const maritimeBoost = lens === 'maritime';
-      ctx.save();
-      for (const rt of atlas.routes) {
-        if (rt.era_open > eraIndex && !maritimeBoost) continue;
-        ctx.beginPath();
-        rt.xy.forEach(([wx, wy], idx) => {
-          const [sx, sy] = worldToScreen(wx, wy, w, h, cam);
-          if (idx === 0) ctx.moveTo(sx, sy);
-          else ctx.lineTo(sx, sy);
-        });
-        ctx.setLineDash(maritimeBoost ? [6, 5] : [3, 6]);
-        ctx.strokeStyle = maritimeBoost ? 'rgba(56, 163, 184, 0.78)' : 'rgba(91, 155, 213, 0.18)';
-        ctx.lineWidth = maritimeBoost ? 2.1 : 1.0;
-        ctx.stroke();
+      if (showFlows) {
+        ctx.save();
+        for (const rt of atlas.routes) {
+          if (rt.era_open > eraIndex && !maritimeBoost) continue;
+          ctx.beginPath();
+          rt.xy.forEach(([wx, wy], idx) => {
+            const [sx, sy] = worldToScreen(wx, wy, w, h, cam);
+            if (idx === 0) ctx.moveTo(sx, sy);
+            else ctx.lineTo(sx, sy);
+          });
+          ctx.setLineDash(maritimeBoost ? [6, 5] : [3, 6]);
+          ctx.strokeStyle = maritimeBoost ? 'rgba(56, 163, 184, 0.78)' : 'rgba(91, 155, 213, 0.18)';
+          ctx.lineWidth = maritimeBoost ? 2.1 : 1.0;
+          ctx.stroke();
+        }
+        ctx.restore();
       }
-      ctx.restore();
 
       // 6. Maritime Chokepoint Diamonds
-      for (const cp of atlas.chokepoints) {
-        if (cp.era_open > eraIndex && !maritimeBoost) continue;
-        const [sx, sy] = worldToScreen(cp.x, cp.y, w, h, cam);
-        if (sx < 0 || sx > w || sy < 0 || sy > h) continue;
-        const sz = maritimeBoost ? 6.5 : 3.6;
-        ctx.save();
-        ctx.translate(sx, sy);
-        ctx.rotate(Math.PI / 4);
-        ctx.fillStyle = maritimeBoost ? '#38a3b8' : 'rgba(56, 163, 184, 0.5)';
-        ctx.fillRect(-sz / 2, -sz / 2, sz, sz);
-        ctx.restore();
+      if (showLayout) {
+        for (const cp of atlas.chokepoints) {
+          if (cp.era_open > eraIndex && !maritimeBoost) continue;
+          const [sx, sy] = worldToScreen(cp.x, cp.y, w, h, cam);
+          if (sx < 0 || sx > w || sy < 0 || sy > h) continue;
+          const sz = maritimeBoost ? 6.5 : 3.6;
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.rotate(Math.PI / 4);
+          ctx.fillStyle = maritimeBoost ? '#38a3b8' : 'rgba(56, 163, 184, 0.5)';
+          ctx.fillRect(-sz / 2, -sz / 2, sz, sz);
+          ctx.restore();
 
-        if (maritimeBoost) {
-          ctx.font = '600 11px Inter, "Noto Sans SC", sans-serif';
-          ctx.fillStyle = '#9be0ec';
-          ctx.fillText(pickText(lang, cp.name_zh, cp.name_en), sx + 9, sy + 3.5);
+          if (maritimeBoost) {
+            ctx.font = '600 11px Inter, "Noto Sans SC", sans-serif';
+            ctx.fillStyle = '#9be0ec';
+            ctx.fillText(pickText(lang, cp.name_zh, cp.name_en), sx + 9, sy + 3.5);
+          }
         }
       }
 
       // 7. Animated Bezier Migration Arcs
       const tAnim = (nowMs % 4200) / 4200;
-      for (let aIdx = 0; aIdx < visibleArcs.length; aIdx++) {
-        const arc = visibleArcs[aIdx];
+      const drawnArcs = showFlows ? visibleArcs : [];
+      for (let aIdx = 0; aIdx < drawnArcs.length; aIdx++) {
+        const arc = drawnArcs[aIdx];
         const geom = getArcGeometry(arc);
         if (!geom) continue;
         const [sx0, sy0] = worldToScreen(geom.x0, geom.y0, w, h, cam);
@@ -645,7 +656,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
       }
 
       // 7b. Draw Real UN Comtrade Bilateral Trade Corridors (thickness scaled by actual USD $B!)
-      if (lens === 'trade' && visibleTradeFlows.length > 0) {
+      if (showFlows && lens === 'trade' && visibleTradeFlows.length > 0) {
         for (let tIdx = 0; tIdx < visibleTradeFlows.length; tIdx++) {
           const tr = visibleTradeFlows[tIdx];
           const geom = getTradeGeometry(tr);
@@ -777,11 +788,18 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
       }
 
       // 8. Industrial Hub Beacons & Smart Collision-Free Labels
-      const sortedHubs = [...atlas.hubs].sort((a, b) => {
-        if (a.id === selectedHubId) return 1;
-        if (b.id === selectedHubId) return -1;
-        return a.eras[eraIndex].power - b.eras[eraIndex].power;
-      });
+      const activeFlowHubIds =
+        !showLayout
+          ? new Set<string>(drawnArcs.flatMap((a) => [a.from, a.to]))
+          : null;
+
+      const sortedHubs = [...atlas.hubs]
+        .filter((h) => !activeFlowHubIds || activeFlowHubIds.has(h.id) || h.id === selectedHubId || h.id === compareHubId)
+        .sort((a, b) => {
+          if (a.id === selectedHubId) return 1;
+          if (b.id === selectedHubId) return -1;
+          return a.eras[eraIndex].power - b.eras[eraIndex].power;
+        });
 
       const placedLabels: [number, number, number, number][] = [];
 
@@ -901,6 +919,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     selectedPowerNodeId,
     selectedPowerCountryIso,
     powerFuelFilter,
+    mapDisplayMode,
     hubMap,
     chainMap,
     chainIdxMap,
@@ -925,29 +944,31 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     if (bestHub) return { type: 'hub' as const, hub: bestHub };
 
     // 2. Visible migration arcs
-    let bestArc: MigrationArc | null = null;
-    let bestArcDist = 11;
-    for (const arc of visibleArcs) {
-      const geom = getArcGeometry(arc);
-      if (!geom) continue;
-      const [x0, y0] = worldToScreen(geom.x0, geom.y0, w, h, cam);
-      const [cx, cy] = worldToScreen(geom.cx, geom.cy, w, h, cam);
-      const [x1, y1] = worldToScreen(geom.x1, geom.y1, w, h, cam);
-      for (let s = 1; s <= 15; s++) {
-        const t = s / 16;
-        const px = (1 - t) ** 2 * x0 + 2 * (1 - t) * t * cx + t ** 2 * x1;
-        const py = (1 - t) ** 2 * y0 + 2 * (1 - t) * t * cy + t ** 2 * y1;
-        const d = Math.hypot(px - sx, py - sy);
-        if (d < bestArcDist) {
-          bestArcDist = d;
-          bestArc = arc;
+    if (mapDisplayMode !== 'layout') {
+      let bestArc: MigrationArc | null = null;
+      let bestArcDist = 11;
+      for (const arc of visibleArcs) {
+        const geom = getArcGeometry(arc);
+        if (!geom) continue;
+        const [x0, y0] = worldToScreen(geom.x0, geom.y0, w, h, cam);
+        const [cx, cy] = worldToScreen(geom.cx, geom.cy, w, h, cam);
+        const [x1, y1] = worldToScreen(geom.x1, geom.y1, w, h, cam);
+        for (let s = 1; s <= 15; s++) {
+          const t = s / 16;
+          const px = (1 - t) ** 2 * x0 + 2 * (1 - t) * t * cx + t ** 2 * x1;
+          const py = (1 - t) ** 2 * y0 + 2 * (1 - t) * t * cy + t ** 2 * y1;
+          const d = Math.hypot(px - sx, py - sy);
+          if (d < bestArcDist) {
+            bestArcDist = d;
+            bestArc = arc;
+          }
         }
       }
+      if (bestArc) return { type: 'arc' as const, arc: bestArc };
     }
-    if (bestArc) return { type: 'arc' as const, arc: bestArc };
 
     // 2b. Visible UN Comtrade real bilateral trade corridors
-    if (lens === 'trade' && visibleTradeFlows.length > 0) {
+    if (mapDisplayMode !== 'layout' && lens === 'trade' && visibleTradeFlows.length > 0) {
       let bestTr: ComtradeCorridor | null = null;
       let bestTrDist = 12;
       for (const tr of visibleTradeFlows) {
@@ -1016,8 +1037,8 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
       if (bestDis) return { type: 'shock_disrupted' as const, flow: bestDis };
     }
 
-    // 3. Energy lens power cluster hit (respect currentYear & powerFuelFilter)
-    if (lens === 'energy') {
+    // 3. Energy lens power cluster hit (respect currentYear, powerFuelFilter & mapDisplayMode)
+    if (mapDisplayMode !== 'flows' && lens === 'energy') {
       const timelineYears = vectorMap.meta.power_timeline_years ?? DEFAULT_POWER_TIMELINE_YEARS;
       let bestNode: PowerNode | null = null;
       let bestDist = 10;
