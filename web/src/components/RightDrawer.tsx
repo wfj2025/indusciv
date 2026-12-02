@@ -718,12 +718,38 @@ interface RightDrawerProps {
   onFlyToPoint: (x: number, y: number, zoom: number) => void;
 }
 
-const CLASSIC_MATCHUPS: { a: string; b: string; zh: string; en: string }[] = [
-  { a: 'detroit', b: 'shenzhen_dongguan', zh: '底特律 vs 深圳', en: 'Detroit vs Shenzhen' },
-  { a: 'manchester', b: 'dhaka', zh: '曼彻斯特 vs 达卡', en: 'Manchester vs Dhaka' },
-  { a: 'hsinchu_tainan', b: 'phoenix', zh: '新竹 vs 凤凰城', en: 'Hsinchu vs Phoenix' },
-  { a: 'ruhr', b: 'ningde_changzhou', zh: '鲁尔区 vs 宁德', en: 'Ruhr vs Ningde' },
-];
+const ERA_MATCHUPS: Record<number, { a: string; b: string; zh: string; en: string }[]> = {
+  0: [
+    { a: 'manchester', b: 'london', zh: '曼彻斯特 vs 伦敦', en: 'Manchester vs London' },
+    { a: 'birmingham', b: 'lyon_lille', zh: '伯明翰 vs 里昂-里尔', en: 'Birmingham vs Lyon–Lille' },
+    { a: 'glasgow', b: 'wallonia', zh: '格拉斯哥 vs 瓦隆', en: 'Glasgow vs Wallonia' },
+    { a: 'new_england', b: 'manchester', zh: '新英格兰 vs 曼彻斯特', en: 'New England vs Manchester' },
+  ],
+  1: [
+    { a: 'ruhr', b: 'pittsburgh', zh: '鲁尔区 vs 匹兹堡', en: 'Ruhr vs Pittsburgh' },
+    { a: 'detroit', b: 'berlin_brandenburg', zh: '底特律 vs 柏林', en: 'Detroit vs Berlin' },
+    { a: 'osaka_kobe', b: 'manchester', zh: '大阪-神户 vs 曼彻斯特', en: 'Osaka vs Manchester' },
+    { a: 'chicago', b: 'rotterdam', zh: '芝加哥 vs 鹿特丹', en: 'Chicago vs Rotterdam' },
+  ],
+  2: [
+    { a: 'detroit', b: 'toyota_nagoya', zh: '底特律 vs 丰田市', en: 'Detroit vs Toyota City' },
+    { a: 'tokyo_yokohama', b: 'ruhr', zh: '东京湾 vs 鲁尔区', en: 'Tokyo Bay vs Ruhr' },
+    { a: 'ulsan_pohang', b: 'osaka_kobe', zh: '蔚山-浦项 vs 大阪', en: 'Ulsan vs Osaka' },
+    { a: 'silicon_valley', b: 'new_england', zh: '硅谷 vs 波士顿', en: 'Silicon Valley vs Boston' },
+  ],
+  3: [
+    { a: 'shenzhen_dongguan', b: 'detroit', zh: '深圳 vs 底特律', en: 'Shenzhen vs Detroit' },
+    { a: 'shanghai_suzhou', b: 'tokyo_yokohama', zh: '上海-苏州 vs 东京湾', en: 'Shanghai vs Tokyo Bay' },
+    { a: 'hsinchu_tainan', b: 'silicon_valley', zh: '新竹 vs 硅谷', en: 'Hsinchu vs Silicon Valley' },
+    { a: 'manchester', b: 'dhaka', zh: '曼彻斯特 vs 达卡', en: 'Manchester vs Dhaka' },
+  ],
+  4: [
+    { a: 'hsinchu_tainan', b: 'phoenix', zh: '新竹 vs 凤凰城', en: 'Hsinchu vs Phoenix' },
+    { a: 'ningde_changzhou', b: 'stuttgart_munich', zh: '宁德-常州 vs 斯图加特', en: 'Ningde vs Stuttgart' },
+    { a: 'shenzhen_dongguan', b: 'detroit', zh: '深圳 vs 底特律', en: 'Shenzhen vs Detroit' },
+    { a: 'morowali_sulawesi', b: 'pilbara_perth', zh: '莫罗瓦利 vs 皮尔巴拉', en: 'Morowali vs Pilbara' },
+  ],
+};
 
 export const RightDrawer: React.FC<RightDrawerProps> = ({
   atlas,
@@ -1049,7 +1075,11 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
             aria-label={UI_TEXT.comparePick[lang]}
           >
             {atlas.hubs
-              .filter((h) => h.id !== selectedHub.id)
+              .filter(
+                (h) =>
+                  h.id !== selectedHub.id &&
+                  (h.founded_year == null || h.founded_year <= currentYear || h.id === compareHub.id)
+              )
               .map((h) => (
                 <option key={h.id} value={h.id}>
                   {pickText(lang, h.name_zh, h.name_en)} ({h.iso3})
@@ -1646,8 +1676,21 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
     );
   }
 
-  // ==================== 5. DEFAULT EPOCH BRIEFING + CLASSIC MATCHUPS ====================
-  const activeChainId = lens.startsWith('chain:') ? lens.slice(6) : null;
+  // ==================== 5. INDUSTRY DOSSIER OR EPOCH BRIEFING ====================
+  const activeChainId = lens.startsWith('chain:') ? (lens.slice(6) as ChainId) : null;
+  const activeChainDef = activeChainId ? chainMap.get(activeChainId) : null;
+  const eraMatchups = ERA_MATCHUPS[eraIndex] ?? ERA_MATCHUPS[4];
+
+  const industryHubs = activeChainId
+    ? atlas.hubs
+        .filter((h) => {
+          if (h.founded_year != null && h.founded_year > currentYear) return false;
+          const es = h.eras[eraIndex];
+          return es && es.chains.includes(activeChainId);
+        })
+        .sort((a, b) => b.eras[eraIndex].power - a.eras[eraIndex].power)
+    : [];
+
   const feedArcs = atlas.arcs.filter((arc) => {
     if (activeChainId && arc.chain !== activeChainId) return false;
     const ys = arc.year_start ?? atlas.eras[arc.era].year_start;
@@ -1656,39 +1699,107 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
   });
 
   return (
-    <aside className="right-drawer" aria-label="Epoch Briefing">
+    <aside className="right-drawer" aria-label={activeChainDef ? 'Industry Dossier' : 'Epoch Briefing'}>
       <div className="drawer-header">
         <div>
-          <div className="drawer-kicker">
-            {UI_TEXT.eraBriefing[lang]} · {currentYear}
+          <div className="drawer-kicker" style={activeChainDef ? { color: activeChainDef.color } : undefined}>
+            {activeChainDef
+              ? `${pickText(lang, '实体产业专报', 'Industry Dossier')} · ${currentYear}`
+              : `${UI_TEXT.eraBriefing[lang]} · ${currentYear}`}
           </div>
-          <h2 className="drawer-title">{pickText(lang, currentEra.title_zh, currentEra.title_en)}</h2>
-          <p className="drawer-subtitle">{pickText(lang, currentEra.subtitle_zh, currentEra.subtitle_en)}</p>
+          <h2 className="drawer-title">
+            {activeChainDef
+              ? pickText(lang, activeChainDef.name_zh, activeChainDef.name_en)
+              : pickText(lang, currentEra.title_zh, currentEra.title_en)}
+          </h2>
+          <p className="drawer-subtitle">
+            {activeChainDef
+              ? `${pickText(lang, currentEra.title_zh, currentEra.title_en)} · ${industryHubs.length} ${pickText(lang, '个活跃工业区', 'Active Hubs')}`
+              : pickText(lang, currentEra.subtitle_zh, currentEra.subtitle_en)}
+          </p>
         </div>
       </div>
 
       <div className="drawer-section" style={{ borderTop: 'none', paddingTop: 4 }}>
-        <p className="story-copy">{pickText(lang, currentEra.briefing_zh, currentEra.briefing_en)}</p>
+        <p className="story-copy">
+          {activeChainDef
+            ? pickText(lang, activeChainDef.summary_zh, activeChainDef.summary_en)
+            : pickText(lang, currentEra.briefing_zh, currentEra.briefing_en)}
+        </p>
       </div>
 
-      {/* 1-Click Classic Industrial Matchups */}
-      <div className="drawer-section">
-        <div className="drawer-section-label">{UI_TEXT.classicMatchups[lang]}</div>
-        <div className="tag-wrap">
-          {CLASSIC_MATCHUPS.map((m) => (
-            <button
-              key={`${m.a}-${m.b}`}
-              className="matchup-chip"
-              onClick={() => {
-                onSelectHub(m.a);
-                onSelectCompareHub(m.b);
-              }}
-            >
-              {pickText(lang, m.zh, m.en)}
-            </button>
-          ))}
+      {/* When a specific physical industry is selected: show its ranked active industrial hubs in currentYear */}
+      {activeChainDef ? (
+        <div className="drawer-section">
+          <div className="drawer-section-label">
+            {pickText(
+              lang,
+              `${currentYear} 年核心${activeChainDef.short_zh}工业区 (${industryHubs.length})`,
+              `${currentYear} Top ${activeChainDef.short_en} Hubs (${industryHubs.length})`
+            )}
+          </div>
+          {industryHubs.length === 0 ? (
+            <p className="story-copy" style={{ color: '#9ba8b6' }}>
+              {pickText(
+                lang,
+                `${currentYear} 年该产业尚未形成规模化工业集群，可拖动底部时间标尺至更晚年代查看。`,
+                `No major ${activeChainDef.short_en} hubs active in ${currentYear}. Scrub timeline forward to inspect.`
+              )}
+            </p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+              {industryHubs.slice(0, 12).map((hub) => {
+                const es = hub.eras[eraIndex];
+                const st = LIFECYCLE_LABELS[es.state];
+                const c = atlas.countries[hub.iso3];
+                return (
+                  <button
+                    key={hub.id}
+                    className="flow-link-btn"
+                    style={{ padding: '6px 9px' }}
+                    onClick={() => {
+                      onSelectHub(hub.id);
+                      onFlyToHub(hub);
+                    }}
+                  >
+                    <div className="flow-link-top">
+                      <span style={{ color: '#edeae4', fontWeight: 600 }}>
+                        {pickText(lang, hub.name_zh, hub.name_en)}
+                      </span>
+                      <span className="tabular" style={{ color: st.color, fontSize: 11 }}>
+                        {pickText(lang, st.zh, st.en)} · {es.power}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: 10.5, color: '#9ba8b6' }}>
+                      {c ? pickText(lang, c.name_zh, c.name_en) : hub.iso3}
+                      {hub.founded_year ? ` · ${pickText(lang, `始于 ${hub.founded_year}`, `Est. ${hub.founded_year}`)}` : ''}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
-      </div>
+      ) : (
+        /* Era-Accurate 1-Click Classic Industrial Matchups */
+        <div className="drawer-section">
+          <div className="drawer-section-label">{UI_TEXT.classicMatchups[lang]}</div>
+          <div className="tag-wrap">
+            {eraMatchups.map((m) => (
+              <button
+                key={`${m.a}-${m.b}`}
+                className="matchup-chip"
+                onClick={() => {
+                  onSelectHub(m.a);
+                  onSelectCompareHub(m.b);
+                }}
+              >
+                {pickText(lang, m.zh, m.en)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="drawer-section">
         <div className="drawer-section-label">
@@ -1705,6 +1816,7 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
         ) : (
           feedArcs.map((arc) => {
             const ch = chainMap.get(arc.chain);
+            const fm = FLOW_TYPE_META[arc.flow_type ?? 'cost_offshoring'];
             const fromHub = hubMap.get(arc.from);
             const toHub = hubMap.get(arc.to);
             return (
@@ -1713,11 +1825,16 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
                   <span style={{ color: ch?.color, fontWeight: 600 }}>
                     {ch ? pickText(lang, ch.short_zh, ch.short_en) : arc.chain}
                   </span>
-                  <span className="tabular">{arc.year_span}</span>
+                  <span style={{ fontSize: 10, color: fm.color }}>
+                    {pickText(lang, fm.zh, fm.en)}
+                  </span>
                 </div>
                 <div className="flow-link-title">{pickText(lang, arc.title_zh, arc.title_en)}</div>
-                <div style={{ fontSize: 11, color: '#9ba8b6' }}>
-                  {fromHub ? shortName(fromHub) : ''} → {toHub ? shortName(toHub) : ''}
+                <div style={{ fontSize: 11, color: '#9ba8b6', display: 'flex', justifyContent: 'space-between' }}>
+                  <span>
+                    {fromHub ? shortName(fromHub) : ''} → {toHub ? shortName(toHub) : ''}
+                  </span>
+                  <span className="tabular">{arc.year_span}</span>
                 </div>
               </button>
             );

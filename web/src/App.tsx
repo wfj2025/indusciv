@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { loadAtlasBundle, type LoadedBundle } from './data/loader';
-import { UI_TEXT } from './i18n/translations';
+import { FLOW_TYPE_META, UI_TEXT, pickText } from './i18n/translations';
 import { TopBar } from './components/TopBar';
 import { LensRail } from './components/LensRail';
 import { VectorMapCanvas, type CameraTarget } from './components/VectorMapCanvas';
@@ -14,7 +14,16 @@ import {
   type ShockConfig,
   type TargetImporter,
 } from './utils/shockEngine';
-import type { ChainId, ComtradeCorridor, IndustrialHub, Lang, LensId, MapDisplayMode, PowerFuelFilter } from './types/atlas';
+import type {
+  ChainId,
+  ComtradeCorridor,
+  FlowType,
+  IndustrialHub,
+  Lang,
+  LensId,
+  MapDisplayMode,
+  PowerFuelFilter,
+} from './types/atlas';
 
 const REGION_PRESETS: { id: keyof typeof UI_TEXT.regions; x: number; y: number; zoom: number }[] = [
   { id: 'global', x: 0.565, y: 0.225, zoom: 965 },
@@ -45,11 +54,13 @@ export const App: React.FC = () => {
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [playSpeed, setPlaySpeed] = useState<1 | 2>(1);
   const [focusMode, setFocusMode] = useState<boolean>(false);
+  const [showTimeline, setShowTimeline] = useState<boolean>(true);
 
   const [tradeYear, setTradeYear] = useState<2010 | 2023>(2023);
   const [tradeChainFilter, setTradeChainFilter] = useState<'all' | ChainId>('all');
   const [powerFuelFilter, setPowerFuelFilter] = useState<PowerFuelFilter>('all');
   const [mapDisplayMode, setMapDisplayMode] = useState<MapDisplayMode>('both');
+  const [flowTypeFilter, setFlowTypeFilter] = useState<'all' | FlowType>('all');
   const [shockConfig, setShockConfig] = useState<ShockConfig>({
     presetId: SHOCK_PRESETS[0].id,
     ...SHOCK_PRESETS[0].config,
@@ -132,6 +143,10 @@ export const App: React.FC = () => {
 
   const handleJumpToHub = useCallback(
     (hub: IndustrialHub) => {
+      if (hub.founded_year != null && hub.founded_year > currentYear) {
+        setIsPlaying(false);
+        setCurrentYear(Math.min(2025, hub.founded_year + 5));
+      }
       setSelectedArcId(null);
       setSelectedTradeId(null);
       setSelectedPowerNodeId(null);
@@ -141,7 +156,7 @@ export const App: React.FC = () => {
       setFocusMode(false);
       flyTo(hub.x, hub.y, 3300);
     },
-    [flyTo]
+    [flyTo, currentYear]
   );
 
   const handleSelectArc = useCallback(
@@ -217,6 +232,7 @@ export const App: React.FC = () => {
       <TopBar
         atlas={atlas}
         audit={audit}
+        currentYear={currentYear}
         lang={lang}
         focusMode={focusMode}
         onChangeLang={setLang}
@@ -289,7 +305,74 @@ export const App: React.FC = () => {
             {UI_TEXT.displayMode[mode][lang]}
           </button>
         ))}
+        <span style={{ width: 1, height: 16, background: 'rgba(226,232,240,0.16)', margin: '0 2px', alignSelf: 'center' }} />
+        <button
+          id="toggle-timeline-btn"
+          className="region-pill"
+          style={
+            !showTimeline
+              ? {
+                  background: 'rgba(56, 163, 184, 0.2)',
+                  borderColor: '#38a3b8',
+                  color: '#e5f5f8',
+                  fontWeight: 600,
+                }
+              : undefined
+          }
+          onClick={() => setShowTimeline((v) => !v)}
+        >
+          {showTimeline
+            ? pickText(lang, '隐藏标尺', 'Hide Timeline')
+            : pickText(lang, '显示标尺', 'Show Timeline')}
+        </button>
       </nav>
+
+      {/* Compact 5-Flow-Mode filter bar when migration flows are active */}
+      {mapDisplayMode !== 'layout' && (lens === 'overview' || lens.startsWith('chain:')) && (
+        <div
+          className={`map-controls-bar ${focusMode ? 'rail-collapsed' : ''}`}
+          style={{ top: 100, gap: 4 }}
+          aria-label="Migration Flow Mode Filter"
+        >
+          <button
+            className="region-pill"
+            style={
+              flowTypeFilter === 'all'
+                ? { background: 'rgba(226,177,68,0.2)', borderColor: '#e2b144', color: '#f5f2eb', fontSize: 10.5 }
+                : { fontSize: 10.5 }
+            }
+            onClick={() => setFlowTypeFilter('all')}
+          >
+            {pickText(lang, '全部流向', 'All Flows')}
+          </button>
+          {(['cost_offshoring', 'outbound_expansion', 'nearshoring', 'reshoring', 'resource_upstream'] as FlowType[]).map(
+            (ft) => {
+              const fm = FLOW_TYPE_META[ft];
+              const act = flowTypeFilter === ft;
+              return (
+                <button
+                  key={ft}
+                  className="region-pill"
+                  style={{
+                    fontSize: 10.5,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
+                    ...(act
+                      ? { background: 'rgba(22,32,43,0.92)', borderColor: fm.color, color: fm.color, fontWeight: 600 }
+                      : {}),
+                  }}
+                  title={pickText(lang, fm.desc_zh, fm.desc_en)}
+                  onClick={() => setFlowTypeFilter(act ? 'all' : ft)}
+                >
+                  <span style={{ width: 6, height: 6, borderRadius: '50%', background: fm.color }} />
+                  <span>{pickText(lang, fm.zh, fm.en)}</span>
+                </button>
+              );
+            }
+          )}
+        </div>
+      )}
 
       <VectorMapCanvas
         vectorMap={vectorMap}
@@ -303,6 +386,7 @@ export const App: React.FC = () => {
         tradeChainFilter={tradeChainFilter}
         powerFuelFilter={powerFuelFilter}
         mapDisplayMode={mapDisplayMode}
+        flowTypeFilter={flowTypeFilter}
         shockResult={shockResult}
         selectedHubId={selectedHubId}
         compareHubId={compareHubId}
@@ -430,33 +514,58 @@ export const App: React.FC = () => {
         />
       )}
 
-      <EraTimeline
-        eras={atlas.eras}
-        eraIndex={eraIndex}
-        currentYear={currentYear}
-        lang={lang}
-        isPlaying={isPlaying}
-        playSpeed={playSpeed}
-        cumulativeTrails={cumulativeTrails}
-        onSelectEra={handleSelectEra}
-        onScrubYear={(yr) => {
-          setIsPlaying(false);
-          setCurrentYear(yr);
-        }}
-        onTogglePlay={() => {
-          if (!isPlaying && currentYear >= 2025) {
-            setCurrentYear(1760);
-          }
-          setIsPlaying((p) => !p);
-        }}
-        onToggleSpeed={() => setPlaySpeed((s) => (s === 1 ? 2 : 1))}
-        onToggleCumulative={() => setCumulativeTrails((c) => !c)}
-      />
+      {showTimeline ? (
+        <EraTimeline
+          eras={atlas.eras}
+          eraIndex={eraIndex}
+          currentYear={currentYear}
+          lang={lang}
+          isPlaying={isPlaying}
+          playSpeed={playSpeed}
+          cumulativeTrails={cumulativeTrails}
+          onSelectEra={handleSelectEra}
+          onScrubYear={(yr) => {
+            setIsPlaying(false);
+            setCurrentYear(yr);
+          }}
+          onTogglePlay={() => {
+            if (!isPlaying && currentYear >= 2025) {
+              setCurrentYear(1760);
+            }
+            setIsPlaying((p) => !p);
+          }}
+          onToggleSpeed={() => setPlaySpeed((s) => (s === 1 ? 2 : 1))}
+          onToggleCumulative={() => setCumulativeTrails((c) => !c)}
+          onCollapse={() => setShowTimeline(false)}
+        />
+      ) : (
+        <button
+          id="expand-timeline-pill"
+          className="region-pill tabular"
+          style={{
+            position: 'fixed',
+            bottom: 14,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 25,
+            padding: '5px 14px',
+            background: 'rgba(12, 18, 25, 0.9)',
+            borderColor: 'rgba(226, 177, 68, 0.5)',
+            color: '#e2b144',
+            fontWeight: 600,
+            boxShadow: '0 4px 16px rgba(0,0,0,0.45)',
+          }}
+          onClick={() => setShowTimeline(true)}
+        >
+          {currentYear} · {pickText(lang, '展开时间标尺 ▲', 'Show Timeline ▲')}
+        </button>
+      )}
 
       {showExplorer && (
         <ExplorerModal
           atlas={atlas}
           eraIndex={eraIndex}
+          currentYear={currentYear}
           lang={lang}
           onClose={() => setShowExplorer(false)}
           onJumpToHub={handleJumpToHub}

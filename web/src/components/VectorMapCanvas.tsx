@@ -18,6 +18,7 @@ import type {
   ChainDef,
   ChainId,
   ComtradeCorridor,
+  FlowType,
   IndustrialHub,
   Lang,
   LensId,
@@ -51,6 +52,7 @@ interface VectorMapCanvasProps {
   tradeChainFilter: 'all' | ChainId;
   powerFuelFilter: PowerFuelFilter;
   mapDisplayMode: MapDisplayMode;
+  flowTypeFilter: 'all' | FlowType;
   shockResult: ShockResult | null;
   selectedHubId: string | null;
   compareHubId: string | null;
@@ -176,6 +178,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
   tradeChainFilter,
   powerFuelFilter,
   mapDisplayMode,
+  flowTypeFilter,
   shockResult,
   selectedHubId,
   compareHubId,
@@ -246,11 +249,12 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     const activeChain = lens.startsWith('chain:') ? lens.slice(6) : null;
     return atlas.arcs.filter((arc) => {
       if (activeChain && arc.chain !== activeChain) return false;
+      if (flowTypeFilter !== 'all' && (arc.flow_type ?? 'cost_offshoring') !== flowTypeFilter) return false;
       const ys = arc.year_start ?? atlas.eras[arc.era].year_start;
       if (cumulativeTrails) return ys <= currentYear;
       return arc.era === eraIndex && ys <= currentYear + 8;
     });
-  }, [atlas.arcs, atlas.eras, eraIndex, currentYear, lens, cumulativeTrails]);
+  }, [atlas.arcs, atlas.eras, eraIndex, currentYear, lens, cumulativeTrails, flowTypeFilter]);
 
   const visibleTradeFlows = useMemo(() => {
     if (lens !== 'trade' || !atlas.comtrade) return [];
@@ -866,8 +870,20 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
       const sortedHubs = [...atlas.hubs]
         .map((h) => ({ hub: h, hs: getHubStateAtYear(h, currentYear, eraIndex) }))
         .filter(({ hub, hs }) => {
-          if (!hs.visible && hub.id !== selectedHubId && hub.id !== compareHubId) return false;
-          if (activeFlowHubIds && !activeFlowHubIds.has(hub.id) && hub.id !== selectedHubId && hub.id !== compareHubId) {
+          const isPinned = hub.id === selectedHubId || hub.id === compareHubId;
+          if (!hs.visible && !isPinned) return false;
+          if (activeFlowHubIds && !activeFlowHubIds.has(hub.id) && !isPinned) {
+            return false;
+          }
+          // Strict Industry <-> Hub linkage: selecting an industry shows ONLY its industrial hubs
+          if (activeChainId && !hs.chains.includes(activeChainId as never) && !isPinned) {
+            return false;
+          }
+          if (lens === 'rust' && hs.state !== 'rust' && hs.state !== 'reborn' && !isPinned) {
+            return false;
+          }
+          // Global overview density discipline: at wide zoom show major hubs; zoom in for full 168-hub detail
+          if (lens === 'overview' && !activeFlowHubIds && cam.zoom < 1200 && !hs.isFounding && hs.power < 48 && !isPinned) {
             return false;
           }
           return true;
@@ -1026,12 +1042,20 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     const h = window.innerHeight;
     const cam = camRef.current;
 
-    // 1. Visible industrial hubs (strictly gated by founded_year)
+    // 1. Visible industrial hubs (strictly gated by founded_year, active industry, and zoom density)
+    const activeChainId = lens.startsWith('chain:') ? lens.slice(6) : null;
+    const activeFlowHubIds =
+      mapDisplayMode === 'flows' ? new Set<string>(visibleArcs.flatMap((a) => [a.from, a.to])) : null;
     let bestHub: IndustrialHub | null = null;
     let bestHubDist = 15;
     for (const hub of atlas.hubs) {
       const hs = getHubStateAtYear(hub, currentYear, eraIndex);
-      if (!hs.visible && hub.id !== selectedHubId && hub.id !== compareHubId) continue;
+      const isPinned = hub.id === selectedHubId || hub.id === compareHubId;
+      if (!hs.visible && !isPinned) continue;
+      if (activeFlowHubIds && !activeFlowHubIds.has(hub.id) && !isPinned) continue;
+      if (activeChainId && !hs.chains.includes(activeChainId as never) && !isPinned) continue;
+      if (lens === 'rust' && hs.state !== 'rust' && hs.state !== 'reborn' && !isPinned) continue;
+      if (lens === 'overview' && !activeFlowHubIds && cam.zoom < 1200 && !hs.isFounding && hs.power < 48 && !isPinned) continue;
       const [hx, hy] = worldToScreen(hub.x, hub.y, w, h, cam);
       const d = Math.hypot(hx - sx, hy - sy);
       if (d < bestHubDist) {

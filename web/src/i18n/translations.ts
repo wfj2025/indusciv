@@ -3,8 +3,8 @@ import type { FlowType, Lang, LifecycleState } from '../types/atlas';
 export const UI_TEXT = {
   brandTitle: { zh: 'INDUSCIV', en: 'INDUSCIV' },
   brandSub: {
-    zh: '全球产业迁徙与工业文明变迁图谱',
-    en: 'Global Industrial Migration Atlas',
+    zh: '全球工业文明变迁图谱',
+    en: 'Atlas of Global Industrial Civilization',
   },
   searchPlaceholder: {
     zh: '搜索工业枢纽、国家或奇观…',
@@ -12,9 +12,11 @@ export const UI_TEXT = {
   },
   explorerBtn: { zh: '数据探索器', en: 'Explorer' },
   auditBtn: { zh: '数据溯源', en: 'Provenance' },
-  lensesHeader: { zh: '战略镜头', en: 'Strategic Lenses' },
-  chainsHeader: { zh: '十二大全球产业链', en: '12 Global Industrial Chains' },
-  lensOverview: { zh: '工业文明总览', en: 'Industrial Civilization' },
+  lensesHeader: { zh: '文明总览', en: 'Civilization Overview' },
+  sectionBackbone: { zh: '能源与物流底座', en: 'Energy & Logistics Backbone' },
+  chainsHeader: { zh: '十二大实体产业', en: '12 Core Industries' },
+  sectionMacroSandbox: { zh: '宏观透视与贸易沙盘', en: 'Macro & Trade Sandbox' },
+  lensOverview: { zh: '全球工业文明总览', en: 'Global Civilization Overview' },
   lensOverviewDesc: {
     zh: 'Natural Earth 1:50m 矢量底图、产业带热力与全部迁徙航线',
     en: 'Natural Earth 1:50m vector map, industrial belts & active migrations',

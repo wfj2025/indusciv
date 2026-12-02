@@ -46,31 +46,29 @@ export const LensRail: React.FC<LensRailProps> = ({
       return a.era === eraIndex && ys <= currentYear + 8;
     }).length;
 
-  const strategicLenses: { id: LensId; label: string; icon: React.ReactNode; desc: string }[] = [
-    {
-      id: 'overview',
-      label: UI_TEXT.lensOverview[lang],
-      icon: <Globe2 size={14} color="#e2b144" />,
-      desc: UI_TEXT.lensOverviewDesc[lang],
-    },
-    {
-      id: 'trade',
-      label: UI_TEXT.lensTrade[lang],
-      icon: <ArrowLeftRight size={14} color="#e04f44" />,
-      desc: UI_TEXT.lensTradeDesc[lang],
-    },
-    {
-      id: 'shock',
-      label: UI_TEXT.lensShock[lang],
-      icon: <AlertTriangle size={14} color="#e2b144" />,
-      desc: UI_TEXT.lensShockDesc[lang],
-    },
+  const overviewLens = {
+    id: 'overview' as LensId,
+    label: UI_TEXT.lensOverview[lang],
+    icon: <Globe2 size={14} color="#e2b144" />,
+    desc: UI_TEXT.lensOverviewDesc[lang],
+  };
+
+  const backboneLenses: { id: LensId; label: string; icon: React.ReactNode; desc: string }[] = [
     {
       id: 'energy',
       label: UI_TEXT.lensEnergy[lang],
       icon: <Zap size={14} color="#3ba57a" />,
       desc: UI_TEXT.lensEnergyDesc[lang],
     },
+    {
+      id: 'maritime',
+      label: UI_TEXT.lensMaritime[lang],
+      icon: <Anchor size={14} color="#38a3b8" />,
+      desc: UI_TEXT.lensMaritimeDesc[lang],
+    },
+  ];
+
+  const macroSandboxLenses: { id: LensId; label: string; icon: React.ReactNode; desc: string }[] = [
     {
       id: 'unido',
       label: UI_TEXT.lensUnido[lang],
@@ -90,14 +88,21 @@ export const LensRail: React.FC<LensRailProps> = ({
       desc: UI_TEXT.lensRustDesc[lang],
     },
     {
-      id: 'maritime',
-      label: UI_TEXT.lensMaritime[lang],
-      icon: <Anchor size={14} color="#38a3b8" />,
-      desc: UI_TEXT.lensMaritimeDesc[lang],
+      id: 'trade',
+      label: UI_TEXT.lensTrade[lang],
+      icon: <ArrowLeftRight size={14} color="#e04f44" />,
+      desc: UI_TEXT.lensTradeDesc[lang],
+    },
+    {
+      id: 'shock',
+      label: UI_TEXT.lensShock[lang],
+      icon: <AlertTriangle size={14} color="#e2b144" />,
+      desc: UI_TEXT.lensShockDesc[lang],
     },
   ];
 
-  const activeStrategic = strategicLenses.find((s) => s.id === lens);
+  const allNonChainLenses = [overviewLens, ...backboneLenses, ...macroSandboxLenses];
+  const activeStrategic = allNonChainLenses.find((s) => s.id === lens);
   const activeChain = lens.startsWith('chain:')
     ? atlas.chains.find((c) => c.id === lens.slice(6))
     : null;
@@ -112,10 +117,24 @@ export const LensRail: React.FC<LensRailProps> = ({
   const activePowerMeta = POWER_FILTER_META[powerFuelFilter] ?? POWER_FILTER_META.all;
 
   return (
-    <aside className="lens-rail" aria-label="Strategic Lenses">
+    <aside className="lens-rail" aria-label="Atlas Navigation">
+      {/* 1. Civilization Overview */}
       <div className="rail-section-title">{UI_TEXT.lensesHeader[lang]}</div>
-      <div className="lens-list">
-        {strategicLenses.map((item) => (
+      <div className="lens-list" style={{ marginBottom: 8 }}>
+        <button
+          id="lens-btn-overview"
+          className={`lens-btn ${lens === 'overview' ? 'active' : ''}`}
+          onClick={() => onSelectLens('overview')}
+        >
+          {overviewLens.icon}
+          <span>{overviewLens.label}</span>
+        </button>
+      </div>
+
+      {/* 2. Energy & Logistics Backbone */}
+      <div className="rail-section-title">{UI_TEXT.sectionBackbone[lang]}</div>
+      <div className="lens-list" style={{ marginBottom: 8 }}>
+        {backboneLenses.map((item) => (
           <button
             key={item.id}
             id={`lens-btn-${item.id}`}
@@ -132,7 +151,7 @@ export const LensRail: React.FC<LensRailProps> = ({
       {lens === 'energy' && (
         <div
           style={{
-            marginBottom: 12,
+            marginBottom: 10,
             padding: '8px 9px',
             borderRadius: 5,
             background: '#16202b',
@@ -140,7 +159,7 @@ export const LensRail: React.FC<LensRailProps> = ({
           }}
         >
           <div style={{ fontSize: 10.5, color: '#9ba8b6', fontWeight: 600, marginBottom: 6 }}>
-            {pickText(lang, '电源类型筛选 (WRI 34,936 座)', 'Power Source Filter (WRI)')}
+            {pickText(lang, '电源类型筛选 (WRI 34,934 座)', 'Power Source Filter (WRI)')}
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
             {PRIMARY_POWER_FILTERS.map((fid) => {
@@ -215,11 +234,63 @@ export const LensRail: React.FC<LensRailProps> = ({
         </div>
       )}
 
+      {/* 3. 12 Physical Core Industries (Strict Hub + Flow Filter) */}
+      <div className="rail-section-title">{UI_TEXT.chainsHeader[lang]}</div>
+      <div
+        className="lens-list"
+        style={{
+          display: 'grid',
+          gridTemplateColumns: '1fr 1fr',
+          gap: 4,
+          marginBottom: 8,
+        }}
+      >
+        {atlas.chains.map((chain) => {
+          const lid: LensId = `chain:${chain.id}`;
+          const cnt = arcCountForChain(chain.id);
+          return (
+            <button
+              key={chain.id}
+              id={`lens-btn-${chain.id}`}
+              className={`lens-btn ${lens === lid ? 'active' : ''}`}
+              style={{ padding: '5px 7px', fontSize: 11.5, gap: 5 }}
+              title={pickText(lang, chain.name_zh, chain.name_en)}
+              onClick={() => onSelectLens(lid)}
+            >
+              <span className="lens-swatch" style={{ background: chain.color, flexShrink: 0 }} />
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {pickText(lang, chain.short_zh, chain.short_en)}
+              </span>
+              <span className="lens-count tabular" style={{ marginLeft: 'auto', fontSize: 10 }}>
+                {cnt}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* 4. Macro Diagnostics & Trade Sandbox */}
+      <div className="rail-section-title">{UI_TEXT.sectionMacroSandbox[lang]}</div>
+      <div className="lens-list">
+        {macroSandboxLenses.map((item) => (
+          <button
+            key={item.id}
+            id={`lens-btn-${item.id}`}
+            className={`lens-btn ${lens === item.id ? 'active' : ''}`}
+            onClick={() => onSelectLens(item.id)}
+          >
+            {item.icon}
+            <span>{item.label}</span>
+          </button>
+        ))}
+      </div>
+
       {/* Inline UN Comtrade Year & HS Filter when Trade lens is active */}
       {lens === 'trade' && (
         <div
           style={{
-            marginBottom: 12,
+            marginTop: 8,
+            marginBottom: 8,
             padding: '8px 9px',
             borderRadius: 5,
             background: '#16202b',
@@ -269,39 +340,6 @@ export const LensRail: React.FC<LensRailProps> = ({
           </select>
         </div>
       )}
-
-      <div className="rail-section-title">{UI_TEXT.chainsHeader[lang]}</div>
-      <div
-        className="lens-list"
-        style={{
-          display: 'grid',
-          gridTemplateColumns: '1fr 1fr',
-          gap: 4,
-        }}
-      >
-        {atlas.chains.map((chain) => {
-          const lid: LensId = `chain:${chain.id}`;
-          const cnt = arcCountForChain(chain.id);
-          return (
-            <button
-              key={chain.id}
-              id={`lens-btn-${chain.id}`}
-              className={`lens-btn ${lens === lid ? 'active' : ''}`}
-              style={{ padding: '5px 7px', fontSize: 11.5, gap: 5 }}
-              title={pickText(lang, chain.name_zh, chain.name_en)}
-              onClick={() => onSelectLens(lid)}
-            >
-              <span className="lens-swatch" style={{ background: chain.color, flexShrink: 0 }} />
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {pickText(lang, chain.short_zh, chain.short_en)}
-              </span>
-              <span className="lens-count tabular" style={{ marginLeft: 'auto', fontSize: 10 }}>
-                {cnt}
-              </span>
-            </button>
-          );
-        })}
-      </div>
 
       <div className="rail-legend">
         <div>

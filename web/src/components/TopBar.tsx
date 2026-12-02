@@ -6,6 +6,7 @@ import type { AtlasData, AuditReport, IndustrialHub, Lang } from '../types/atlas
 interface TopBarProps {
   atlas: AtlasData;
   audit: AuditReport;
+  currentYear: number;
   lang: Lang;
   focusMode: boolean;
   onChangeLang: (lang: Lang) => void;
@@ -18,6 +19,7 @@ interface TopBarProps {
 export const TopBar: React.FC<TopBarProps> = ({
   atlas,
   audit,
+  currentYear,
   lang,
   focusMode,
   onChangeLang,
@@ -75,10 +77,12 @@ export const TopBar: React.FC<TopBarProps> = ({
           <div className="search-dropdown">
             {matches.map((hub) => {
               const country = atlas.countries[hub.iso3];
+              const notYetFounded = hub.founded_year != null && hub.founded_year > currentYear;
               return (
                 <button
                   key={hub.id}
                   className="search-item"
+                  style={notYetFounded ? { opacity: 0.72 } : undefined}
                   onMouseDown={() => {
                     onJumpToHub(hub);
                     setQuery('');
@@ -88,6 +92,9 @@ export const TopBar: React.FC<TopBarProps> = ({
                   <span>{pickText(lang, hub.name_zh, hub.name_en)}</span>
                   <span className="search-item-meta">
                     {country ? pickText(lang, country.name_zh, country.name_en) : hub.iso3}
+                    {notYetFounded
+                      ? ` · ${pickText(lang, `始于 ${hub.founded_year}（点击跳转）`, `Est. ${hub.founded_year}`)}`
+                      : ''}
                   </span>
                 </button>
               );

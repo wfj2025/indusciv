@@ -12,6 +12,7 @@ import type { AtlasData, ChainId, ComtradeCorridor, IndustrialHub, Lang } from '
 interface ExplorerModalProps {
   atlas: AtlasData;
   eraIndex: number;
+  currentYear: number;
   lang: Lang;
   onClose: () => void;
   onJumpToHub: (hub: IndustrialHub) => void;
@@ -36,6 +37,7 @@ const POWER_KEYS = ['GBR', 'USA', 'DEU', 'JPN', 'KOR', 'CHN', 'IND', 'MEX', 'VNM
 export const ExplorerModal: React.FC<ExplorerModalProps> = ({
   atlas,
   eraIndex,
+  currentYear,
   lang,
   onClose,
   onJumpToHub,
@@ -94,11 +96,13 @@ export const ExplorerModal: React.FC<ExplorerModalProps> = ({
   }, [atlas.countries]);
 
   const sortedHubs = useMemo(() => {
-    return [...atlas.hubs].sort((a, b) => {
-      if (sortCol === 'power') return b.eras[eraIndex].power - a.eras[eraIndex].power;
-      return b.yields[eraIndex][sortCol] - a.yields[eraIndex][sortCol];
-    });
-  }, [atlas.hubs, eraIndex, sortCol]);
+    return atlas.hubs
+      .filter((h) => h.founded_year == null || h.founded_year <= currentYear)
+      .sort((a, b) => {
+        if (sortCol === 'power') return b.eras[eraIndex].power - a.eras[eraIndex].power;
+        return b.yields[eraIndex][sortCol] - a.yields[eraIndex][sortCol];
+      });
+  }, [atlas.hubs, eraIndex, currentYear, sortCol]);
 
   // Render stacked area SVG
   const renderSharesChart = () => {

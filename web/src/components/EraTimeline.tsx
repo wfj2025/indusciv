@@ -1,5 +1,5 @@
 import React from 'react';
-import { History, Pause, Play } from 'lucide-react';
+import { ChevronDown, History, Pause, Play } from 'lucide-react';
 import { UI_TEXT, pickText } from '../i18n/translations';
 import type { EraDef, Lang } from '../types/atlas';
 
@@ -16,6 +16,7 @@ interface EraTimelineProps {
   onTogglePlay: () => void;
   onToggleSpeed: () => void;
   onToggleCumulative: () => void;
+  onCollapse: () => void;
 }
 
 export const EraTimeline: React.FC<EraTimelineProps> = ({
@@ -31,6 +32,7 @@ export const EraTimeline: React.FC<EraTimelineProps> = ({
   onTogglePlay,
   onToggleSpeed,
   onToggleCumulative,
+  onCollapse,
 }) => {
   const current = eras[eraIndex];
 
@@ -64,11 +66,22 @@ export const EraTimeline: React.FC<EraTimelineProps> = ({
           </button>
         </div>
 
-        <div className="timeline-headline" title={pickText(lang, current.headline_stat_zh, current.headline_stat_en)}>
-          <strong style={{ color: '#e2b144', marginRight: 8 }}>
-            {pickText(lang, current.paradigm_zh, current.paradigm_en)}
-          </strong>
-          <span>— {pickText(lang, current.headline_stat_zh, current.headline_stat_en)}</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+          <div className="timeline-headline" title={pickText(lang, current.headline_stat_zh, current.headline_stat_en)}>
+            <strong style={{ color: '#e2b144', marginRight: 8 }}>
+              {pickText(lang, current.paradigm_zh, current.paradigm_en)}
+            </strong>
+            <span>— {pickText(lang, current.headline_stat_zh, current.headline_stat_en)}</span>
+          </div>
+          <button
+            id="collapse-timeline-btn"
+            className="btn-editorial"
+            style={{ height: 26, padding: '0 7px', flexShrink: 0 }}
+            onClick={onCollapse}
+            title={pickText(lang, '隐藏时间标尺', 'Hide Timeline')}
+          >
+            <ChevronDown size={14} />
+          </button>
         </div>
       </div>
 
