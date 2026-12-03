@@ -6,8 +6,16 @@ import {
   getPlantLifecycleAtYear,
   loadClusterPlants,
   plantMatchesFuelFilter,
+  type AnnualTradeQueryResult,
   type PlantLifecycleStatus,
 } from '../data/loader';
+import {
+  TEXTILE_HS_CHAPTERS,
+  TEXTILE_HS_GROUPS,
+  cleanHubDisplayName,
+  getHubIndustryRole,
+  getHubIndustryScore,
+} from '../data/industryRoles';
 import {
   DISTRICT_LABELS,
   DRIVER_META,
@@ -696,6 +704,12 @@ interface RightDrawerProps {
   cumulativeTrails: boolean;
   tradeYear: 2010 | 2023;
   tradeChainFilter: 'all' | ChainId;
+  overlayTrade: boolean;
+  tradeHsFilter: string;
+  tradeFocusCountry: string | null;
+  tradeDirection: 'both' | 'export' | 'import';
+  annualTradeResult: AnnualTradeQueryResult;
+  checkedTradeIds: Set<string> | null;
   shockConfig: ShockConfig;
   shockResult: ShockResult | null;
   selectedHub: IndustrialHub | null;
@@ -712,6 +726,12 @@ interface RightDrawerProps {
   onSelectTrade: (tradeId: string | null) => void;
   onSelectPowerNode: (nodeId: number | null) => void;
   onSelectPowerCountry: (iso3: string | null) => void;
+  onToggleOverlayTrade: () => void;
+  onChangeTradeHsFilter: (hs: string) => void;
+  onSelectTradeFocusCountry: (iso3: string | null) => void;
+  onChangeTradeDirection: (dir: 'both' | 'export' | 'import') => void;
+  onToggleTradeCheck: (flowId: string) => void;
+  onBatchTradeCheck: (mode: 'top15' | 'clear' | 'auto') => void;
   onChangeShockConfig: (cfg: ShockConfig) => void;
   onLaunchCorridorShock: (exporter: string, importer: TargetImporter, chain: ChainId) => void;
   onFlyToHub: (hub: IndustrialHub) => void;
@@ -763,6 +783,12 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
   cumulativeTrails,
   tradeYear,
   tradeChainFilter,
+  overlayTrade,
+  tradeHsFilter,
+  tradeFocusCountry,
+  tradeDirection,
+  annualTradeResult,
+  checkedTradeIds,
   shockConfig,
   shockResult,
   selectedHub,
@@ -779,6 +805,12 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
   onSelectTrade,
   onSelectPowerNode,
   onSelectPowerCountry,
+  onToggleOverlayTrade,
+  onChangeTradeHsFilter,
+  onSelectTradeFocusCountry,
+  onChangeTradeDirection,
+  onToggleTradeCheck,
+  onBatchTradeCheck,
   onChangeShockConfig,
   onLaunchCorridorShock,
   onFlyToHub,
@@ -1616,62 +1648,291 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
     );
   }
 
+  // Reusable Annual UN Comtrade Explorer (Mode A: Checkboxes + Mode B: Country Export/Import Fan)
+  const renderAnnualTradeSection = (showTextileHs: boolean) => {
+    const { effectiveYear, flows, countryStats } = annualTradeResult;
+    const anchorIsos = Object.keys(atlas.comtrade?.anchors ?? {}).sort();
+    const visibleList = flows.slice(0, 30);
+
+    return (
+      <>
+        {/* Textiles L1 4-Group + L2 Exact HS 50–67 Chapter Selector */}
+        {showTextileHs && (
+          <div className="drawer-section" style={{ paddingTop: 8, paddingBottom: 8 }}>
+            <div className="drawer-section-label">
+              {pickText(lang, '纺织细分赛道 (HS 2022 · 50–67章)', 'Textile HS 2022 Sub-Sectors (Ch. 50–67)')}
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 6 }}>
+              <button
+                className={`btn-editorial ${tradeHsFilter === 'all' ? 'active' : ''}`}
+                style={{ height: 22, fontSize: 10.5, padding: '0 7px' }}
+                onClick={() => onChangeTradeHsFilter('all')}
+              >
+                {pickText(lang, '全部纺织 (50-67)', 'All (50-67)')}
+              </button>
+              {TEXTILE_HS_GROUPS.map((g) => (
+                <button
+                  key={g.id}
+                  className={`btn-editorial ${tradeHsFilter === g.id ? 'active' : ''}`}
+                  style={{ height: 22, fontSize: 10.5, padding: '0 7px' }}
+                  onClick={() => onChangeTradeHsFilter(g.id)}
+                >
+                  {pickText(lang, g.zh, g.en)}
+                </button>
+              ))}
+            </div>
+            <select
+              className="compare-select"
+              style={{ height: 27, fontSize: 11 }}
+              value={tradeHsFilter.startsWith('grp:') || tradeHsFilter === 'all' ? 'all' : tradeHsFilter}
+              onChange={(e) => onChangeTradeHsFilter(e.target.value)}
+            >
+              <option value="all">
+                {pickText(lang, '按精确 HS 2位章筛选（50–67章）…', 'Filter by exact HS 2-digit chapter (50–67)…')}
+              </option>
+              {TEXTILE_HS_CHAPTERS.map((ch) => (
+                <option key={ch.code} value={ch.code}>
+                  {pickText(lang, ch.zh, ch.en)}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {/* Mode A vs Mode B (Single-Country Export/Import Fan) Controls */}
+        <div className="drawer-section" style={{ paddingTop: 8, paddingBottom: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+            <span className="drawer-section-label" style={{ margin: 0 }}>
+              {tradeFocusCountry
+                ? pickText(lang, '模式 B：单国进出口放射网', 'Mode B: National Export/Import Fan')
+                : pickText(lang, '模式 A：全球双边贸易走廊', 'Mode A: Global Bilateral Corridors')}
+            </span>
+            <span className="tabular" style={{ fontSize: 10.5, color: '#e2b144' }}>
+              {effectiveYear != null
+                ? currentYear > 2023
+                  ? pickText(lang, `最新年报 ${effectiveYear}`, `Latest ${effectiveYear}`)
+                  : `${effectiveYear} ${pickText(lang, '逐年实证', 'Annual')}`
+                : pickText(lang, '2000年起', 'From 2000')}
+            </span>
+          </div>
+
+          <select
+            className="compare-select"
+            style={{ height: 28, fontSize: 11.5, marginBottom: 6 }}
+            value={tradeFocusCountry ?? ''}
+            onChange={(e) => onSelectTradeFocusCountry(e.target.value || null)}
+          >
+            <option value="">
+              {pickText(lang, '🌐 全部国家（点击地图任意国切换单国视角）', '🌐 All Economies (or click any country on map)')}
+            </option>
+            {anchorIsos.map((iso) => {
+              const c = atlas.countries[iso];
+              return (
+                <option key={iso} value={iso}>
+                  {c ? pickText(lang, c.name_zh, c.name_en) : iso} ({iso})
+                </option>
+              );
+            })}
+          </select>
+
+          {tradeFocusCountry && countryStats && (
+            <>
+              <div style={{ display: 'flex', gap: 4, marginBottom: 7 }}>
+                {(['both', 'export', 'import'] as const).map((dir) => (
+                  <button
+                    key={dir}
+                    className={`btn-editorial ${tradeDirection === dir ? 'active' : ''}`}
+                    style={{ flex: 1, height: 24, fontSize: 10.5, justifyContent: 'center' }}
+                    onClick={() => onChangeTradeDirection(dir)}
+                  >
+                    {dir === 'both'
+                      ? pickText(lang, '双向对照', 'Both')
+                      : dir === 'export'
+                        ? pickText(lang, '仅看出口', 'Exports')
+                        : pickText(lang, '仅看进口', 'Imports')}
+                  </button>
+                ))}
+              </div>
+
+              <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)', gap: 5, marginBottom: 4 }}>
+                <div className="kpi-card" style={{ padding: '5px 7px' }}>
+                  <div className="kpi-label" style={{ color: '#f59e0b' }}>
+                    {pickText(lang, '出口额', 'Exports')}
+                  </div>
+                  <div className="kpi-val tabular" style={{ fontSize: 13 }}>
+                    ${countryStats.totalExportB}B
+                  </div>
+                </div>
+                <div className="kpi-card" style={{ padding: '5px 7px' }}>
+                  <div className="kpi-label" style={{ color: '#38bdf8' }}>
+                    {pickText(lang, '进口额', 'Imports')}
+                  </div>
+                  <div className="kpi-val tabular" style={{ fontSize: 13 }}>
+                    ${countryStats.totalImportB}B
+                  </div>
+                </div>
+                <div className="kpi-card" style={{ padding: '5px 7px' }}>
+                  <div className="kpi-label">
+                    {countryStats.tradeBalanceB >= 0
+                      ? pickText(lang, '顺差', 'Surplus')
+                      : pickText(lang, '逆差', 'Deficit')}
+                  </div>
+                  <div
+                    className="kpi-val tabular"
+                    style={{
+                      fontSize: 13,
+                      color: countryStats.tradeBalanceB >= 0 ? '#34d399' : '#f87171',
+                    }}
+                  >
+                    {countryStats.tradeBalanceB >= 0 ? '+' : ''}${countryStats.tradeBalanceB}B
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Checkbox Toolbar + Interactive Bilateral Corridors */}
+        <div className="drawer-section" style={{ paddingTop: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+            <span className="drawer-section-label" style={{ margin: 0 }}>
+              {pickText(lang, `勾选上屏走廊 (${visibleList.length})`, `Map Corridors (${visibleList.length})`)}
+            </span>
+            <div style={{ display: 'flex', gap: 4 }}>
+              <button
+                className="btn-editorial"
+                style={{ height: 21, fontSize: 10, padding: '0 6px' }}
+                onClick={() => onBatchTradeCheck('top15')}
+              >
+                {pickText(lang, '前15', 'Top 15')}
+              </button>
+              <button
+                className="btn-editorial"
+                style={{ height: 21, fontSize: 10, padding: '0 6px' }}
+                onClick={() => onBatchTradeCheck('clear')}
+              >
+                {pickText(lang, '清空', 'Clear')}
+              </button>
+              {checkedTradeIds != null && (
+                <button
+                  className="btn-editorial"
+                  style={{ height: 21, fontSize: 10, padding: '0 6px' }}
+                  onClick={() => onBatchTradeCheck('auto')}
+                >
+                  {pickText(lang, '默认', 'Auto')}
+                </button>
+              )}
+            </div>
+          </div>
+
+          {effectiveYear == null ? (
+            <p className="story-copy" style={{ color: '#9ba8b6' }}>
+              {pickText(
+                lang,
+                'UN Comtrade 数字化 HS 双边贸易统计始于 2000 年。请拖动底部时间标尺至 2000–2025 年查看逐年贸易流。',
+                'UN Comtrade digital HS bilateral series begins in 2000. Scrub timeline to 2000–2025.'
+              )}
+            </p>
+          ) : visibleList.length === 0 ? (
+            <p className="story-copy" style={{ color: '#9ba8b6' }}>
+              {pickText(
+                lang,
+                '正在按需加载该产业逐年分片数据，或当前筛选条件下暂无达标双边走廊。',
+                'Loading sharded annual trade data, or no corridors match the active filter.'
+              )}
+            </p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {visibleList.map((tr, idx) => {
+                const ch = chainMap.get(tr.chain);
+                const fc = atlas.countries[tr.from];
+                const tc = atlas.countries[tr.to];
+                const isChecked =
+                  checkedTradeIds != null ? checkedTradeIds.has(tr.id) : idx < (tradeFocusCountry ? 24 : 18);
+                const accent = tradeFocusCountry
+                  ? tr.role === 'export'
+                    ? '#f59e0b'
+                    : '#38bdf8'
+                  : ch?.color ?? '#e04f44';
+                return (
+                  <div
+                    key={tr.id}
+                    className="flow-link-btn"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      padding: '6px 8px',
+                      opacity: isChecked ? 1 : 0.48,
+                      cursor: 'pointer',
+                    }}
+                    onClick={() => onToggleTradeCheck(tr.id)}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={isChecked}
+                      onChange={() => {}}
+                      style={{ accentColor: accent, cursor: 'pointer', flexShrink: 0 }}
+                    />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div className="flow-link-top">
+                        <span style={{ color: accent, fontWeight: 600, fontSize: 11 }}>
+                          {fc ? pickText(lang, fc.name_zh, fc.name_en) : tr.from} →{' '}
+                          {tc ? pickText(lang, tc.name_zh, tc.name_en) : tr.to}
+                        </span>
+                        <span className="tabular" style={{ color: '#edeae4', fontWeight: 600, fontSize: 11.5 }}>
+                          ${tr.usd_b}B
+                        </span>
+                      </div>
+                      <div style={{ fontSize: 10.5, color: '#9ba8b6', display: 'flex', justifyContent: 'space-between' }}>
+                        <span>
+                          {ch ? pickText(lang, ch.short_zh, ch.short_en) : tr.chain} · HS {tr.hs_codes.slice(0, 3).join('+')}
+                          {tr.hs_codes.length > 3 ? '…' : ''}
+                        </span>
+                        {tr.pct_change != null && (
+                          <span
+                            className="tabular"
+                            style={{ color: tr.pct_change >= 0 ? '#34d399' : '#f87171' }}
+                          >
+                            {tr.pct_change >= 0 ? '+' : ''}
+                            {tr.pct_change}%
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          <p style={{ marginTop: 8, fontSize: 10.5, color: '#687686', lineHeight: 1.45 }}>
+            {UI_TEXT.tradeMirrorNote[lang]}
+          </p>
+        </div>
+      </>
+    );
+  };
+
   // ==================== 4. UN COMTRADE TRADE LENS FEED ====================
   if (lens === 'trade' && atlas.comtrade) {
-    const ranked = atlas.comtrade.corridors
-      .filter((c) => tradeChainFilter === 'all' || c.chain === tradeChainFilter)
-      .sort((a, b) =>
-        tradeYear === 2023 ? b.usd_2023_b - a.usd_2023_b : b.usd_2010_b - a.usd_2010_b
-      )
-      .slice(0, 18);
-
     return (
       <aside className="right-drawer" aria-label="UN Comtrade Trade Feed">
         <div className="drawer-header">
           <div>
             <div className="drawer-kicker" style={{ color: '#e04f44' }}>
-              UN COMTRADE PUBLIC API · {tradeYear}
+              UN COMTRADE PUBLIC API · {annualTradeResult.effectiveYear ?? tradeYear}
             </div>
             <h2 className="drawer-title">{UI_TEXT.lensTrade[lang]}</h2>
-            <p className="drawer-subtitle">{UI_TEXT.lensTradeDesc[lang]}</p>
+            <p className="drawer-subtitle">
+              {pickText(
+                lang,
+                '2000–2023 逐年分片实证数据 · 支持复选框精准勾选与点击国家查看进出口放射网',
+                '2000–2023 sharded annual bilateral data · Checkbox filtering & country Export/Import fan'
+              )}
+            </p>
           </div>
         </div>
-
-        <div className="drawer-section" style={{ borderTop: 'none', paddingTop: 6 }}>
-          <div className="drawer-section-label">
-            {pickText(lang, `TOP ${ranked.length} 真实双边贸易走廊 (${tradeYear})`, `Top ${ranked.length} Bilateral Corridors (${tradeYear})`)}
-          </div>
-          {ranked.map((tr) => {
-            const ch = chainMap.get(tr.chain);
-            const hs = atlas.comtrade?.hs_labels[tr.chain];
-            const fc = atlas.countries[tr.from];
-            const tc = atlas.countries[tr.to];
-            const val = tradeYear === 2023 ? tr.usd_2023_b : tr.usd_2010_b;
-            return (
-              <button key={tr.id} className="flow-link-btn" onClick={() => onSelectTrade(tr.id)}>
-                <div className="flow-link-top">
-                  <span style={{ color: ch?.color, fontWeight: 600 }}>
-                    {ch ? pickText(lang, ch.short_zh, ch.short_en) : tr.chain} · {hs?.code}
-                  </span>
-                  <span className="tabular" style={{ color: '#edeae4', fontWeight: 600 }}>
-                    ${val}B
-                  </span>
-                </div>
-                <div className="flow-link-title">
-                  {fc ? pickText(lang, fc.name_zh, fc.name_en) : tr.from} →{' '}
-                  {tc ? pickText(lang, tc.name_zh, tc.name_en) : tr.to}
-                </div>
-                <div style={{ fontSize: 11, color: '#9ba8b6' }} className="tabular">
-                  {tr.y2010}: ${tr.usd_2010_b}B → {tr.y2023}: ${tr.usd_2023_b}B
-                  {tr.pct_change != null ? ` (${tr.pct_change >= 0 ? '+' : ''}${tr.pct_change}%)` : ''}
-                </div>
-              </button>
-            );
-          })}
-          <p style={{ marginTop: 8, fontSize: 10.5, color: '#687686', lineHeight: 1.45 }}>
-            {UI_TEXT.tradeMirrorNote[lang]}
-          </p>
-        </div>
+        {renderAnnualTradeSection(tradeChainFilter === 'textiles')}
       </aside>
     );
   }
@@ -1688,7 +1949,11 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
           const es = h.eras[eraIndex];
           return es && es.chains.includes(activeChainId);
         })
-        .sort((a, b) => b.eras[eraIndex].power - a.eras[eraIndex].power)
+        .sort(
+          (a, b) =>
+            getHubIndustryScore(b, activeChainId, eraIndex) -
+            getHubIndustryScore(a, activeChainId, eraIndex)
+        )
     : [];
 
   const feedArcs = atlas.arcs.filter((arc) => {
@@ -1726,9 +1991,35 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
             ? pickText(lang, activeChainDef.summary_zh, activeChainDef.summary_en)
             : pickText(lang, currentEra.briefing_zh, currentEra.briefing_en)}
         </p>
+
+        {/* Direct Industry <-> UN Comtrade Trade Overlay Toggle */}
+        {activeChainDef && (
+          <div style={{ marginTop: 8, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <button
+              id="toggle-industry-trade-overlay"
+              className={`btn-editorial ${overlayTrade ? 'active' : ''}`}
+              style={{
+                height: 27,
+                fontSize: 11.5,
+                padding: '0 10px',
+                borderColor: overlayTrade ? '#e2b144' : undefined,
+              }}
+              onClick={onToggleOverlayTrade}
+            >
+              <span>
+                {overlayTrade
+                  ? pickText(lang, '✓ 已叠加 UN Comtrade 真实贸易流', '✓ UN Comtrade Trade Overlaid')
+                  : pickText(lang, '+ 叠加 UN Comtrade 真实贸易流', '+ Overlay UN Comtrade Flows')}
+              </span>
+            </button>
+          </div>
+        )}
       </div>
 
-      {/* When a specific physical industry is selected: show its ranked active industrial hubs in currentYear */}
+      {/* When Trade Overlay is ON inside a specific industry, show the interactive Mode A/B Trade Explorer */}
+      {activeChainDef && overlayTrade && renderAnnualTradeSection(activeChainId === 'textiles')}
+
+      {/* When a specific physical industry is selected: show its denoised, industry-ranked hubs */}
       {activeChainDef ? (
         <div className="drawer-section">
           <div className="drawer-section-label">
@@ -1748,10 +2039,12 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
             </p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-              {industryHubs.slice(0, 12).map((hub) => {
+              {industryHubs.slice(0, 14).map((hub) => {
                 const es = hub.eras[eraIndex];
                 const st = LIFECYCLE_LABELS[es.state];
                 const c = atlas.countries[hub.iso3];
+                const cleanName = cleanHubDisplayName(pickText(lang, hub.name_zh, hub.name_en));
+                const roleDesc = getHubIndustryRole(hub, activeChainDef.id, lang);
                 return (
                   <button
                     key={hub.id}
@@ -1763,14 +2056,25 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
                     }}
                   >
                     <div className="flow-link-top">
-                      <span style={{ color: '#edeae4', fontWeight: 600 }}>
-                        {pickText(lang, hub.name_zh, hub.name_en)}
-                      </span>
+                      <span style={{ color: '#edeae4', fontWeight: 600 }}>{cleanName}</span>
                       <span className="tabular" style={{ color: st.color, fontSize: 11 }}>
                         {pickText(lang, st.zh, st.en)} · {es.power}
                       </span>
                     </div>
-                    <div style={{ fontSize: 10.5, color: '#9ba8b6' }}>
+                    <div
+                      style={{
+                        fontSize: 10.5,
+                        color: '#cbd5e1',
+                        marginTop: 2,
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                      }}
+                      title={roleDesc}
+                    >
+                      {roleDesc}
+                    </div>
+                    <div style={{ fontSize: 10, color: '#7b8a99', marginTop: 1 }}>
                       {c ? pickText(lang, c.name_zh, c.name_en) : hub.iso3}
                       {hub.founded_year ? ` · ${pickText(lang, `始于 ${hub.founded_year}`, `Est. ${hub.founded_year}`)}` : ''}
                     </div>

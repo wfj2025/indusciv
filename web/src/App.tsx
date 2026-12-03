@@ -1,5 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { loadAtlasBundle, type LoadedBundle } from './data/loader';
+import {
+  loadAtlasBundle,
+  loadTradeShard,
+  queryAnnualTradeFlows,
+  type LoadedBundle,
+  type TradeShardData,
+} from './data/loader';
 import { FLOW_TYPE_META, UI_TEXT, pickText } from './i18n/translations';
 import { TopBar } from './components/TopBar';
 import { LensRail } from './components/LensRail';
@@ -58,6 +64,13 @@ export const App: React.FC = () => {
 
   const [tradeYear, setTradeYear] = useState<2010 | 2023>(2023);
   const [tradeChainFilter, setTradeChainFilter] = useState<'all' | ChainId>('all');
+  const [overlayTrade, setOverlayTrade] = useState<boolean>(false);
+  const [tradeHsFilter, setTradeHsFilter] = useState<string>('all');
+  const [tradeFocusCountry, setTradeFocusCountry] = useState<string | null>(null);
+  const [tradeDirection, setTradeDirection] = useState<'both' | 'export' | 'import'>('both');
+  const [checkedTradeIds, setCheckedTradeIds] = useState<Set<string> | null>(null);
+  const [tradeShards, setTradeShards] = useState<Partial<Record<ChainId, TradeShardData>>>({});
+
   const [powerFuelFilter, setPowerFuelFilter] = useState<PowerFuelFilter>('all');
   const [mapDisplayMode, setMapDisplayMode] = useState<MapDisplayMode>('both');
   const [flowTypeFilter, setFlowTypeFilter] = useState<'all' | FlowType>('all');
@@ -89,6 +102,63 @@ export const App: React.FC = () => {
       .then((data) => setBundle(data))
       .catch((err) => setError(err instanceof Error ? err.message : String(err)));
   }, []);
+
+  // Lazy-load sharded annual UN Comtrade JSON files on demand when Trade lens or Industry Trade Overlay is active
+  const activeTradeChains: ChainId[] = useMemo(() => {
+    if (!bundle) return [];
+    if (lens.startsWith('chain:')) {
+      return overlayTrade ? [lens.slice(6) as ChainId] : [];
+    }
+    if (lens === 'trade') {
+      return tradeChainFilter === 'all'
+        ? bundle.atlas.chains.map((c) => c.id)
+        : [tradeChainFilter];
+    }
+    return [];
+  }, [bundle, lens, overlayTrade, tradeChainFilter]);
+
+  useEffect(() => {
+    if (activeTradeChains.length === 0) return;
+    let cancelled = false;
+    const missing = activeTradeChains.filter((c) => !tradeShards[c]);
+    if (missing.length === 0) return;
+    Promise.all(missing.map((c) => loadTradeShard(c).then((d) => [c, d] as const))).then((entries) => {
+      if (cancelled) return;
+      setTradeShards((prev) => {
+        const next = { ...prev };
+        for (const [c, d] of entries) {
+          if (d) next[c] = d;
+        }
+        return next;
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTradeChains, tradeShards]);
+
+  const annualTradeResult = useMemo(() => {
+    const shards = activeTradeChains
+      .map((c) => tradeShards[c])
+      .filter((s): s is TradeShardData => s != null);
+    const effectiveHs =
+      activeTradeChains.length === 1 && activeTradeChains[0] === 'textiles' ? tradeHsFilter : 'all';
+    return queryAnnualTradeFlows(
+      shards,
+      currentYear,
+      effectiveHs,
+      tradeFocusCountry,
+      tradeDirection,
+      bundle?.atlas
+    );
+  }, [activeTradeChains, tradeShards, currentYear, tradeHsFilter, tradeFocusCountry, tradeDirection, bundle]);
+
+  const mapVisibleAnnualFlows = useMemo(() => {
+    if (checkedTradeIds != null) {
+      return annualTradeResult.flows.filter((f) => checkedTradeIds.has(f.id));
+    }
+    return annualTradeResult.flows.slice(0, tradeFocusCountry ? 24 : 18);
+  }, [annualTradeResult.flows, checkedTradeIds, tradeFocusCountry]);
 
   useEffect(() => {
     if (!isPlaying) return;
@@ -227,8 +297,35 @@ export const App: React.FC = () => {
   const selectedPowerNode =
     selectedPowerNodeId != null ? vectorMap.power_nodes[selectedPowerNodeId] ?? null : null;
 
+  const handleToggleTimeline = (nextShow: boolean) => {
+    setShowTimeline(nextShow);
+    flyTo(0.565, nextShow ? 0.225 : 0.242, nextShow ? 965 : 1060);
+  };
+
+  const handleToggleTradeCheck = (flowId: string) => {
+    setCheckedTradeIds((prev) => {
+      const base =
+        prev != null
+          ? new Set(prev)
+          : new Set(annualTradeResult.flows.slice(0, tradeFocusCountry ? 24 : 18).map((f) => f.id));
+      if (base.has(flowId)) base.delete(flowId);
+      else base.add(flowId);
+      return base;
+    });
+  };
+
+  const handleBatchTradeCheck = (mode: 'top15' | 'clear' | 'auto') => {
+    if (mode === 'auto') {
+      setCheckedTradeIds(null);
+    } else if (mode === 'clear') {
+      setCheckedTradeIds(new Set());
+    } else {
+      setCheckedTradeIds(new Set(annualTradeResult.flows.slice(0, 15).map((f) => f.id)));
+    }
+  };
+
   return (
-    <div className="atlas-shell">
+    <div className={`atlas-shell ${showTimeline ? '' : 'timeline-hidden'}`}>
       <TopBar
         atlas={atlas}
         audit={audit}
@@ -255,6 +352,8 @@ export const App: React.FC = () => {
           powerFuelFilter={powerFuelFilter}
           onSelectLens={(nextLens) => {
             setLens(nextLens);
+            setCheckedTradeIds(null);
+            setTradeHsFilter('all');
             if (nextLens !== 'energy') {
               setSelectedPowerNodeId(null);
               setSelectedPowerCountryIso(null);
@@ -267,8 +366,16 @@ export const App: React.FC = () => {
               setSelectedTradeId(null);
             }
           }}
-          onChangeTradeYear={setTradeYear}
-          onChangeTradeChain={setTradeChainFilter}
+          onChangeTradeYear={(yr) => {
+            setTradeYear(yr);
+            setIsPlaying(false);
+            setCurrentYear(yr);
+          }}
+          onChangeTradeChain={(ch) => {
+            setTradeChainFilter(ch);
+            setTradeHsFilter('all');
+            setCheckedTradeIds(null);
+          }}
           onChangePowerFuelFilter={setPowerFuelFilter}
         />
       )}
@@ -319,7 +426,7 @@ export const App: React.FC = () => {
                 }
               : undefined
           }
-          onClick={() => setShowTimeline((v) => !v)}
+          onClick={() => handleToggleTimeline(!showTimeline)}
         >
           {showTimeline
             ? pickText(lang, '隐藏标尺', 'Hide Timeline')
@@ -387,6 +494,10 @@ export const App: React.FC = () => {
         powerFuelFilter={powerFuelFilter}
         mapDisplayMode={mapDisplayMode}
         flowTypeFilter={flowTypeFilter}
+        overlayTrade={overlayTrade}
+        annualTradeFlows={mapVisibleAnnualFlows}
+        annualTradeYear={annualTradeResult.effectiveYear}
+        tradeFocusCountry={tradeFocusCountry}
         shockResult={shockResult}
         selectedHubId={selectedHubId}
         compareHubId={compareHubId}
@@ -430,6 +541,11 @@ export const App: React.FC = () => {
           setSelectedPowerCountryIso(iso3);
           if (iso3) setFocusMode(false);
         }}
+        onSelectTradeFocusCountry={(iso3) => {
+          setTradeFocusCountry(iso3);
+          setCheckedTradeIds(null);
+          if (iso3) setFocusMode(false);
+        }}
       />
 
       {!focusMode && (
@@ -445,6 +561,12 @@ export const App: React.FC = () => {
           cumulativeTrails={cumulativeTrails}
           tradeYear={tradeYear}
           tradeChainFilter={tradeChainFilter}
+          overlayTrade={overlayTrade}
+          tradeHsFilter={tradeHsFilter}
+          tradeFocusCountry={tradeFocusCountry}
+          tradeDirection={tradeDirection}
+          annualTradeResult={annualTradeResult}
+          checkedTradeIds={checkedTradeIds}
           shockConfig={shockConfig}
           shockResult={shockResult}
           selectedHub={selectedHub}
@@ -491,6 +613,24 @@ export const App: React.FC = () => {
           onSelectPowerCountry={(iso3) => {
             setSelectedPowerCountryIso(iso3);
           }}
+          onToggleOverlayTrade={() => {
+            setOverlayTrade((v) => !v);
+            setCheckedTradeIds(null);
+          }}
+          onChangeTradeHsFilter={(hs) => {
+            setTradeHsFilter(hs);
+            setCheckedTradeIds(null);
+          }}
+          onSelectTradeFocusCountry={(iso3) => {
+            setTradeFocusCountry(iso3);
+            setCheckedTradeIds(null);
+          }}
+          onChangeTradeDirection={(dir) => {
+            setTradeDirection(dir);
+            setCheckedTradeIds(null);
+          }}
+          onToggleTradeCheck={handleToggleTradeCheck}
+          onBatchTradeCheck={handleBatchTradeCheck}
           onChangeShockConfig={setShockConfig}
           onLaunchCorridorShock={(exporter: string, importer: TargetImporter, chain: ChainId) => {
             setShockConfig({
@@ -536,7 +676,7 @@ export const App: React.FC = () => {
           }}
           onToggleSpeed={() => setPlaySpeed((s) => (s === 1 ? 2 : 1))}
           onToggleCumulative={() => setCumulativeTrails((c) => !c)}
-          onCollapse={() => setShowTimeline(false)}
+          onCollapse={() => handleToggleTimeline(false)}
         />
       ) : (
         <button
@@ -555,7 +695,7 @@ export const App: React.FC = () => {
             fontWeight: 600,
             boxShadow: '0 4px 16px rgba(0,0,0,0.45)',
           }}
-          onClick={() => setShowTimeline(true)}
+          onClick={() => handleToggleTimeline(true)}
         >
           {currentYear} · {pickText(lang, '展开时间标尺 ▲', 'Show Timeline ▲')}
         </button>

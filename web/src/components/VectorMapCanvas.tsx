@@ -3,6 +3,7 @@ import {
   DEFAULT_POWER_TIMELINE_YEARS,
   getNodeFuelView,
   plantMatchesFuelFilter,
+  type AnnualTradeFlow,
 } from '../data/loader';
 import {
   FLOW_TYPE_META,
@@ -17,7 +18,6 @@ import type {
   AtlasData,
   ChainDef,
   ChainId,
-  ComtradeCorridor,
   FlowType,
   IndustrialHub,
   Lang,
@@ -53,6 +53,10 @@ interface VectorMapCanvasProps {
   powerFuelFilter: PowerFuelFilter;
   mapDisplayMode: MapDisplayMode;
   flowTypeFilter: 'all' | FlowType;
+  overlayTrade: boolean;
+  annualTradeFlows: AnnualTradeFlow[];
+  annualTradeYear: number | null;
+  tradeFocusCountry: string | null;
   shockResult: ShockResult | null;
   selectedHubId: string | null;
   compareHubId: string | null;
@@ -66,6 +70,7 @@ interface VectorMapCanvasProps {
   onSelectTrade: (tradeId: string | null) => void;
   onSelectPowerNode: (nodeId: number | null) => void;
   onSelectPowerCountry: (iso3: string | null) => void;
+  onSelectTradeFocusCountry: (iso3: string | null) => void;
 }
 
 interface CameraState {
@@ -179,6 +184,10 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
   powerFuelFilter,
   mapDisplayMode,
   flowTypeFilter,
+  overlayTrade,
+  annualTradeFlows,
+  annualTradeYear,
+  tradeFocusCountry,
   shockResult,
   selectedHubId,
   compareHubId,
@@ -192,6 +201,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
   onSelectTrade,
   onSelectPowerNode,
   onSelectPowerCountry,
+  onSelectTradeFocusCountry,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [hoverInfo, setHoverInfo] = useState<HoverInfo | null>(null);
@@ -309,26 +319,6 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     const dist = Math.hypot(x1 - x0, y1 - y0);
     const lift = Math.min(0.085, dist * 0.24 + 0.014);
     return { x0, y0, cx: (x0 + x1) * 0.5, cy: (y0 + y1) * 0.5 - lift, x1, y1 };
-  };
-
-  const getTradeGeometry = (tr: ComtradeCorridor) => {
-    const anchors = atlas.comtrade?.anchors;
-    if (!anchors) return null;
-    const a0 = anchors[tr.from];
-    const a1 = anchors[tr.to];
-    if (!a0 || !a1) return null;
-    const dist = Math.hypot(a1.x - a0.x, a1.y - a0.y);
-    // Offset control point slightly differently for eastbound vs westbound so bilateral pairs never overlap!
-    const dirSign = a1.x >= a0.x ? -1 : 1;
-    const lift = Math.min(0.095, dist * 0.22 + 0.018) * dirSign;
-    return {
-      x0: a0.x,
-      y0: a0.y,
-      cx: (a0.x + a1.x) * 0.5,
-      cy: (a0.y + a1.y) * 0.5 + lift,
-      x1: a1.x,
-      y1: a1.y,
-    };
   };
 
   // Main high-DPI vector render loop
@@ -728,28 +718,43 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
         ctx.restore();
       }
 
-      // 7b. Draw Real UN Comtrade Bilateral Trade Corridors (thickness scaled by actual USD $B!)
-      if (showFlows && lens === 'trade' && visibleTradeFlows.length > 0) {
-        for (let tIdx = 0; tIdx < visibleTradeFlows.length; tIdx++) {
-          const tr = visibleTradeFlows[tIdx];
-          const geom = getTradeGeometry(tr);
-          if (!geom) continue;
-          const [sx0, sy0] = worldToScreen(geom.x0, geom.y0, w, h, cam);
-          const [scx, scy] = worldToScreen(geom.cx, geom.cy, w, h, cam);
-          const [sx1, sy1] = worldToScreen(geom.x1, geom.y1, w, h, cam);
+      // 7b. Draw Real UN Comtrade Annual Bilateral Trade Flows (both in Trade lens & Industry Overlay!)
+      const tradeModeActive = lens === 'trade' || (lens.startsWith('chain:') && overlayTrade);
+      const activeTradeArcs = tradeModeActive && showFlows ? annualTradeFlows : [];
+      if (activeTradeArcs.length > 0 && atlas.comtrade) {
+        const anchors = atlas.comtrade.anchors;
+        for (let tIdx = 0; tIdx < activeTradeArcs.length; tIdx++) {
+          const tr = activeTradeArcs[tIdx];
+          const a0 = anchors[tr.from];
+          const a1 = anchors[tr.to];
+          if (!a0 || !a1) continue;
+          const dx = a1.x - a0.x;
+          const dy = a1.y - a0.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 0.001) continue;
+          const lift = Math.min(0.11, dist * 0.24) * (tr.role === 'import' ? -1 : 1);
+          const cx = (a0.x + a1.x) * 0.5 - (dy / dist) * lift;
+          const cy = (a0.y + a1.y) * 0.5 + (dx / dist) * lift;
 
-          const usdB = tradeYear === 2023 ? tr.usd_2023_b : tr.usd_2010_b;
-          const chainColor = chainMap.get(tr.chain)?.color ?? '#e04f44';
+          const [sx0, sy0] = worldToScreen(a0.x, a0.y, w, h, cam);
+          const [scx, scy] = worldToScreen(cx, cy, w, h, cam);
+          const [sx1, sy1] = worldToScreen(a1.x, a1.y, w, h, cam);
+
+          const usdB = tr.usd_b;
+          let strokeColor = chainMap.get(tr.chain)?.color ?? '#e04f44';
+          if (tradeFocusCountry) {
+            strokeColor = tr.role === 'export' ? '#f59e0b' : '#38bdf8';
+          }
           const isSel = tr.id === selectedTradeId;
           const isHov = tr.id === hoveredTradeRef.current;
-          const lw = Math.max(1.2, Math.min(7.0, 0.8 + Math.sqrt(usdB) * 0.56));
+          const lw = Math.max(1.3, Math.min(7.2, 0.9 + Math.sqrt(usdB) * 0.62));
 
           ctx.save();
           ctx.beginPath();
           ctx.moveTo(sx0, sy0);
           ctx.quadraticCurveTo(scx, scy, sx1, sy1);
-          ctx.strokeStyle = chainColor;
-          ctx.globalAlpha = isSel || isHov ? 0.98 : selectedTradeId ? 0.22 : 0.68;
+          ctx.strokeStyle = strokeColor;
+          ctx.globalAlpha = isSel || isHov ? 0.98 : selectedTradeId ? 0.24 : 0.78;
           ctx.lineWidth = isSel ? lw + 2.0 : isHov ? lw + 1.2 : lw;
           ctx.stroke();
 
@@ -767,7 +772,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
           ctx.lineTo(ax - hl * Math.cos(ang - 0.42), ay - hl * Math.sin(ang - 0.42));
           ctx.lineTo(ax - hl * Math.cos(ang + 0.42), ay - hl * Math.sin(ang + 0.42));
           ctx.closePath();
-          ctx.fillStyle = chainColor;
+          ctx.fillStyle = strokeColor;
           ctx.fill();
 
           // Animated cargo pulse packet
@@ -865,6 +870,10 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
         !showLayout
           ? new Set<string>(drawnArcs.flatMap((a) => [a.from, a.to]))
           : null;
+      const activeTradeIsos =
+        lens === 'trade' && activeTradeArcs.length > 0
+          ? new Set<string>(activeTradeArcs.flatMap((t) => [t.from, t.to]))
+          : null;
 
       const hubPulse = 0.6 + 0.4 * Math.sin(nowMs * 0.006);
       const sortedHubs = [...atlas.hubs]
@@ -872,6 +881,14 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
         .filter(({ hub, hs }) => {
           const isPinned = hub.id === selectedHubId || hub.id === compareHubId;
           if (!hs.visible && !isPinned) return false;
+          if (activeTradeIsos && !activeTradeIsos.has(hub.iso3) && !isPinned) {
+            return false;
+          }
+          if (lens === 'trade' && atlas.comtrade && !isPinned) {
+            // In pure Trade lens, only show the primary anchor hub of each active trading country to keep map crisp!
+            const anchorHubId = atlas.comtrade.anchors[hub.iso3]?.hub_id;
+            if (anchorHubId && anchorHubId !== hub.id) return false;
+          }
           if (activeFlowHubIds && !activeFlowHubIds.has(hub.id) && !isPinned) {
             return false;
           }
@@ -1032,6 +1049,10 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     selectedPowerCountryIso,
     powerFuelFilter,
     mapDisplayMode,
+    overlayTrade,
+    annualTradeFlows,
+    annualTradeYear,
+    tradeFocusCountry,
     hubMap,
     chainMap,
     chainIdxMap,
@@ -1089,16 +1110,26 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
       if (bestArc) return { type: 'arc' as const, arc: bestArc };
     }
 
-    // 2b. Visible UN Comtrade real bilateral trade corridors
-    if (mapDisplayMode !== 'layout' && lens === 'trade' && visibleTradeFlows.length > 0) {
-      let bestTr: ComtradeCorridor | null = null;
+    // 2b. Visible UN Comtrade annual bilateral trade corridors (Trade lens or Industry Overlay)
+    const tradeModeActive = lens === 'trade' || (lens.startsWith('chain:') && overlayTrade);
+    if (mapDisplayMode !== 'layout' && tradeModeActive && annualTradeFlows.length > 0 && atlas.comtrade) {
+      const anchors = atlas.comtrade.anchors;
+      let bestTr: AnnualTradeFlow | null = null;
       let bestTrDist = 12;
-      for (const tr of visibleTradeFlows) {
-        const geom = getTradeGeometry(tr);
-        if (!geom) continue;
-        const [x0, y0] = worldToScreen(geom.x0, geom.y0, w, h, cam);
-        const [cx, cy] = worldToScreen(geom.cx, geom.cy, w, h, cam);
-        const [x1, y1] = worldToScreen(geom.x1, geom.y1, w, h, cam);
+      for (const tr of annualTradeFlows) {
+        const a0 = anchors[tr.from];
+        const a1 = anchors[tr.to];
+        if (!a0 || !a1) continue;
+        const dx = a1.x - a0.x;
+        const dy = a1.y - a0.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 0.001) continue;
+        const lift = Math.min(0.11, dist * 0.24) * (tr.role === 'import' ? -1 : 1);
+        const wcx = (a0.x + a1.x) * 0.5 - (dy / dist) * lift;
+        const wcy = (a0.y + a1.y) * 0.5 + (dx / dist) * lift;
+        const [x0, y0] = worldToScreen(a0.x, a0.y, w, h, cam);
+        const [cx, cy] = worldToScreen(wcx, wcy, w, h, cam);
+        const [x1, y1] = worldToScreen(a1.x, a1.y, w, h, cam);
         for (let s = 1; s <= 15; s++) {
           const t = s / 16;
           const px = (1 - t) ** 2 * x0 + 2 * (1 - t) * t * cx + t ** 2 * x1;
@@ -1110,7 +1141,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
           }
         }
       }
-      if (bestTr) return { type: 'trade' as const, trade: bestTr };
+      if (bestTr) return { type: 'annual_trade' as const, trade: bestTr };
     }
 
     // 2c. Visible Shock Simulator disrupted & rerouted corridors
@@ -1230,18 +1261,19 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     const hit = pickAtPoint(e.clientX, e.clientY);
     hoveredHubRef.current = hit?.type === 'hub' ? hit.hub.id : null;
     hoveredArcRef.current = hit?.type === 'arc' ? hit.arc.id : null;
-    hoveredTradeRef.current = hit?.type === 'trade' ? hit.trade.id : null;
+    hoveredTradeRef.current = hit?.type === 'annual_trade' ? hit.trade.id : null;
     hoveredPowerIdRef.current = hit?.type === 'power' ? hit.node.id : null;
     hoveredIsoRef.current = hit?.type === 'country' ? hit.country.iso3 : null;
 
+    const tradeModeActive = lens === 'trade' || (lens.startsWith('chain:') && overlayTrade);
     const canvas = canvasRef.current;
     if (canvas) {
       const isClickable =
         hit?.type === 'hub' ||
         hit?.type === 'arc' ||
-        hit?.type === 'trade' ||
+        hit?.type === 'annual_trade' ||
         hit?.type === 'power' ||
-        (lens === 'energy' && hit?.type === 'country');
+        ((lens === 'energy' || tradeModeActive) && hit?.type === 'country');
       canvas.style.cursor = isClickable ? 'pointer' : 'grab';
     }
 
@@ -1278,22 +1310,28 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
           `${pickText(lang, '原2023基数', '2023 Base')}: $${rf.baseline_b}B`,
         ],
       });
-    } else if (hit.type === 'trade') {
+    } else if (hit.type === 'annual_trade') {
       const tr = hit.trade;
       const fromC = atlas.countries[tr.from];
       const toC = atlas.countries[tr.to];
-      const hsMeta = atlas.comtrade?.hs_labels[tr.chain];
+      const ch = chainMap.get(tr.chain);
       const fName = fromC ? pickText(lang, fromC.name_zh, fromC.name_en) : tr.from;
       const tName = toC ? pickText(lang, toC.name_zh, toC.name_en) : tr.to;
       const deltaStr =
-        tr.pct_change != null ? ` (${tr.pct_change >= 0 ? '+' : ''}${tr.pct_change}%)` : '';
+        tr.pct_change != null ? ` (${tr.pct_change >= 0 ? '+' : ''}${tr.pct_change}% / 5y)` : '';
+      const roleTag =
+        tr.role === 'export'
+          ? pickText(lang, '出口', 'Export')
+          : tr.role === 'import'
+            ? pickText(lang, '进口', 'Import')
+            : pickText(lang, '双边出口', 'Bilateral');
       setHoverInfo({
         screenX: e.clientX,
         screenY: e.clientY,
         title: `${fName} → ${tName}`,
         lines: [
-          `${hsMeta ? `${hsMeta.code} · ${pickText(lang, hsMeta.zh, hsMeta.en)}` : tr.chain}`,
-          `${tr.y2023}: $${tr.usd_2023_b}B · ${tr.y2010}: $${tr.usd_2010_b}B${deltaStr}`,
+          `${ch ? pickText(lang, ch.short_zh, ch.short_en) : tr.chain} · HS ${tr.hs_codes.join('+')} · ${roleTag}`,
+          `${annualTradeYear ?? 2023}: $${tr.usd_b}B${deltaStr}`,
         ],
       });
     } else if (hit.type === 'hub') {
@@ -1453,6 +1491,13 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
         }
         lines.push(`${pickText(lang, '工业综合指数', 'Industrial Index')}: ${vc.era_power[eraIndex]}/100`);
       }
+      if (tradeModeActive && !footer) {
+        footer = pickText(
+          lang,
+          '点击国家查看该国进出口放射网（Mode B）',
+          'Click country for national Export/Import fan (Mode B)'
+        );
+      }
       setHoverInfo({ screenX: e.clientX, screenY: e.clientY, title, lines, footer });
     }
   };
@@ -1463,12 +1508,19 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     if (wasMoved) return;
 
     const hit = pickAtPoint(e.clientX, e.clientY);
-    if (hit?.type === 'trade') {
+    const tradeModeActive = lens === 'trade' || (lens.startsWith('chain:') && overlayTrade);
+    if (hit?.type === 'annual_trade') {
+      const legacyId = `ct_${hit.trade.chain}_${hit.trade.from}_${hit.trade.to}`;
+      const matchLegacy = atlas.comtrade?.corridors.find((c) => c.id === legacyId);
       onSelectHub(null);
       onSelectArc(null);
       onSelectPowerNode(null);
       onSelectPowerCountry(null);
-      onSelectTrade(hit.trade.id);
+      if (matchLegacy) {
+        onSelectTrade(matchLegacy.id);
+      } else {
+        onSelectTradeFocusCountry(hit.trade.from);
+      }
     } else if (hit?.type === 'hub') {
       onSelectArc(null);
       onSelectTrade(null);
@@ -1492,6 +1544,14 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
       onSelectTrade(null);
       onSelectPowerNode(null);
       onSelectPowerCountry(hit.country.iso3);
+    } else if (tradeModeActive && hit?.type === 'country') {
+      onSelectHub(null);
+      onSelectArc(null);
+      onSelectTrade(null);
+      onSelectPowerNode(null);
+      onSelectTradeFocusCountry(
+        tradeFocusCountry === hit.country.iso3 ? null : hit.country.iso3
+      );
     }
   };
 

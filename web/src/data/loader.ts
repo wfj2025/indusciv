@@ -1,6 +1,7 @@
 import type {
   AtlasData,
   AuditReport,
+  ChainId,
   PowerFuelFilter,
   PowerNode,
   PowerPlantDetail,
@@ -8,6 +9,7 @@ import type {
   VectorMapData,
   VectorMapMeta,
 } from '../types/atlas';
+import { TEXTILE_HS_GROUPS } from './industryRoles';
 
 const DEFAULT_FUEL_TYPES = [
   'coal',
@@ -373,3 +375,221 @@ export async function loadAtlasBundle(): Promise<LoadedBundle> {
     audit,
   };
 }
+
+// ==================== SHARDED ANNUAL UN COMTRADE LOADER (2000–2023) ====================
+
+export type RawTradeSeriesTuple = [string, string, string, Record<string, number>];
+
+export interface TradeShardData {
+  chain: ChainId;
+  years: number[];
+  hs_codes: string[];
+  rows: RawTradeSeriesTuple[];
+}
+
+export interface AnnualTradeFlow {
+  id: string;
+  chain: ChainId;
+  from: string;
+  to: string;
+  usd_b: number;
+  base_usd_b: number;
+  pct_change: number | null;
+  hs_codes: string[];
+  role: 'bilateral' | 'export' | 'import';
+}
+
+export interface AnnualTradeQueryResult {
+  effectiveYear: number | null;
+  flows: AnnualTradeFlow[];
+  countryStats: {
+    iso3: string;
+    totalExportB: number;
+    totalImportB: number;
+    tradeBalanceB: number;
+  } | null;
+}
+
+const tradeShardCache = new Map<ChainId, TradeShardData | null>();
+const tradeShardPending = new Map<ChainId, Promise<TradeShardData | null>>();
+
+export async function loadTradeShard(chain: ChainId): Promise<TradeShardData | null> {
+  if (tradeShardCache.has(chain)) return tradeShardCache.get(chain) ?? null;
+  if (tradeShardPending.has(chain)) return tradeShardPending.get(chain)!;
+
+  const base = import.meta.env.BASE_URL || '/';
+  const p = fetch(`${base}data/trade/${chain}.json`)
+    .then(async (res) => {
+      if (!res.ok) return null;
+      const data = (await res.json()) as TradeShardData;
+      tradeShardCache.set(chain, data);
+      return data;
+    })
+    .catch(() => {
+      tradeShardCache.set(chain, null);
+      return null;
+    })
+    .finally(() => {
+      tradeShardPending.delete(chain);
+    });
+
+  tradeShardPending.set(chain, p);
+  return p;
+}
+
+function getValueAtYear(yrMap: Record<string, number>, year: number): number {
+  const exact = yrMap[String(year)];
+  if (exact != null) return exact;
+  const keys = Object.keys(yrMap)
+    .map(Number)
+    .filter((n) => !Number.isNaN(n))
+    .sort((a, b) => a - b);
+  if (keys.length === 0) return 0;
+  if (year <= keys[0]) {
+    return keys[0] - year <= 5 ? yrMap[String(keys[0])] : 0;
+  }
+  if (year >= keys[keys.length - 1]) {
+    return yrMap[String(keys[keys.length - 1])];
+  }
+  let lo = keys[0];
+  let hi = keys[keys.length - 1];
+  for (let i = 0; i < keys.length - 1; i++) {
+    if (keys[i] <= year && year <= keys[i + 1]) {
+      lo = keys[i];
+      hi = keys[i + 1];
+      break;
+    }
+  }
+  const vLo = yrMap[String(lo)];
+  const vHi = yrMap[String(hi)];
+  const t = (year - lo) / Math.max(1, hi - lo);
+  return vLo + (vHi - vLo) * t;
+}
+
+export function queryAnnualTradeFlows(
+  shards: TradeShardData[],
+  requestedYear: number,
+  hsFilter: string, // 'all' | 'grp:50-55' | '61' ...
+  focusCountryIso: string | null,
+  direction: 'both' | 'export' | 'import',
+  fallbackAtlas?: AtlasData
+): AnnualTradeQueryResult {
+  if (requestedYear < 2000) {
+    return { effectiveYear: null, flows: [], countryStats: null };
+  }
+  const effectiveYear = Math.min(2023, Math.max(2000, requestedYear));
+  const baseYear = Math.max(2000, effectiveYear - 5);
+
+  // Resolve allowed HS codes if hsFilter is set
+  let allowedHs: Set<string> | null = null;
+  if (hsFilter && hsFilter !== 'all') {
+    if (hsFilter.startsWith('grp:')) {
+      const grp = TEXTILE_HS_GROUPS.find((g) => g.id === hsFilter);
+      if (grp) allowedHs = new Set(grp.codes);
+    } else {
+      allowedHs = new Set([hsFilter]);
+    }
+  }
+
+  // Aggregate by (chain, from, to) across matching HS chapters
+  const agg = new Map<
+    string,
+    { chain: ChainId; from: string; to: string; usd: number; base: number; hs: Set<string> }
+  >();
+
+  if (shards.length > 0) {
+    for (const shard of shards) {
+      for (const [fromIso, toIso, hs, yrMap] of shard.rows) {
+        if (allowedHs && !allowedHs.has(hs)) continue;
+        const val = getValueAtYear(yrMap, effectiveYear);
+        if (val <= 0) continue;
+        const bval = getValueAtYear(yrMap, baseYear);
+        const key = `${shard.chain}|${fromIso}|${toIso}`;
+        let entry = agg.get(key);
+        if (!entry) {
+          entry = { chain: shard.chain, from: fromIso, to: toIso, usd: 0, base: 0, hs: new Set() };
+          agg.set(key, entry);
+        }
+        entry.usd += val;
+        entry.base += bval;
+        entry.hs.add(hs);
+      }
+    }
+  } else if (fallbackAtlas?.comtrade) {
+    // Graceful fallback when running standalone HTML offline
+    for (const c of fallbackAtlas.comtrade.corridors) {
+      const val = effectiveYear <= 2014 ? c.usd_2010_b : c.usd_2023_b;
+      if (val <= 0) continue;
+      const key = `${c.chain}|${c.from}|${c.to}`;
+      agg.set(key, {
+        chain: c.chain,
+        from: c.from,
+        to: c.to,
+        usd: val,
+        base: c.usd_2010_b,
+        hs: new Set(c.hs),
+      });
+    }
+  }
+
+  let totalExportB = 0;
+  let totalImportB = 0;
+  const flows: AnnualTradeFlow[] = [];
+
+  for (const e of agg.values()) {
+    const usd = Number(e.usd.toFixed(2));
+    const base = Number(e.base.toFixed(2));
+    if (usd < 0.02) continue;
+
+    if (focusCountryIso) {
+      const isExp = e.from === focusCountryIso;
+      const isImp = e.to === focusCountryIso;
+      if (!isExp && !isImp) continue;
+      if (isExp) totalExportB += usd;
+      if (isImp) totalImportB += usd;
+      if (direction === 'export' && !isExp) continue;
+      if (direction === 'import' && !isImp) continue;
+      const pct = base >= 0.05 ? Number((((usd - base) / base) * 100).toFixed(1)) : null;
+      flows.push({
+        id: `at_${e.chain}_${e.from}_${e.to}`,
+        chain: e.chain,
+        from: e.from,
+        to: e.to,
+        usd_b: usd,
+        base_usd_b: base,
+        pct_change: pct,
+        hs_codes: Array.from(e.hs).sort(),
+        role: isExp ? 'export' : 'import',
+      });
+    } else {
+      const pct = base >= 0.05 ? Number((((usd - base) / base) * 100).toFixed(1)) : null;
+      flows.push({
+        id: `at_${e.chain}_${e.from}_${e.to}`,
+        chain: e.chain,
+        from: e.from,
+        to: e.to,
+        usd_b: usd,
+        base_usd_b: base,
+        pct_change: pct,
+        hs_codes: Array.from(e.hs).sort(),
+        role: 'bilateral',
+      });
+    }
+  }
+
+  flows.sort((a, b) => b.usd_b - a.usd_b);
+
+  return {
+    effectiveYear,
+    flows,
+    countryStats: focusCountryIso
+      ? {
+          iso3: focusCountryIso,
+          totalExportB: Number(totalExportB.toFixed(2)),
+          totalImportB: Number(totalImportB.toFixed(2)),
+          tradeBalanceB: Number((totalExportB - totalImportB).toFixed(2)),
+        }
+      : null,
+  };
+}
+

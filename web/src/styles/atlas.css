@@ -1020,3 +1020,26 @@ select {
     overflow-x: auto;
   }
 }
+
+/* ==================== EXPANDED VIEWPORT WHEN TIMELINE IS HIDDEN ==================== */
+.lens-rail,
+.right-drawer {
+  transition: max-height 0.22s ease;
+}
+
+.zoom-stack {
+  transition: bottom 0.22s ease;
+}
+
+.atlas-shell.timeline-hidden .lens-rail {
+  max-height: calc(100vh - 122px);
+}
+
+.atlas-shell.timeline-hidden .right-drawer {
+  max-height: calc(100vh - 82px);
+}
+
+.atlas-shell.timeline-hidden .zoom-stack {
+  bottom: 16px;
+}
+
