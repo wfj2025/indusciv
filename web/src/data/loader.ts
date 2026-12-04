@@ -593,3 +593,86 @@ export function queryAnnualTradeFlows(
   };
 }
 
+// ==================== LAZY-LOADED HISTORICAL BASEMAPS (1783–1994) ====================
+
+export const HISTORICAL_MAP_YEARS = [1783, 1815, 1880, 1914, 1938, 1945, 1960, 1994] as const;
+
+export interface HistoricalPolity {
+  name: string;
+  name_zh: string;
+  color: string;
+  bbox: [number, number, number, number];
+  cx: number;
+  cy: number;
+  area: number;
+  rings: [number, number][][];
+}
+
+export interface HistoricalBasemapData {
+  year: number;
+  source: string;
+  polities: HistoricalPolity[];
+}
+
+interface RawHistoricalPayload {
+  year: number;
+  ring_scale?: number;
+  source: string;
+  polities: (Omit<HistoricalPolity, 'rings'> & { drings: number[][] })[];
+}
+
+export function getHistoricalMapYear(currentYear: number): number {
+  if (currentYear <= 1800) return 1783;
+  if (currentYear <= 1850) return 1815;
+  if (currentYear <= 1900) return 1880;
+  if (currentYear <= 1928) return 1914;
+  if (currentYear <= 1942) return 1938;
+  if (currentYear <= 1954) return 1945;
+  if (currentYear <= 1980) return 1960;
+  return 1994;
+}
+
+const historicalMapCache = new Map<number, HistoricalBasemapData | null>();
+const historicalMapPending = new Map<number, Promise<HistoricalBasemapData | null>>();
+
+export async function loadHistoricalBasemap(year: number): Promise<HistoricalBasemapData | null> {
+  if (historicalMapCache.has(year)) return historicalMapCache.get(year) ?? null;
+  if (historicalMapPending.has(year)) return historicalMapPending.get(year)!;
+
+  const base = import.meta.env.BASE_URL || '/';
+  const p = fetch(`${base}data/history/world_${year}.json`)
+    .then(async (res) => {
+      if (!res.ok) return null;
+      const raw = (await res.json()) as RawHistoricalPayload;
+      const scale = raw.ring_scale || 10000;
+      const polities: HistoricalPolity[] = raw.polities.map((pol) => ({
+        name: pol.name,
+        name_zh: pol.name_zh,
+        color: pol.color,
+        bbox: pol.bbox,
+        cx: pol.cx,
+        cy: pol.cy,
+        area: pol.area,
+        rings: pol.drings.map((dr) => decodeDeltaRing(dr, scale)),
+      }));
+      const decoded: HistoricalBasemapData = {
+        year: raw.year,
+        source: raw.source,
+        polities,
+      };
+      historicalMapCache.set(year, decoded);
+      return decoded;
+    })
+    .catch(() => {
+      historicalMapCache.set(year, null);
+      return null;
+    })
+    .finally(() => {
+      historicalMapPending.delete(year);
+    });
+
+  historicalMapPending.set(year, p);
+  return p;
+}
+
+

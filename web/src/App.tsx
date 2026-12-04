@@ -1,8 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  HISTORICAL_MAP_YEARS,
+  getHistoricalMapYear,
   loadAtlasBundle,
+  loadHistoricalBasemap,
   loadTradeShard,
   queryAnnualTradeFlows,
+  type HistoricalBasemapData,
   type LoadedBundle,
   type TradeShardData,
 } from './data/loader';
@@ -61,6 +65,8 @@ export const App: React.FC = () => {
   const [playSpeed, setPlaySpeed] = useState<1 | 2>(1);
   const [focusMode, setFocusMode] = useState<boolean>(false);
   const [showTimeline, setShowTimeline] = useState<boolean>(true);
+  const [basemapMode, setBasemapMode] = useState<'modern' | 'historical'>('modern');
+  const [historicalBasemap, setHistoricalBasemap] = useState<HistoricalBasemapData | null>(null);
 
   const [tradeYear, setTradeYear] = useState<2010 | 2023>(2023);
   const [tradeChainFilter, setTradeChainFilter] = useState<'all' | ChainId>('all');
@@ -91,6 +97,21 @@ export const App: React.FC = () => {
   const [showProvenance, setShowProvenance] = useState<boolean>(false);
 
   const eraIndex = yearToEraIndex(currentYear);
+  const activeHistYear = getHistoricalMapYear(currentYear);
+
+  useEffect(() => {
+    if (basemapMode !== 'historical') {
+      setHistoricalBasemap(null);
+      return;
+    }
+    let cancelled = false;
+    loadHistoricalBasemap(activeHistYear).then((data) => {
+      if (!cancelled) setHistoricalBasemap(data);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [basemapMode, activeHistYear]);
 
   const shockResult = useMemo(() => {
     if (!bundle) return null;
@@ -414,6 +435,35 @@ export const App: React.FC = () => {
         ))}
         <span style={{ width: 1, height: 16, background: 'rgba(226,232,240,0.16)', margin: '0 2px', alignSelf: 'center' }} />
         <button
+          id="toggle-basemap-btn"
+          className="region-pill"
+          style={
+            basemapMode === 'historical'
+              ? {
+                  background: 'rgba(226, 177, 68, 0.24)',
+                  borderColor: '#e2b144',
+                  color: '#f5e6c4',
+                  fontWeight: 600,
+                }
+              : undefined
+          }
+          onClick={() => {
+            if (basemapMode === 'modern') {
+              setBasemapMode('historical');
+              if (currentYear >= 2000) {
+                setIsPlaying(false);
+                setCurrentYear(1914);
+              }
+            } else {
+              setBasemapMode('modern');
+            }
+          }}
+        >
+          {basemapMode === 'historical'
+            ? pickText(lang, `历史版图 (${activeHistYear})`, `Historical (${activeHistYear})`)
+            : pickText(lang, '历史版图', 'Historical Map')}
+        </button>
+        <button
           id="toggle-timeline-btn"
           className="region-pill"
           style={
@@ -434,11 +484,52 @@ export const App: React.FC = () => {
         </button>
       </nav>
 
+      {/* 1-Click Historical Basemap Snapshot Bar when Historical Basemap mode is active */}
+      {basemapMode === 'historical' && (
+        <div
+          className={`map-controls-bar ${focusMode ? 'rail-collapsed' : ''}`}
+          style={{ top: 100, gap: 4 }}
+          aria-label="Historical Basemap Years"
+        >
+          <span style={{ fontSize: 10.5, color: '#d4b46a', alignSelf: 'center', marginRight: 2, fontWeight: 600 }}>
+            {pickText(lang, '历史疆域快照：', 'Historical Borders:')}
+          </span>
+          {HISTORICAL_MAP_YEARS.map((yr) => {
+            const act = activeHistYear === yr;
+            return (
+              <button
+                key={yr}
+                className="region-pill tabular"
+                style={{
+                  fontSize: 10.5,
+                  ...(act
+                    ? { background: 'rgba(226,177,68,0.24)', borderColor: '#e2b144', color: '#f5e6c4', fontWeight: 600 }
+                    : {}),
+                }}
+                onClick={() => {
+                  setIsPlaying(false);
+                  setCurrentYear(yr);
+                }}
+              >
+                {yr}
+              </button>
+            );
+          })}
+          <button
+            className="region-pill"
+            style={{ fontSize: 10.5, color: '#9ba8b6' }}
+            onClick={() => setBasemapMode('modern')}
+          >
+            {pickText(lang, '返回现代国界', 'Modern Borders')}
+          </button>
+        </div>
+      )}
+
       {/* Compact 5-Flow-Mode filter bar when migration flows are active */}
       {mapDisplayMode !== 'layout' && (lens === 'overview' || lens.startsWith('chain:')) && (
         <div
           className={`map-controls-bar ${focusMode ? 'rail-collapsed' : ''}`}
-          style={{ top: 100, gap: 4 }}
+          style={{ top: basemapMode === 'historical' ? 134 : 100, gap: 4 }}
           aria-label="Migration Flow Mode Filter"
         >
           <button
@@ -498,6 +589,7 @@ export const App: React.FC = () => {
         annualTradeFlows={mapVisibleAnnualFlows}
         annualTradeYear={annualTradeResult.effectiveYear}
         tradeFocusCountry={tradeFocusCountry}
+        historicalBasemap={basemapMode === 'historical' ? historicalBasemap : null}
         shockResult={shockResult}
         selectedHubId={selectedHubId}
         compareHubId={compareHubId}

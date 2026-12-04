@@ -4,6 +4,8 @@ import {
   getNodeFuelView,
   plantMatchesFuelFilter,
   type AnnualTradeFlow,
+  type HistoricalBasemapData,
+  type HistoricalPolity,
 } from '../data/loader';
 import {
   FLOW_TYPE_META,
@@ -57,6 +59,7 @@ interface VectorMapCanvasProps {
   annualTradeFlows: AnnualTradeFlow[];
   annualTradeYear: number | null;
   tradeFocusCountry: string | null;
+  historicalBasemap: HistoricalBasemapData | null;
   shockResult: ShockResult | null;
   selectedHubId: string | null;
   compareHubId: string | null;
@@ -188,6 +191,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
   annualTradeFlows,
   annualTradeYear,
   tradeFocusCountry,
+  historicalBasemap,
   shockResult,
   selectedHubId,
   compareHubId,
@@ -222,6 +226,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
   const hoveredTradeRef = useRef<string | null>(null);
   const hoveredPowerIdRef = useRef<number | null>(null);
   const hoveredIsoRef = useRef<string | null>(null);
+  const hoveredPolityRef = useRef<string | null>(null);
 
   const hubMap = useMemo(() => new Map<string, IndustrialHub>(atlas.hubs.map((h) => [h.id, h])), [atlas.hubs]);
   const chainMap = useMemo(() => new Map<string, ChainDef>(atlas.chains.map((c) => [c.id, c])), [atlas.chains]);
@@ -253,6 +258,25 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     }
     return { countryPaths: paths, combinedLandPath: land };
   }, [vectorMap.countries]);
+
+  // Pre-build cached Path2D vector paths for the active Historical Basemap snapshot (1783–1994)
+  const historicalPaths = useMemo(() => {
+    if (!historicalBasemap) return null;
+    const out: { polity: HistoricalPolity; path: Path2D }[] = [];
+    for (const polity of historicalBasemap.polities) {
+      const p = new Path2D();
+      for (const ring of polity.rings) {
+        if (ring.length < 3) continue;
+        p.moveTo(ring[0][0], ring[0][1]);
+        for (let i = 1; i < ring.length; i++) {
+          p.lineTo(ring[i][0], ring[i][1]);
+        }
+        p.closePath();
+      }
+      out.push({ polity, path: p });
+    }
+    return out;
+  }, [historicalBasemap]);
 
   const visibleArcs = useMemo(() => {
     if (lens === 'trade' || lens === 'shock') return [];
@@ -466,11 +490,22 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
       ctx.fill(combinedLandPath);
       ctx.restore();
 
-      // Fill each sovereign country polygon
-      for (let i = 0; i < countryPaths.length; i++) {
-        const { country, path } = countryPaths[i];
-        ctx.fillStyle = countryFill(country);
-        ctx.fill(path);
+      // Fill each sovereign territory (Historical Basemap or Modern Natural Earth)
+      if (historicalPaths) {
+        // Dark landmass silhouette underneath so unclaimed 1783/1815 frontier zones still show crisp coastlines
+        ctx.fillStyle = '#18212b';
+        ctx.fill(combinedLandPath);
+        for (let i = 0; i < historicalPaths.length; i++) {
+          const { polity, path } = historicalPaths[i];
+          ctx.fillStyle = polity.color;
+          ctx.fill(path);
+        }
+      } else {
+        for (let i = 0; i < countryPaths.length; i++) {
+          const { country, path } = countryPaths[i];
+          ctx.fillStyle = countryFill(country);
+          ctx.fill(path);
+        }
       }
 
       const showLayout = mapDisplayMode !== 'flows';
@@ -518,27 +553,74 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
 
       // Crisp international borders & coastline stroke
       ctx.lineJoin = 'round';
-      ctx.lineWidth = 0.72 / cam.zoom;
-      ctx.strokeStyle = 'rgba(155, 173, 194, 0.26)';
-      for (let i = 0; i < countryPaths.length; i++) {
-        const { country, path } = countryPaths[i];
-        if (country.iso3 === hoveredIsoRef.current) continue;
-        ctx.stroke(path);
-      }
-
-      // Highlight hovered sovereign territory border
-      if (hoveredIsoRef.current) {
+      if (historicalPaths) {
+        ctx.lineWidth = 0.82 / cam.zoom;
+        ctx.strokeStyle = 'rgba(226, 177, 68, 0.34)';
+        for (let i = 0; i < historicalPaths.length; i++) {
+          const { polity, path } = historicalPaths[i];
+          if (polity.name === hoveredPolityRef.current) continue;
+          ctx.stroke(path);
+        }
+        if (hoveredPolityRef.current) {
+          for (let i = 0; i < historicalPaths.length; i++) {
+            const { polity, path } = historicalPaths[i];
+            if (polity.name === hoveredPolityRef.current) {
+              ctx.lineWidth = 1.65 / cam.zoom;
+              ctx.strokeStyle = 'rgba(245, 208, 110, 0.92)';
+              ctx.stroke(path);
+            }
+          }
+        }
+      } else {
+        ctx.lineWidth = 0.72 / cam.zoom;
+        ctx.strokeStyle = 'rgba(155, 173, 194, 0.26)';
         for (let i = 0; i < countryPaths.length; i++) {
           const { country, path } = countryPaths[i];
-          if (country.iso3 === hoveredIsoRef.current) {
-            ctx.lineWidth = 1.45 / cam.zoom;
-            ctx.strokeStyle = 'rgba(226, 177, 68, 0.85)';
-            ctx.stroke(path);
+          if (country.iso3 === hoveredIsoRef.current) continue;
+          ctx.stroke(path);
+        }
+
+        // Highlight hovered sovereign territory border
+        if (hoveredIsoRef.current) {
+          for (let i = 0; i < countryPaths.length; i++) {
+            const { country, path } = countryPaths[i];
+            if (country.iso3 === hoveredIsoRef.current) {
+              ctx.lineWidth = 1.45 / cam.zoom;
+              ctx.strokeStyle = 'rgba(226, 177, 68, 0.85)';
+              ctx.stroke(path);
+            }
           }
         }
       }
 
       ctx.restore(); // Exit world-transform space
+
+      // 3b. Subtle Archival Imperial Labels in Historical Basemap Mode
+      if (historicalBasemap) {
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const minArea = cam.zoom < 1400 ? 0.0022 : cam.zoom < 2400 ? 0.0007 : 0.00025;
+        const placedImperial: [number, number, number, number][] = [];
+        for (const pol of historicalBasemap.polities) {
+          if (pol.area < minArea) continue;
+          const [sx, sy] = worldToScreen(pol.cx, pol.cy, w, h, cam);
+          if (sx < 40 || sx > w - 40 || sy < 70 || sy > h - 40) continue;
+          const lbl = pickText(lang, pol.name_zh, pol.name);
+          const fontSize = pol.area > 0.012 ? 12 : pol.area > 0.004 ? 10.5 : 9.5;
+          ctx.font = `italic 600 ${fontSize}px Newsreader, "Noto Serif SC", Georgia, serif`;
+          const tw = ctx.measureText(lbl).width;
+          const box: [number, number, number, number] = [sx - tw * 0.5 - 4, sy - 8, sx + tw * 0.5 + 4, sy + 8];
+          const overlaps = placedImperial.some(
+            (b) => !(box[2] < b[0] || box[0] > b[2] || box[3] < b[1] || box[1] > b[3])
+          );
+          if (overlaps) continue;
+          placedImperial.push(box);
+          ctx.fillStyle = 'rgba(226, 198, 132, 0.58)';
+          ctx.fillText(lbl, sx, sy);
+        }
+        ctx.restore();
+      }
 
       // 4. Energy Lens: Dynamic Annual WRI Power Plants filtered by powerFuelFilter
       if (showLayout && lens === 'energy') {
@@ -1053,6 +1135,8 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     annualTradeFlows,
     annualTradeYear,
     tradeFocusCountry,
+    historicalPaths,
+    historicalBasemap,
     hubMap,
     chainMap,
     chainIdxMap,
@@ -1218,8 +1302,23 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
       }
     }
 
-    // 5. Vector sovereign territory hit-test (bbox fast reject + ray cast)
+    // 5. Historical Polity hit-test (when Historical Basemap mode is active)
     const [wx, wy] = screenToWorld(sx, sy, w, h, cam);
+    if (historicalBasemap) {
+      // Iterate in reverse (smallest polities first so enclaves/sub-states win over huge empires)
+      for (let i = historicalBasemap.polities.length - 1; i >= 0; i--) {
+        const pol = historicalBasemap.polities[i];
+        const [minx, miny, maxx, maxy] = pol.bbox;
+        if (wx < minx || wx > maxx || wy < miny || wy > maxy) continue;
+        for (const ring of pol.rings) {
+          if (pointInRing(wx, wy, ring)) {
+            return { type: 'historical_polity' as const, polity: pol, year: historicalBasemap.year };
+          }
+        }
+      }
+    }
+
+    // 5b. Vector sovereign territory hit-test (bbox fast reject + ray cast)
     for (let i = 0; i < vectorMap.countries.length; i++) {
       const vc = vectorMap.countries[i];
       const [minx, miny, maxx, maxy] = vc.bbox;
@@ -1264,6 +1363,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     hoveredTradeRef.current = hit?.type === 'annual_trade' ? hit.trade.id : null;
     hoveredPowerIdRef.current = hit?.type === 'power' ? hit.node.id : null;
     hoveredIsoRef.current = hit?.type === 'country' ? hit.country.iso3 : null;
+    hoveredPolityRef.current = hit?.type === 'historical_polity' ? hit.polity.name : null;
 
     const tradeModeActive = lens === 'trade' || (lens.startsWith('chain:') && overlayTrade);
     const canvas = canvasRef.current;
@@ -1282,7 +1382,22 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
       return;
     }
 
-    if (hit.type === 'shock_disrupted') {
+    if (hit.type === 'historical_polity') {
+      const pol = hit.polity;
+      const title =
+        lang === 'zh' && pol.name_zh !== pol.name
+          ? `${pol.name_zh} (${pol.name})`
+          : pol.name;
+      setHoverInfo({
+        screenX: e.clientX,
+        screenY: e.clientY,
+        title,
+        lines: [
+          pickText(lang, `${hit.year} 年历史疆域版图`, `${hit.year} Historical Territory`),
+          pickText(lang, '来源：aourednik/historical-basemaps 开源历史地理库', 'Source: aourednik/historical-basemaps'),
+        ],
+      });
+    } else if (hit.type === 'shock_disrupted') {
       const df = hit.flow;
       const fc = atlas.countries[df.from];
       const tc = atlas.countries[df.to];
