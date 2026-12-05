@@ -113,6 +113,53 @@ export const ProvenanceModal: React.FC<ProvenanceModalProps> = ({ audit, lang, o
             </div>
           </div>
 
+          {/* Automated Annual Data Sync Pipeline (owid/etl paradigm) */}
+          <div
+            className="stat-cell"
+            style={{
+              marginBottom: 18,
+              borderLeft: '3px solid #38a3b8',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+              flexWrap: 'wrap',
+            }}
+          >
+            <div>
+              <div className="drawer-section-label" style={{ color: '#38a3b8', marginBottom: 4 }}>
+                {pickText(lang, '自动化年度数据同步流水线（GitHub Actions · owid/etl 范式）', 'Automated Annual Data Sync Pipeline (GitHub Actions)')}
+              </div>
+              <div className="story-copy" style={{ fontSize: 12 }}>
+                {pickText(
+                  lang,
+                  '每年 1 月 15 日与 7 月 15 日定时全量拉取 World Bank / UNIDO / OWID / WRI / UN Comtrade 最新公开统计，经 verify_audit.py 审计通过后自动重新构建并发布至 GitHub Pages。',
+                  'Scheduled twice yearly (Jan 15 & Jul 15 UTC) to refresh World Bank, UNIDO, OWID, WRI & UN Comtrade datasets, gated by verify_audit.py before publishing to GitHub Pages.'
+                )}
+              </div>
+            </div>
+            <a
+              href="https://github.com/wfj2025/indusciv/actions/workflows/annual-data-sync.yml"
+              target="_blank"
+              rel="noreferrer"
+              className="region-pill"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                textDecoration: 'none',
+                borderColor: 'rgba(56, 163, 184, 0.55)',
+                color: '#a5f3fc',
+                background: 'rgba(56, 163, 184, 0.14)',
+                fontWeight: 600,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <span>{pickText(lang, '手动一键触发同步', 'Run Manual Sync')}</span>
+              <ExternalLink size={12} />
+            </a>
+          </div>
+
           {/* Public Sources Registry Table */}
           <div className="drawer-section-label">
             {pickText(lang, '已接入公开数据源清单（ETL 实时抓取）', 'Ingested Public Data Sources (Live Python ETL)')}

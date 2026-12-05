@@ -1,0 +1,113 @@
+name: Annual Public Data Auto-Sync (ETL)
+
+on:
+  schedule:
+    # Twice yearly (Jan 15 & Jul 15 at 03:00 UTC) aligned with World Bank / UNIDO / UN Comtrade release windows
+    - cron: "0 3 15 1,7 *"
+  workflow_dispatch:
+    inputs:
+      force_fetch:
+        description: "Force re-download from World Bank, UNIDO, OWID, WRI & UN Comtrade"
+        type: boolean
+        default: true
+      publish_mode:
+        description: "How to publish updated datasets"
+        type: choice
+        options:
+          - direct_main
+          - pull_request
+        default: direct_main
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: "annual-data-sync"
+  cancel-in-progress: false
+
+jobs:
+  sync-and-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: "etl/requirements.txt"
+
+      - name: Install Python ETL dependencies
+        run: pip install -r etl/requirements.txt
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: "web/package-lock.json"
+
+      - name: Run Multi-Source Public Data ETL
+        env:
+          FORCE_FETCH: ${{ inputs.force_fetch == false && 'false' || 'true' }}
+        run: |
+          if [ "$FORCE_FETCH" = "true" ]; then
+            python3 etl/run_pipeline.py --force-fetch
+          else
+            python3 etl/run_pipeline.py
+          fi
+
+      - name: Run Data Integrity Audit Gate
+        run: python3 etl/verify_audit.py
+
+      - name: Build & Verify Web Atlas + Standalone HTML
+        run: |
+          cd web
+          npm ci
+          npm run build
+          cd ..
+          python3 etl/build_standalone.py
+
+      - name: Check for Dataset Updates
+        id: diff_check
+        run: |
+          if [ -n "$(git status --porcelain web/public/data/ dist/)" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No dataset changes detected." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Commit & Publish Updated Datasets
+        if: steps.diff_check.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PUBLISH_MODE: ${{ inputs.publish_mode || 'direct_main' }}
+        run: |
+          git config user.name "indusciv-bot[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          SYNC_DATE=$(date -u +"%Y-%m-%d")
+          git add web/public/data/ dist/indusciv_standalone.html
+
+          if [ "$PUBLISH_MODE" = "pull_request" ]; then
+            BRANCH="chore/data-sync-${SYNC_DATE}"
+            git checkout -b "$BRANCH"
+            git commit -m "chore(data): automated public dataset sync (${SYNC_DATE})"
+            git push -u origin "$BRANCH" --force
+            gh pr create \
+              --title "chore(data): Annual Public Data Sync (${SYNC_DATE})" \
+              --body "Automated ETL refresh across World Bank, UNIDO, OWID, WRI, and UN Comtrade. Integrity audit passed (\`audit_report.json: PASS\`)." \
+              --base main \
+              --head "$BRANCH" || true
+          else
+            git commit -m "chore(data): automated public dataset sync (${SYNC_DATE})"
+            git push origin HEAD:main
+            gh workflow run deploy-pages.yml --ref main
+          fi
