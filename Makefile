@@ -1,10 +1,15 @@
-.PHONY: etl etl-cached audit dev build standalone verify
+.PHONY: etl etl-cached political-etl audit dev build standalone verify
 
 etl:
 	python3 etl/run_pipeline.py
+	python3 etl/build_political_atlas.py
+
+political-etl:
+	python3 etl/build_political_atlas.py
 
 etl-cached:
 	python3 etl/run_pipeline.py --skip-fetch
+	python3 etl/build_political_atlas.py
 
 audit:
 	python3 etl/verify_audit.py

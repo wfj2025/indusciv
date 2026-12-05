@@ -4,6 +4,7 @@ import {
   getHistoricalMapYear,
   loadAtlasBundle,
   loadHistoricalBasemap,
+  loadPoliticalAtlas,
   loadTradeShard,
   queryAnnualTradeFlows,
   type HistoricalBasemapData,
@@ -13,9 +14,11 @@ import {
 import { FLOW_TYPE_META, UI_TEXT, pickText } from './i18n/translations';
 import { TopBar } from './components/TopBar';
 import { LensRail } from './components/LensRail';
+import { PoliticalLensRail } from './components/PoliticalLensRail';
 import { VectorMapCanvas, type CameraTarget } from './components/VectorMapCanvas';
 import { EraTimeline } from './components/EraTimeline';
 import { RightDrawer } from './components/RightDrawer';
+import { PoliticalRightDrawer } from './components/PoliticalRightDrawer';
 import { ExplorerModal } from './components/ExplorerModal';
 import { ProvenanceModal } from './components/ProvenanceModal';
 import {
@@ -24,6 +27,13 @@ import {
   type ShockConfig,
   type TargetImporter,
 } from './utils/shockEngine';
+import {
+  filterPoliticalEdges,
+  getAvailableMonthsForYear,
+  parseGpraGlobalJson,
+  politicalYearToEraIndex,
+  resolvePoliticalSnapshot,
+} from './utils/gpraAdapter';
 import type {
   ChainId,
   ComtradeCorridor,
@@ -34,6 +44,15 @@ import type {
   MapDisplayMode,
   PowerFuelFilter,
 } from './types/atlas';
+import type {
+  AppMode,
+  PoliticalAtlasData,
+  PoliticalColorMode,
+  PoliticalLensId,
+  PoliticalMetric,
+  PoliticalRelationFilter,
+  PoliticalSnapshot,
+} from './types/political';
 
 const REGION_PRESETS: { id: keyof typeof UI_TEXT.regions; x: number; y: number; zoom: number }[] = [
   { id: 'global', x: 0.565, y: 0.225, zoom: 965 },
@@ -97,8 +116,84 @@ export const App: React.FC = () => {
   const [showExplorer, setShowExplorer] = useState<boolean>(false);
   const [showProvenance, setShowProvenance] = useState<boolean>(false);
 
+  // Political Landscape Evolution Atlas state
+  const [appMode, setAppMode] = useState<AppMode>('industrial');
+  const [politicalAtlas, setPoliticalAtlas] = useState<PoliticalAtlasData | null>(null);
+  const [politicalLens, setPoliticalLens] = useState<PoliticalLensId>('blocs');
+  const [politicalMetric, setPoliticalMetric] = useState<PoliticalMetric>('relation_valence');
+  const [politicalColorMode, setPoliticalColorMode] = useState<PoliticalColorMode>('relation');
+  const [politicalRelationFilter, setPoliticalRelationFilter] = useState<PoliticalRelationFilter>('all');
+  const [politicalBackboneLimit, setPoliticalBackboneLimit] = useState<0 | 3 | 5>(5);
+  const [politicalFocalCountries, setPoliticalFocalCountries] = useState<string[]>([]);
+  const [politicalInstitutionId, setPoliticalInstitutionId] = useState<string | null>(null);
+  const [selectedPoliticalCountry, setSelectedPoliticalCountry] = useState<string | null>(null);
+  const [selectedPoliticalEdgeId, setSelectedPoliticalEdgeId] = useState<string | null>(null);
+  const [politicalMonth, setPoliticalMonth] = useState<number | null>(null);
+  const [customGpraSnapshots, setCustomGpraSnapshots] = useState<Record<string, PoliticalSnapshot>>({});
+  const [gpraImportError, setGpraImportError] = useState<string | null>(null);
+
   const eraIndex = yearToEraIndex(currentYear);
+  const politicalEraIndex = politicalYearToEraIndex(currentYear);
   const activeHistYear = getHistoricalMapYear(currentYear);
+
+  useEffect(() => {
+    loadPoliticalAtlas().then((data) => {
+      if (data) setPoliticalAtlas(data);
+    });
+  }, []);
+
+  const politicalSnapshot = useMemo(() => {
+    if (!politicalAtlas) return null;
+    return resolvePoliticalSnapshot(politicalAtlas, currentYear, politicalMonth, customGpraSnapshots);
+  }, [politicalAtlas, currentYear, politicalMonth, customGpraSnapshots]);
+
+  const availablePoliticalMonths = useMemo(() => {
+    if (!politicalAtlas) return [];
+    return getAvailableMonthsForYear(politicalAtlas, currentYear, customGpraSnapshots);
+  }, [politicalAtlas, currentYear, customGpraSnapshots]);
+
+  const visiblePoliticalEdges = useMemo(() => {
+    if (!politicalSnapshot) return [];
+    return filterPoliticalEdges(politicalSnapshot, {
+      focalCountries: politicalFocalCountries,
+      relationFilter: politicalRelationFilter,
+      metric: politicalMetric,
+      backboneLimit: politicalBackboneLimit,
+    });
+  }, [
+    politicalSnapshot,
+    politicalFocalCountries,
+    politicalRelationFilter,
+    politicalMetric,
+    politicalBackboneLimit,
+  ]);
+
+  const handleImportGpraFile = useCallback(
+    async (file: File) => {
+      if (!politicalAtlas) return;
+      try {
+        setGpraImportError(null);
+        const text = await file.text();
+        const parsed = parseGpraGlobalJson(JSON.parse(text), politicalAtlas);
+        setCustomGpraSnapshots((prev) => ({ ...prev, [parsed.key]: parsed }));
+        setCurrentYear(parsed.year);
+        setPoliticalMonth(parsed.month);
+        setSelectedPoliticalCountry(null);
+        setSelectedPoliticalEdgeId(null);
+      } catch (err) {
+        setGpraImportError(err instanceof Error ? err.message : String(err));
+      }
+    },
+    [politicalAtlas]
+  );
+
+  const handleChangeAppMode = useCallback((nextMode: AppMode) => {
+    setAppMode(nextMode);
+    setIsPlaying(false);
+    if (nextMode === 'political') {
+      setCurrentYear((y) => (y < 1945 ? 2025 : y));
+    }
+  }, []);
 
   useEffect(() => {
     if (basemapMode !== 'historical') {
@@ -381,7 +476,9 @@ export const App: React.FC = () => {
         audit={audit}
         currentYear={currentYear}
         lang={lang}
+        appMode={appMode}
         focusMode={focusMode}
+        onChangeAppMode={handleChangeAppMode}
         onChangeLang={setLang}
         onToggleFocusMode={() => setFocusMode((m) => !m)}
         onOpenExplorer={() => setShowExplorer(true)}
@@ -389,7 +486,42 @@ export const App: React.FC = () => {
         onJumpToHub={handleJumpToHub}
       />
 
-      {!focusMode && (
+      {!focusMode && appMode === 'political' && politicalAtlas && politicalSnapshot ? (
+        <PoliticalLensRail
+          politicalAtlas={politicalAtlas}
+          snapshot={politicalSnapshot}
+          currentYear={currentYear}
+          lang={lang}
+          politicalLens={politicalLens}
+          metric={politicalMetric}
+          colorMode={politicalColorMode}
+          relationFilter={politicalRelationFilter}
+          backboneLimit={politicalBackboneLimit}
+          focalCountries={politicalFocalCountries}
+          selectedInstitutionId={politicalInstitutionId}
+          importedKeys={Object.keys(customGpraSnapshots)}
+          importError={gpraImportError}
+          onSelectPoliticalLens={(nextL) => {
+            setPoliticalLens(nextL);
+            if (nextL !== 'institutions') setPoliticalInstitutionId(null);
+          }}
+          onChangeMetric={setPoliticalMetric}
+          onChangeColorMode={setPoliticalColorMode}
+          onChangeRelationFilter={setPoliticalRelationFilter}
+          onChangeBackboneLimit={setPoliticalBackboneLimit}
+          onToggleFocalCountry={(iso) => {
+            setPoliticalFocalCountries((prev) =>
+              prev.includes(iso) ? prev.filter((c) => c !== iso) : [...prev, iso]
+            );
+          }}
+          onClearFocals={() => setPoliticalFocalCountries([])}
+          onSelectInstitution={(id) => {
+            setPoliticalInstitutionId(id);
+            if (id) setPoliticalLens('institutions');
+          }}
+          onImportGpraFile={(file) => void handleImportGpraFile(file)}
+        />
+      ) : !focusMode ? (
         <LensRail
           atlas={atlas}
           eraIndex={eraIndex}
@@ -428,7 +560,7 @@ export const App: React.FC = () => {
           }}
           onChangePowerFuelFilter={setPowerFuelFilter}
         />
-      )}
+      ) : null}
 
       <nav className={`map-controls-bar ${focusMode ? 'rail-collapsed' : ''}`} aria-label="Region Quick Jump & Layer Mode">
         {REGION_PRESETS.map((reg) => (
@@ -634,6 +766,17 @@ export const App: React.FC = () => {
         currentYear={currentYear}
         lens={lens}
         lang={lang}
+        appMode={appMode}
+        politicalAtlas={politicalAtlas}
+        politicalSnapshot={politicalSnapshot}
+        politicalEdges={visiblePoliticalEdges}
+        politicalLens={politicalLens}
+        politicalMetric={politicalMetric}
+        politicalColorMode={politicalColorMode}
+        politicalFocalCountries={politicalFocalCountries}
+        politicalInstitutionId={politicalInstitutionId}
+        selectedPoliticalCountry={selectedPoliticalCountry}
+        selectedPoliticalEdgeId={selectedPoliticalEdgeId}
         cumulativeTrails={cumulativeTrails}
         tradeYear={tradeYear}
         tradeChainFilter={tradeChainFilter}
@@ -660,6 +803,8 @@ export const App: React.FC = () => {
           setSelectedTradeId(null);
           setSelectedPowerNodeId(null);
           setSelectedPowerCountryIso(null);
+          setSelectedPoliticalCountry(null);
+          setSelectedPoliticalEdgeId(null);
           setSelectedHubId(id);
           if (id) setFocusMode(false);
         }}
@@ -670,6 +815,8 @@ export const App: React.FC = () => {
           setSelectedArcId(null);
           setSelectedPowerNodeId(null);
           setSelectedPowerCountryIso(null);
+          setSelectedPoliticalCountry(null);
+          setSelectedPoliticalEdgeId(null);
           setSelectedTradeId(id);
           if (id) setFocusMode(false);
         }}
@@ -695,9 +842,47 @@ export const App: React.FC = () => {
           setCheckedTradeIds(null);
           if (iso3) setFocusMode(false);
         }}
+        onSelectPoliticalCountry={(iso3) => {
+          setSelectedPoliticalEdgeId(null);
+          setSelectedPoliticalCountry(iso3);
+          if (iso3) setFocusMode(false);
+        }}
+        onSelectPoliticalEdge={(edgeId) => {
+          setSelectedPoliticalCountry(null);
+          setSelectedPoliticalEdgeId(edgeId);
+          if (edgeId) setFocusMode(false);
+        }}
       />
 
-      {!focusMode && (
+      {!focusMode &&
+      politicalAtlas &&
+      politicalSnapshot &&
+      (appMode === 'political' ||
+        (appMode === 'fusion' && (selectedPoliticalCountry != null || selectedPoliticalEdgeId != null))) ? (
+        <PoliticalRightDrawer
+          politicalAtlas={politicalAtlas}
+          snapshot={politicalSnapshot}
+          visibleEdges={visiblePoliticalEdges}
+          currentYear={currentYear}
+          lang={lang}
+          selectedCountryIso={selectedPoliticalCountry}
+          selectedEdgeId={selectedPoliticalEdgeId}
+          customSnapshots={customGpraSnapshots}
+          onSelectCountry={(iso) => {
+            setSelectedPoliticalEdgeId(null);
+            setSelectedPoliticalCountry(iso);
+          }}
+          onSelectEdge={(edgeId) => {
+            setSelectedPoliticalCountry(null);
+            setSelectedPoliticalEdgeId(edgeId);
+          }}
+          onJumpToYear={(yr) => {
+            setIsPlaying(false);
+            setPoliticalMonth(null);
+            setCurrentYear(yr);
+          }}
+        />
+      ) : !focusMode ? (
         <RightDrawer
           atlas={atlas}
           powerNodes={vectorMap.power_nodes}
@@ -812,25 +997,39 @@ export const App: React.FC = () => {
           onFlyToHub={(hub) => flyTo(hub.x, hub.y, 3300)}
           onFlyToPoint={flyTo}
         />
-      )}
+      ) : null}
 
       {showTimeline ? (
         <EraTimeline
-          eras={atlas.eras}
-          eraIndex={eraIndex}
+          eras={appMode === 'political' && politicalAtlas ? politicalAtlas.eras : atlas.eras}
+          eraIndex={appMode === 'political' ? politicalEraIndex : eraIndex}
           currentYear={currentYear}
+          minYear={appMode === 'political' ? 1945 : 1760}
+          availableMonths={appMode === 'political' || appMode === 'fusion' ? availablePoliticalMonths : []}
+          activeMonth={politicalMonth}
           lang={lang}
           isPlaying={isPlaying}
           playSpeed={playSpeed}
           cumulativeTrails={cumulativeTrails}
-          onSelectEra={handleSelectEra}
+          onSelectEra={(idx) => {
+            if (appMode === 'political' && politicalAtlas) {
+              setIsPlaying(false);
+              setPoliticalMonth(null);
+              const target = politicalAtlas.eras[idx];
+              if (target) setCurrentYear(target.anchor_year);
+            } else {
+              handleSelectEra(idx);
+            }
+          }}
           onScrubYear={(yr) => {
             setIsPlaying(false);
+            setPoliticalMonth(null);
             setCurrentYear(yr);
           }}
+          onSelectMonth={setPoliticalMonth}
           onTogglePlay={() => {
             if (!isPlaying && currentYear >= 2025) {
-              setCurrentYear(1760);
+              setCurrentYear(appMode === 'political' ? 1945 : 1760);
             }
             setIsPlaying((p) => !p);
           }}

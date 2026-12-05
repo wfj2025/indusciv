@@ -44,6 +44,22 @@ import {
   type AggregatedTradeTrunk,
   type MacroRegionId,
 } from '../utils/regionalAggregation';
+import type {
+  AppMode,
+  PoliticalAtlasData,
+  PoliticalColorMode,
+  PoliticalCountry,
+  PoliticalEdge,
+  PoliticalLensId,
+  PoliticalMetric,
+  PoliticalSnapshot,
+} from '../types/political';
+import {
+  getEdgeMetricValue,
+  getInstitutionMembersAtYear,
+  getPoliticalEdgeColor,
+  OBSERVER_PALETTE,
+} from '../utils/gpraAdapter';
 
 export interface CameraTarget {
   x: number;
@@ -59,6 +75,17 @@ interface VectorMapCanvasProps {
   currentYear: number;
   lens: LensId;
   lang: Lang;
+  appMode: AppMode;
+  politicalAtlas: PoliticalAtlasData | null;
+  politicalSnapshot: PoliticalSnapshot | null;
+  politicalEdges: PoliticalEdge[];
+  politicalLens: PoliticalLensId;
+  politicalMetric: PoliticalMetric;
+  politicalColorMode: PoliticalColorMode;
+  politicalFocalCountries: string[];
+  politicalInstitutionId: string | null;
+  selectedPoliticalCountry: string | null;
+  selectedPoliticalEdgeId: string | null;
   cumulativeTrails: boolean;
   tradeYear: 2010 | 2023;
   tradeChainFilter: 'all' | ChainId;
@@ -86,6 +113,8 @@ interface VectorMapCanvasProps {
   onSelectPowerNode: (nodeId: number | null) => void;
   onSelectPowerCountry: (iso3: string | null) => void;
   onSelectTradeFocusCountry: (iso3: string | null) => void;
+  onSelectPoliticalCountry: (iso3: string | null) => void;
+  onSelectPoliticalEdge: (edgeId: string | null) => void;
 }
 
 interface CameraState {
@@ -193,6 +222,17 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
   currentYear,
   lens,
   lang,
+  appMode,
+  politicalAtlas,
+  politicalSnapshot,
+  politicalEdges,
+  politicalLens,
+  politicalMetric,
+  politicalColorMode,
+  politicalFocalCountries,
+  politicalInstitutionId,
+  selectedPoliticalCountry,
+  selectedPoliticalEdgeId,
   cumulativeTrails,
   tradeYear,
   tradeChainFilter,
@@ -220,10 +260,19 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
   onSelectPowerNode,
   onSelectPowerCountry,
   onSelectTradeFocusCountry,
+  onSelectPoliticalCountry,
+  onSelectPoliticalEdge,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [hoverInfo, setHoverInfo] = useState<HoverInfo | null>(null);
   const [zoomAutoExpanded, setZoomAutoExpanded] = useState<boolean>(false);
+  const politicalCountryMap = useMemo(() => {
+    const m = new Map<string, PoliticalCountry>();
+    if (politicalAtlas) {
+      for (const c of politicalAtlas.countries) m.set(c.iso3, c);
+    }
+    return m;
+  }, [politicalAtlas]);
   const zoomAutoExpandedRef = useRef<boolean>(false);
 
   const camRef = useRef<CameraState>({ cx: 0.565, cy: 0.225, zoom: 980 });
@@ -394,7 +443,62 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     const rgbRdMid: [number, number, number] = [45, 122, 148];
     const rgbRdTop: [number, number, number] = [86, 196, 216];
 
+    const polCommColorMap = new Map<string, string>();
+    const polInstMemberSet = new Set<string>();
+    let polInstColor = '#e2b144';
+    const polFocalValenceMap = new Map<string, number>();
+
+    if ((appMode === 'political' || appMode === 'fusion') && politicalSnapshot) {
+      for (const comm of politicalSnapshot.structure.communities) {
+        for (const iso of comm.members) {
+          polCommColorMap.set(iso, comm.color);
+        }
+      }
+      if (politicalInstitutionId && politicalAtlas) {
+        const inst = politicalAtlas.institutions.find((i) => i.id === politicalInstitutionId);
+        if (inst) {
+          polInstColor = inst.color;
+          for (const iso of getInstitutionMembersAtYear(inst, currentYear)) {
+            polInstMemberSet.add(iso);
+          }
+        }
+      }
+      if (politicalFocalCountries.length === 1) {
+        const focal = politicalFocalCountries[0];
+        for (const e of politicalSnapshot.edges) {
+          if (e.a === focal) polFocalValenceMap.set(e.b, e.relation_valence);
+          else if (e.b === focal) polFocalValenceMap.set(e.a, e.relation_valence);
+        }
+      }
+    }
+
     const countryFill = (vc: VectorCountry): string => {
+      if ((appMode === 'political' || appMode === 'fusion') && politicalSnapshot) {
+        const iso = vc.iso3;
+        if (politicalInstitutionId && polInstMemberSet.size > 0) {
+          if (polInstMemberSet.has(iso)) {
+            return mixRgb(rgbLandBase, hexToRgb(polInstColor), appMode === 'fusion' ? 0.42 : 0.62);
+          }
+          return '#131b25';
+        }
+        if (politicalFocalCountries.length === 1) {
+          const focal = politicalFocalCountries[0];
+          if (iso === focal) return mixRgb(rgbLandBase, [226, 177, 68], 0.72);
+          const v = polFocalValenceMap.get(iso);
+          if (v != null) {
+            if (v >= 5) return mixRgb(rgbLandBase, [59, 165, 122], 0.22 + (v / 100) * 0.48);
+            if (v <= -5) return mixRgb(rgbLandBase, [224, 79, 68], 0.22 + (-v / 100) * 0.52);
+            return mixRgb(rgbLandBase, [226, 177, 68], 0.32);
+          }
+          return '#131b25';
+        }
+        const commColor = polCommColorMap.get(iso);
+        if (commColor) {
+          return mixRgb(rgbLandBase, hexToRgb(commColor), appMode === 'fusion' ? 0.34 : 0.48);
+        }
+        if (appMode === 'political') return '#151e29';
+      }
+
       const p = vc.era_power[eraIndex] / 100;
       if (lens === 'shock' && shockResult) {
         const delta = shockResult.country_net_delta[vc.iso3] ?? 0;
@@ -539,8 +643,8 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
         }
       }
 
-      const showLayout = mapDisplayMode !== 'flows';
-      const showFlows = mapDisplayMode !== 'layout';
+      const showLayout = appMode !== 'political' && mapDisplayMode !== 'flows';
+      const showFlows = appMode !== 'political' && mapDisplayMode !== 'layout';
 
       // 3. Clipped Sub-National Industrial Belt Heat Halos (strictly inside real Natural Earth coastlines!)
       if (showLayout && lens !== 'energy' && lens !== 'maritime' && lens !== 'trade' && lens !== 'shock') {
@@ -1404,6 +1508,159 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
         ctx.restore();
       }
 
+      // 9. Political Landscape Evolution Layer (Bilateral GPRA Arcs + Sovereign Structural Nodes)
+      if ((appMode === 'political' || appMode === 'fusion') && politicalAtlas && politicalSnapshot) {
+        ctx.save();
+        const isFusion = appMode === 'fusion';
+        const nodeMetricMap = new Map(politicalSnapshot.structure.node_metrics.map((m) => [m.iso3, m]));
+        const edgesToRender =
+          politicalLens === 'polar_shift'
+            ? politicalEdges.filter((e) => e.relation_valence <= -10 || Math.abs(e.relation_valence) >= 75)
+            : politicalEdges;
+
+        // 9a. Bilateral Political Arcs
+        for (const edge of edgesToRender) {
+          const ca = politicalCountryMap.get(edge.a);
+          const cb = politicalCountryMap.get(edge.b);
+          if (!ca || !cb) continue;
+          const [x0, y0] = worldToScreen(ca.x, ca.y, w, h, cam);
+          const [x1, y1] = worldToScreen(cb.x, cb.y, w, h, cam);
+          const dx = x1 - x0;
+          const dy = y1 - y0;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 4) continue;
+          const bend = Math.max(14, Math.min(92, dist * 0.2));
+          const cx = (x0 + x1) * 0.5;
+          const cy = Math.min(y0, y1) - bend;
+
+          const isSelected = edge.id === selectedPoliticalEdgeId;
+          const touchesSelectedCountry =
+            selectedPoliticalCountry != null &&
+            (edge.a === selectedPoliticalCountry || edge.b === selectedPoliticalCountry);
+          const dimmed =
+            (selectedPoliticalEdgeId != null && !isSelected) ||
+            (selectedPoliticalCountry != null && !touchesSelectedCountry);
+
+          const rawVal = Math.abs(getEdgeMetricValue(edge, politicalMetric));
+          const width = isSelected
+            ? 3.8
+            : Math.max(1.0, Math.min(3.4, 0.8 + (rawVal / 100) * 2.5));
+          const strokeColor = getPoliticalEdgeColor(
+            edge,
+            politicalFocalCountries,
+            politicalFocalCountries.length > 0 ? politicalColorMode : 'relation'
+          );
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(x0, y0);
+          ctx.quadraticCurveTo(cx, cy, x1, y1);
+          ctx.strokeStyle = strokeColor;
+          ctx.lineWidth = isFusion ? width * 0.85 : width;
+          ctx.globalAlpha = dimmed ? 0.14 : isSelected ? 0.98 : isFusion ? 0.52 : 0.78;
+          if (edge.intra_community && politicalColorMode === 'observer' && politicalFocalCountries.length > 0) {
+            ctx.setLineDash([6, 4]);
+          } else if (edge.relation_band === 'tension') {
+            ctx.setLineDash([7, 3]);
+          }
+          if (isSelected) {
+            ctx.shadowColor = strokeColor;
+            ctx.shadowBlur = 10;
+          }
+          ctx.stroke();
+
+          // Subtle animated pulse dot on selected or high-tension edges
+          if (!dimmed && !isFusion && (isSelected || edge.relation_valence <= -55 || edge.cooperation_strength >= 82)) {
+            const t = ((nowMs * 0.00028) + (edge.a.charCodeAt(0) * 0.13)) % 1;
+            const px = (1 - t) ** 2 * x0 + 2 * (1 - t) * t * cx + t ** 2 * x1;
+            const py = (1 - t) ** 2 * y0 + 2 * (1 - t) * t * cy + t ** 2 * y1;
+            ctx.setLineDash([]);
+            ctx.fillStyle = '#ffffff';
+            ctx.globalAlpha = 0.85;
+            ctx.beginPath();
+            ctx.arc(px, py, isSelected ? 3.2 : 2.1, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        // 9b. Sovereign Country Political Nodes (sized by weighted_degree, golden bridge halo)
+        const polLabels: [number, number, number, number][] = [];
+        const maxWDeg = Math.max(1, ...politicalSnapshot.structure.node_metrics.map((m) => m.weighted_degree));
+        const activeInstMembers =
+          politicalInstitutionId
+            ? new Set(
+                getInstitutionMembersAtYear(
+                  politicalAtlas.institutions.find((i) => i.id === politicalInstitutionId) ??
+                    politicalAtlas.institutions[0],
+                  currentYear
+                )
+              )
+            : null;
+
+        for (const c of politicalAtlas.countries) {
+          const nm = nodeMetricMap.get(c.iso3);
+          if (!nm && appMode === 'political') continue;
+          const [sx, sy] = worldToScreen(c.x, c.y, w, h, cam);
+          if (sx < -30 || sx > w + 30 || sy < 40 || sy > h - 40) continue;
+
+          const focalIdx = politicalFocalCountries.indexOf(c.iso3);
+          const isFocal = focalIdx >= 0;
+          const isSelected = c.iso3 === selectedPoliticalCountry;
+          const isBridge = (nm?.bridge_index ?? 0) >= 0.32;
+          const inInst = activeInstMembers ? activeInstMembers.has(c.iso3) : true;
+          const commColor = polCommColorMap.get(c.iso3) ?? '#94a3b8';
+          const fillColor = isFocal
+            ? OBSERVER_PALETTE[focalIdx % OBSERVER_PALETTE.length]
+            : commColor;
+          const radius = isFocal
+            ? 8.5
+            : Math.max(4.2, Math.min(9.2, 4.0 + Math.sqrt((nm?.weighted_degree ?? 10) / maxWDeg) * 5.2));
+
+          ctx.save();
+          ctx.globalAlpha = inInst ? (isFusion ? 0.85 : 0.96) : 0.25;
+
+          // Bridge Power golden outer ring
+          if (isBridge && !isFusion) {
+            ctx.beginPath();
+            ctx.arc(sx, sy, radius + 3.4, 0, Math.PI * 2);
+            ctx.strokeStyle = '#e2b144';
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+          }
+
+          ctx.beginPath();
+          ctx.arc(sx, sy, isFusion ? radius * 0.78 : radius, 0, Math.PI * 2);
+          ctx.fillStyle = fillColor;
+          ctx.fill();
+          ctx.lineWidth = isSelected || isFocal ? 2.2 : 1.1;
+          ctx.strokeStyle = isSelected || isFocal ? '#ffffff' : '#0b1118';
+          ctx.stroke();
+
+          if (!isFusion || isSelected || isFocal) {
+            const label = pickText(lang, c.name_zh.split('/')[0], c.iso3);
+            ctx.font = isSelected || isFocal ? '600 11px Inter, "Noto Sans SC", sans-serif' : '500 10.5px Inter, "Noto Sans SC", sans-serif';
+            const tw = ctx.measureText(label).width;
+            const lx = sx + radius + 4;
+            const ly = sy + 3.5;
+            const box: [number, number, number, number] = [lx - 2, ly - 10, lx + tw + 3, ly + 3];
+            const overlaps =
+              !isSelected &&
+              !isFocal &&
+              polLabels.some((b) => !(box[2] < b[0] || box[0] > b[2] || box[3] < b[1] || box[1] > b[3]));
+            if (!overlaps) {
+              polLabels.push(box);
+              ctx.fillStyle = 'rgba(9, 13, 18, 0.78)';
+              ctx.fillRect(box[0], box[1], box[2] - box[0], box[3] - box[1]);
+              ctx.fillStyle = isSelected || isFocal ? '#ffffff' : '#e2e8f0';
+              ctx.fillText(label, lx, ly);
+            }
+          }
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+
       ctx.restore();
       rafId = requestAnimationFrame(draw);
     };
@@ -1420,6 +1677,18 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     currentYear,
     lens,
     lang,
+    appMode,
+    politicalAtlas,
+    politicalSnapshot,
+    politicalEdges,
+    politicalLens,
+    politicalMetric,
+    politicalColorMode,
+    politicalFocalCountries,
+    politicalInstitutionId,
+    selectedPoliticalCountry,
+    selectedPoliticalEdgeId,
+    politicalCountryMap,
     visibleArcs,
     visibleTradeFlows,
     tradeYear,
@@ -1450,6 +1719,54 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     const w = window.innerWidth;
     const h = window.innerHeight;
     const cam = camRef.current;
+
+    // 00. Political Country Nodes & Bilateral Arcs (when political or fusion mode is active)
+    if ((appMode === 'political' || appMode === 'fusion') && politicalAtlas && politicalSnapshot) {
+      let bestPolCountry: PoliticalCountry | null = null;
+      let bestDist = 14;
+      for (const c of politicalAtlas.countries) {
+        const [cx, cy] = worldToScreen(c.x, c.y, w, h, cam);
+        const d = Math.hypot(cx - sx, cy - sy);
+        if (d < bestDist) {
+          bestDist = d;
+          bestPolCountry = c;
+        }
+      }
+      if (bestPolCountry) return { type: 'political_country' as const, country: bestPolCountry };
+
+      let bestPolEdge: PoliticalEdge | null = null;
+      let bestEdgeDist = 10;
+      const edgesToPick =
+        politicalLens === 'polar_shift'
+          ? politicalEdges.filter((e) => e.relation_valence <= -10 || Math.abs(e.relation_valence) >= 75)
+          : politicalEdges;
+      for (const edge of edgesToPick) {
+        const ca = politicalCountryMap.get(edge.a);
+        const cb = politicalCountryMap.get(edge.b);
+        if (!ca || !cb) continue;
+        const [x0, y0] = worldToScreen(ca.x, ca.y, w, h, cam);
+        const [x1, y1] = worldToScreen(cb.x, cb.y, w, h, cam);
+        const dist = Math.hypot(x1 - x0, y1 - y0);
+        if (dist < 4) continue;
+        const bend = Math.max(14, Math.min(92, dist * 0.2));
+        const cx = (x0 + x1) * 0.5;
+        const cy = Math.min(y0, y1) - bend;
+        for (let s = 1; s <= 15; s++) {
+          const t = s / 16;
+          const px = (1 - t) ** 2 * x0 + 2 * (1 - t) * t * cx + t ** 2 * x1;
+          const py = (1 - t) ** 2 * y0 + 2 * (1 - t) * t * cy + t ** 2 * y1;
+          const d = Math.hypot(px - sx, py - sy);
+          if (d < bestEdgeDist) {
+            bestEdgeDist = d;
+            bestPolEdge = edge;
+          }
+        }
+      }
+      if (bestPolEdge) return { type: 'political_edge' as const, edge: bestPolEdge };
+      if (appMode === 'political') {
+        // In pure political mode, fall through only to country polygon hit-testing below
+      }
+    }
 
     // 0. FlowmapBlue-style Macro-Region Nodes & Aggregated Trunks (when regional aggregation is active)
     const useRegionalAggregation =
@@ -1760,6 +2077,8 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     const canvas = canvasRef.current;
     if (canvas) {
       const isClickable =
+        hit?.type === 'political_country' ||
+        hit?.type === 'political_edge' ||
         hit?.type === 'region_node' ||
         hit?.type === 'region_trade' ||
         hit?.type === 'region_arc' ||
@@ -1767,7 +2086,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
         hit?.type === 'arc' ||
         hit?.type === 'annual_trade' ||
         hit?.type === 'power' ||
-        ((lens === 'energy' || tradeModeActive) && hit?.type === 'country');
+        ((lens === 'energy' || tradeModeActive || appMode === 'political') && hit?.type === 'country');
       canvas.style.cursor = isClickable ? 'pointer' : 'grab';
     }
 
@@ -1776,7 +2095,47 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
       return;
     }
 
-    if (hit.type === 'region_node') {
+    if (hit.type === 'political_country') {
+      const c = hit.country;
+      const nm = politicalSnapshot?.structure.node_metrics.find((m) => m.iso3 === c.iso3);
+      const comm = politicalSnapshot?.structure.communities.find((cm) => cm.community_id === nm?.community_id);
+      const lines: string[] = [];
+      if (comm) {
+        lines.push(`${pickText(lang, '所属阵营', 'Cluster')}: ${pickText(lang, comm.label_zh, comm.label_en)}`);
+      }
+      if (nm) {
+        lines.push(
+          `${pickText(lang, '加权度', 'Weighted Deg')}: ${nm.weighted_degree.toFixed(1)} · ${pickText(lang, '桥梁指数', 'Bridge')}: ${nm.bridge_index.toFixed(3)}`
+        );
+        lines.push(
+          `${pickText(lang, '覆盖伙伴', 'Partners')}: ${nm.degree} · ${pickText(lang, '多向度', 'Multi-Dir')}: ${nm.multi_directional_index.toFixed(3)}`
+        );
+      }
+      setHoverInfo({
+        screenX: e.clientX,
+        screenY: e.clientY,
+        title: `${pickText(lang, c.name_zh, c.name_en)} (${c.iso3})`,
+        lines,
+        footer: pickText(lang, '点击节点查看国家政治画像与伙伴清单', 'Click node for political profile & partners'),
+      });
+    } else if (hit.type === 'political_edge') {
+      const ed = hit.edge;
+      const ca = politicalCountryMap.get(ed.a);
+      const cb = politicalCountryMap.get(ed.b);
+      const na = ca ? pickText(lang, ca.name_zh.split('/')[0], ca.name_en) : ed.a;
+      const nb = cb ? pickText(lang, cb.name_zh.split('/')[0], cb.name_en) : ed.b;
+      setHoverInfo({
+        screenX: e.clientX,
+        screenY: e.clientY,
+        title: `${na} ↔ ${nb} · ${pickText(lang, ed.relation_label_zh, ed.relation_label_en)}`,
+        lines: [
+          `${pickText(lang, '关系倾向', 'Valence')}: ${ed.relation_valence > 0 ? `+${ed.relation_valence}` : ed.relation_valence} · ${pickText(lang, '互动强度', 'Intensity')}: ${ed.interaction_intensity}`,
+          `${pickText(lang, '合作强度', 'Cooperation')}: ${ed.cooperation_strength} · ${pickText(lang, '冲突压力', 'Conflict')}: ${ed.conflict_pressure}`,
+          `${pickText(lang, '结构深度', 'Depth')}: ${ed.structural_depth} · ${pickText(lang, '支撑度', 'Support')}: ${ed.confidence} / 100`,
+        ],
+        footer: pickText(lang, '点击连线查看 1950–2025 演变曲线与事件证据', 'Click arc for 1950–2025 trajectory & evidence'),
+      });
+    } else if (hit.type === 'region_node') {
       const st = hit.stats;
       const reg = st.region;
       const lines: string[] = [];
@@ -2086,7 +2445,18 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
 
     const hit = pickAtPoint(e.clientX, e.clientY);
     const tradeModeActive = lens === 'trade' || (lens.startsWith('chain:') && overlayTrade);
-    if (hit?.type === 'region_node') {
+    if (hit?.type === 'political_country') {
+      onSelectPoliticalEdge(null);
+      onSelectPoliticalCountry(hit.country.iso3);
+    } else if (hit?.type === 'political_edge') {
+      onSelectPoliticalCountry(null);
+      onSelectPoliticalEdge(hit.edge.id);
+    } else if (appMode === 'political' && hit?.type === 'country') {
+      if (politicalCountryMap.has(hit.country.iso3)) {
+        onSelectPoliticalEdge(null);
+        onSelectPoliticalCountry(hit.country.iso3);
+      }
+    } else if (hit?.type === 'region_node') {
       const reg = hit.stats.region;
       onFlyToRegion(reg.x, reg.y, reg.focusZoom);
     } else if (hit?.type === 'region_trade' || hit?.type === 'region_arc') {

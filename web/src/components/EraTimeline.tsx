@@ -2,17 +2,22 @@ import React from 'react';
 import { ChevronDown, History, Pause, Play } from 'lucide-react';
 import { UI_TEXT, pickText } from '../i18n/translations';
 import type { EraDef, Lang } from '../types/atlas';
+import type { PoliticalEraDef } from '../types/political';
 
 interface EraTimelineProps {
-  eras: EraDef[];
+  eras: (EraDef | PoliticalEraDef)[];
   eraIndex: number;
   currentYear: number;
+  minYear?: number;
+  availableMonths?: number[];
+  activeMonth?: number | null;
   lang: Lang;
   isPlaying: boolean;
   playSpeed: 1 | 2;
   cumulativeTrails: boolean;
   onSelectEra: (index: number) => void;
   onScrubYear: (year: number) => void;
+  onSelectMonth?: (month: number | null) => void;
   onTogglePlay: () => void;
   onToggleSpeed: () => void;
   onToggleCumulative: () => void;
@@ -23,21 +28,25 @@ export const EraTimeline: React.FC<EraTimelineProps> = ({
   eras,
   eraIndex,
   currentYear,
+  minYear = 1760,
+  availableMonths = [],
+  activeMonth = null,
   lang,
   isPlaying,
   playSpeed,
   cumulativeTrails,
   onSelectEra,
   onScrubYear,
+  onSelectMonth,
   onTogglePlay,
   onToggleSpeed,
   onToggleCumulative,
   onCollapse,
 }) => {
-  const current = eras[eraIndex];
+  const current = eras[eraIndex] ?? eras[eras.length - 1];
 
   return (
-    <section className="timeline-dock" aria-label="Industrial Epochs Timeline">
+    <section className="timeline-dock" aria-label="Historical Epochs Timeline">
       <div className="timeline-top-row">
         <div className="timeline-controls">
           <button id="play-epochs-btn" className="play-btn" onClick={onTogglePlay}>
@@ -64,6 +73,26 @@ export const EraTimeline: React.FC<EraTimelineProps> = ({
             <History size={13} />
             <span>{UI_TEXT.cumulativeTrails[lang]}</span>
           </button>
+
+          {availableMonths.length > 0 && onSelectMonth && (
+            <div className="pol-month-pills" role="group" aria-label="GPRA Monthly Snapshot">
+              <button
+                className={`pol-pill ${activeMonth == null ? 'active' : ''}`}
+                onClick={() => onSelectMonth(null)}
+              >
+                {pickText(lang, '年度', 'Annual')}
+              </button>
+              {availableMonths.map((m) => (
+                <button
+                  key={m}
+                  className={`pol-pill tabular ${activeMonth === m ? 'active' : ''}`}
+                  onClick={() => onSelectMonth(m)}
+                >
+                  {pickText(lang, `1–${m}月`, `M${m}`)}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
@@ -85,22 +114,25 @@ export const EraTimeline: React.FC<EraTimelineProps> = ({
         </div>
       </div>
 
-      {/* Continuous 1760–2025 Year Scrubber */}
+      {/* Continuous Year Scrubber */}
       <div className="year-scrubber-row">
-        <span className="year-badge tabular">{currentYear}</span>
+        <span className="year-badge tabular">
+          {currentYear}
+          {activeMonth != null ? `·M${activeMonth}` : ''}
+        </span>
         <input
           id="year-scrubber-input"
           className="year-slider"
           type="range"
-          min={1760}
+          min={minYear}
           max={2025}
           step={1}
-          value={currentYear}
+          value={Math.max(minYear, currentYear)}
           onChange={(e) => onScrubYear(Number(e.target.value))}
-          aria-label="Historical Year Scrubber (1760–2025)"
+          aria-label={`Historical Year Scrubber (${minYear}–2025)`}
         />
         <span className="tabular" style={{ fontSize: 11, color: '#687686', whiteSpace: 'nowrap' }}>
-          1760 → 2025
+          {minYear} → 2025
         </span>
       </div>
 
@@ -117,7 +149,7 @@ export const EraTimeline: React.FC<EraTimelineProps> = ({
               onClick={() => onSelectEra(era.index)}
             >
               <div className="era-tab-years tabular">
-                {era.year_start}–{era.index === 4 ? '2025+' : era.year_end}
+                {era.year_start}–{era.index === eras.length - 1 ? '2025+' : era.year_end}
               </div>
               <div className="era-tab-name">{pickText(lang, era.title_zh, era.title_en)}</div>
             </button>
@@ -127,3 +159,4 @@ export const EraTimeline: React.FC<EraTimelineProps> = ({
     </section>
   );
 };
+

@@ -667,4 +667,34 @@ export async function loadHistoricalBasemap(year: number): Promise<HistoricalBas
   return p;
 }
 
+import type { PoliticalAtlasData } from '../types/political';
+
+let politicalAtlasCache: PoliticalAtlasData | null = null;
+let politicalAtlasPending: Promise<PoliticalAtlasData | null> | null = null;
+
+export async function loadPoliticalAtlas(): Promise<PoliticalAtlasData | null> {
+  if (politicalAtlasCache) return politicalAtlasCache;
+  const embedded = (window as unknown as { __INDUSCIV_BUNDLE__?: { politicalAtlas?: PoliticalAtlasData } })
+    .__INDUSCIV_BUNDLE__?.politicalAtlas;
+  if (embedded) {
+    politicalAtlasCache = embedded;
+    return embedded;
+  }
+  if (politicalAtlasPending) return politicalAtlasPending;
+  const base = import.meta.env.BASE_URL || '/';
+  politicalAtlasPending = fetch(`${base}data/political_atlas.json`)
+    .then(async (res) => {
+      if (!res.ok) return null;
+      const data = (await res.json()) as PoliticalAtlasData;
+      politicalAtlasCache = data;
+      return data;
+    })
+    .catch(() => null)
+    .finally(() => {
+      politicalAtlasPending = null;
+    });
+  return politicalAtlasPending;
+}
+
+
 
