@@ -79,6 +79,7 @@ export const App: React.FC = () => {
 
   const [powerFuelFilter, setPowerFuelFilter] = useState<PowerFuelFilter>('all');
   const [mapDisplayMode, setMapDisplayMode] = useState<MapDisplayMode>('both');
+  const [flowAggregation, setFlowAggregation] = useState<'detailed' | 'regional'>('detailed');
   const [flowTypeFilter, setFlowTypeFilter] = useState<'all' | FlowType>('all');
   const [shockConfig, setShockConfig] = useState<ShockConfig>({
     presetId: SHOCK_PRESETS[0].id,
@@ -205,8 +206,9 @@ export const App: React.FC = () => {
     if (checkedTradeIds != null) {
       return annualTradeResult.flows.filter((f) => checkedTradeIds.has(f.id));
     }
-    return annualTradeResult.flows.slice(0, tradeFocusCountry ? 24 : 18);
-  }, [annualTradeResult.flows, checkedTradeIds, tradeFocusCountry]);
+    const limit = tradeFocusCountry ? 24 : flowAggregation === 'regional' ? 80 : 18;
+    return annualTradeResult.flows.slice(0, limit);
+  }, [annualTradeResult.flows, checkedTradeIds, tradeFocusCountry, flowAggregation]);
 
   useEffect(() => {
     if (!isPlaying) return;
@@ -460,6 +462,32 @@ export const App: React.FC = () => {
             {UI_TEXT.displayMode[mode][lang]}
           </button>
         ))}
+        <button
+          id="toggle-aggregation-btn"
+          className="region-pill"
+          style={
+            flowAggregation === 'regional'
+              ? {
+                  background: 'rgba(59, 165, 122, 0.24)',
+                  borderColor: '#3ba57a',
+                  color: '#d9f7ea',
+                  fontWeight: 600,
+                }
+              : undefined
+          }
+          title={pickText(
+            lang,
+            '大洲聚合去杂：全球视角自动合并大洲主干流向，放大局部自动展开国家/工业区明细',
+            'Macro-regional flow aggregation: collapses global clutter into continental trunks & auto-expands on zoom-in'
+          )}
+          onClick={() =>
+            setFlowAggregation((m) => (m === 'detailed' ? 'regional' : 'detailed'))
+          }
+        >
+          {flowAggregation === 'regional'
+            ? pickText(lang, '大洲聚合 ✓', 'Regional ✓')
+            : pickText(lang, '大洲聚合', 'Regional')}
+        </button>
         <span style={{ width: 1, height: 16, background: 'rgba(226,232,240,0.16)', margin: '0 2px', alignSelf: 'center' }} />
         <button
           id="toggle-basemap-btn"
@@ -611,6 +639,7 @@ export const App: React.FC = () => {
         tradeChainFilter={tradeChainFilter}
         powerFuelFilter={powerFuelFilter}
         mapDisplayMode={mapDisplayMode}
+        flowAggregation={flowAggregation}
         flowTypeFilter={flowTypeFilter}
         overlayTrade={overlayTrade}
         annualTradeFlows={mapVisibleAnnualFlows}
@@ -625,6 +654,7 @@ export const App: React.FC = () => {
         selectedPowerNodeId={selectedPowerNodeId}
         selectedPowerCountryIso={selectedPowerCountryIso}
         cameraTarget={cameraTarget}
+        onFlyToRegion={flyTo}
         onSelectHub={(id) => {
           setCompareHubId(null);
           setSelectedTradeId(null);

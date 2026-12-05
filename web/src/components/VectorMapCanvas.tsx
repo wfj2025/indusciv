@@ -34,6 +34,16 @@ import type {
 } from '../types/atlas';
 
 import type { ShockDisruptedFlow, ShockReroutedFlow, ShockResult } from '../utils/shockEngine';
+import {
+  AUTO_EXPAND_ZOOM_THRESHOLD,
+  MACRO_REGIONS,
+  aggregateMigrationArcs,
+  aggregateTradeFlows,
+  type AggregatedMigrationTrunk,
+  type AggregatedRegionNodeStats,
+  type AggregatedTradeTrunk,
+  type MacroRegionId,
+} from '../utils/regionalAggregation';
 
 export interface CameraTarget {
   x: number;
@@ -54,6 +64,7 @@ interface VectorMapCanvasProps {
   tradeChainFilter: 'all' | ChainId;
   powerFuelFilter: PowerFuelFilter;
   mapDisplayMode: MapDisplayMode;
+  flowAggregation: 'detailed' | 'regional';
   flowTypeFilter: 'all' | FlowType;
   overlayTrade: boolean;
   annualTradeFlows: AnnualTradeFlow[];
@@ -68,6 +79,7 @@ interface VectorMapCanvasProps {
   selectedPowerNodeId: number | null;
   selectedPowerCountryIso: string | null;
   cameraTarget: CameraTarget | null;
+  onFlyToRegion: (x: number, y: number, zoom: number) => void;
   onSelectHub: (hubId: string | null) => void;
   onSelectArc: (arcId: string | null) => void;
   onSelectTrade: (tradeId: string | null) => void;
@@ -186,6 +198,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
   tradeChainFilter,
   powerFuelFilter,
   mapDisplayMode,
+  flowAggregation,
   flowTypeFilter,
   overlayTrade,
   annualTradeFlows,
@@ -200,6 +213,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
   selectedPowerNodeId,
   selectedPowerCountryIso,
   cameraTarget,
+  onFlyToRegion,
   onSelectHub,
   onSelectArc,
   onSelectTrade,
@@ -209,6 +223,8 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [hoverInfo, setHoverInfo] = useState<HoverInfo | null>(null);
+  const [zoomAutoExpanded, setZoomAutoExpanded] = useState<boolean>(false);
+  const zoomAutoExpandedRef = useRef<boolean>(false);
 
   const camRef = useRef<CameraState>({ cx: 0.565, cy: 0.225, zoom: 980 });
   const targetCamRef = useRef<CameraState | null>(null);
@@ -227,6 +243,8 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
   const hoveredPowerIdRef = useRef<number | null>(null);
   const hoveredIsoRef = useRef<string | null>(null);
   const hoveredPolityRef = useRef<string | null>(null);
+  const hoveredRegionIdRef = useRef<MacroRegionId | null>(null);
+  const hoveredRegionTrunkIdRef = useRef<string | null>(null);
 
   const hubMap = useMemo(() => new Map<string, IndustrialHub>(atlas.hubs.map((h) => [h.id, h])), [atlas.hubs]);
   const chainMap = useMemo(() => new Map<string, ChainDef>(atlas.chains.map((c) => [c.id, c])), [atlas.chains]);
@@ -304,6 +322,19 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     });
     return list.slice(0, tradeChainFilter === 'all' ? 48 : 34);
   }, [lens, atlas.comtrade, tradeYear, tradeChainFilter]);
+
+  const aggregatedMigrations = useMemo(() => {
+    if (flowAggregation !== 'regional' || visibleArcs.length === 0) return null;
+    return aggregateMigrationArcs(visibleArcs, hubMap, eraIndex);
+  }, [flowAggregation, visibleArcs, hubMap, eraIndex]);
+
+  const aggregatedTrade = useMemo(() => {
+    const tradeModeActive = lens === 'trade' || (lens.startsWith('chain:') && overlayTrade);
+    if (flowAggregation !== 'regional' || !tradeModeActive || annualTradeFlows.length === 0 || !atlas.comtrade) {
+      return null;
+    }
+    return aggregateTradeFlows(annualTradeFlows, atlas.comtrade.anchors);
+  }, [flowAggregation, lens, overlayTrade, annualTradeFlows, atlas.comtrade]);
 
   useEffect(() => {
     if (!cameraTarget) return;
@@ -722,88 +753,260 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
         }
       }
 
-      // 7. Animated Bezier Migration Arcs
+      // 7. Animated Bezier Migration Arcs (or FlowmapBlue-style Macro-Regional Trunks)
       const tAnim = (nowMs % 4200) / 4200;
+      const shouldAutoExpand = flowAggregation === 'regional' && (cam.zoom >= AUTO_EXPAND_ZOOM_THRESHOLD || tradeFocusCountry != null);
+      if (shouldAutoExpand !== zoomAutoExpandedRef.current) {
+        zoomAutoExpandedRef.current = shouldAutoExpand;
+        setZoomAutoExpanded(shouldAutoExpand);
+      }
+      const useRegionalAggregation = flowAggregation === 'regional' && !shouldAutoExpand;
+
       const drawnArcs = showFlows ? visibleArcs : [];
-      for (let aIdx = 0; aIdx < drawnArcs.length; aIdx++) {
-        const arc = drawnArcs[aIdx];
-        const geom = getArcGeometry(arc);
-        if (!geom) continue;
-        const [sx0, sy0] = worldToScreen(geom.x0, geom.y0, w, h, cam);
-        const [scx, scy] = worldToScreen(geom.cx, geom.cy, w, h, cam);
-        const [sx1, sy1] = worldToScreen(geom.x1, geom.y1, w, h, cam);
+      if (useRegionalAggregation && showFlows && aggregatedMigrations && aggregatedMigrations.trunks.length > 0) {
+        for (let tIdx = 0; tIdx < aggregatedMigrations.trunks.length; tIdx++) {
+          const trunk = aggregatedMigrations.trunks[tIdx];
+          const r0 = MACRO_REGIONS[trunk.from];
+          const r1 = MACRO_REGIONS[trunk.to];
+          const dx = r1.x - r0.x;
+          const dy = r1.y - r0.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 0.001) continue;
+          const lift = Math.min(0.11, dist * 0.24 + 0.02);
+          const wcx = (r0.x + r1.x) * 0.5 - (dy / dist) * lift;
+          const wcy = (r0.y + r1.y) * 0.5 + (dx / dist) * lift;
 
-        const chainColor = chainMap.get(arc.chain)?.color ?? '#e2b144';
-        const isSelected = arc.id === selectedArcId;
-        const isHovered = arc.id === hoveredArcRef.current;
-        const isCurrentEra = arc.era === eraIndex;
-        const flowType = arc.flow_type ?? 'cost_offshoring';
+          const [sx0, sy0] = worldToScreen(r0.x, r0.y, w, h, cam);
+          const [scx, scy] = worldToScreen(wcx, wcy, w, h, cam);
+          const [sx1, sy1] = worldToScreen(r1.x, r1.y, w, h, cam);
 
-        ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(sx0, sy0);
-        ctx.quadraticCurveTo(scx, scy, sx1, sy1);
+          const chainColor = chainMap.get(trunk.dominantChain)?.color ?? '#e2b144';
+          const isHov = trunk.id === hoveredRegionTrunkIdRef.current;
+          const lw = Math.max(2.6, Math.min(9.5, 1.8 + Math.sqrt(trunk.totalWeight) * 1.9));
 
-        // Soft secondary halo for outbound_expansion & reshoring to highlight late-stage multi-directional shifts
-        if (isCurrentEra && (flowType === 'outbound_expansion' || flowType === 'reshoring')) {
           ctx.save();
-          ctx.strokeStyle = flowType === 'reshoring' ? '#c084fc' : '#34d399';
-          ctx.globalAlpha = isSelected || isHovered ? 0.42 : 0.22;
-          ctx.lineWidth = (isSelected ? 3.2 : 1.8) + 3.2;
+          // Soft outer glow halo
+          ctx.beginPath();
+          ctx.moveTo(sx0, sy0);
+          ctx.quadraticCurveTo(scx, scy, sx1, sy1);
+          ctx.strokeStyle = chainColor;
+          ctx.globalAlpha = isHov ? 0.34 : 0.16;
+          ctx.lineWidth = lw + 5.5;
           ctx.stroke();
-          ctx.restore();
-        }
 
-        ctx.strokeStyle = chainColor;
-        ctx.globalAlpha = isSelected || isHovered ? 0.98 : isCurrentEra ? 0.8 : 0.28;
-        ctx.lineWidth = isSelected ? 3.2 : isHovered ? 2.6 : isCurrentEra ? 1.55 + arc.weight * 0.85 : 1.1;
-        if (!isCurrentEra && !isSelected) {
-          ctx.setLineDash([4, 4]);
-        } else if (flowType === 'nearshoring') {
-          ctx.setLineDash([8, 4, 2, 4]);
-        } else if (flowType === 'reshoring') {
-          ctx.setLineDash([5, 3]);
-        } else if (flowType === 'resource_upstream') {
-          ctx.setLineDash([10, 4]);
-        }
-        ctx.stroke();
+          // Core trunk curve
+          ctx.strokeStyle = chainColor;
+          ctx.globalAlpha = isHov ? 0.98 : trunk.isCurrentEra ? 0.86 : 0.45;
+          ctx.lineWidth = isHov ? lw + 1.4 : lw;
+          ctx.stroke();
 
-        // Directional arrowhead
-        const arrowT = 0.92;
-        const ax = (1 - arrowT) ** 2 * sx0 + 2 * (1 - arrowT) * arrowT * scx + arrowT ** 2 * sx1;
-        const ay = (1 - arrowT) ** 2 * sy0 + 2 * (1 - arrowT) * arrowT * scy + arrowT ** 2 * sy1;
-        const tx = 2 * (1 - arrowT) * (scx - sx0) + 2 * arrowT * (sx1 - scx);
-        const ty = 2 * (1 - arrowT) * (scy - sy0) + 2 * arrowT * (sy1 - scy);
-        const ang = Math.atan2(ty, tx);
-        const headLen = isSelected ? 9 : 6.5;
+          // Directional arrowhead at t=0.84 (stops cleanly before destination node)
+          const at = 0.84;
+          const ax = (1 - at) ** 2 * sx0 + 2 * (1 - at) * at * scx + at ** 2 * sx1;
+          const ay = (1 - at) ** 2 * sy0 + 2 * (1 - at) * at * scy + at ** 2 * sy1;
+          const tx = 2 * (1 - at) * (scx - sx0) + 2 * at * (sx1 - scx);
+          const ty = 2 * (1 - at) * (scy - sy0) + 2 * at * (sy1 - scy);
+          const ang = Math.atan2(ty, tx);
+          const hl = Math.max(8, Math.min(14, 6.5 + lw * 0.75));
+          ctx.beginPath();
+          ctx.moveTo(ax, ay);
+          ctx.lineTo(ax - hl * Math.cos(ang - 0.44), ay - hl * Math.sin(ang - 0.44));
+          ctx.lineTo(ax - hl * Math.cos(ang + 0.44), ay - hl * Math.sin(ang + 0.44));
+          ctx.closePath();
+          ctx.fillStyle = chainColor;
+          ctx.globalAlpha = 0.96;
+          ctx.fill();
 
-        ctx.setLineDash([]);
-        ctx.beginPath();
-        ctx.moveTo(ax, ay);
-        ctx.lineTo(ax - headLen * Math.cos(ang - 0.42), ay - headLen * Math.sin(ang - 0.42));
-        ctx.lineTo(ax - headLen * Math.cos(ang + 0.42), ay - headLen * Math.sin(ang + 0.42));
-        ctx.closePath();
-        ctx.fillStyle = chainColor;
-        ctx.fill();
-
-        // Flowing pulse packet
-        if (isCurrentEra || isSelected) {
-          const pt = (tAnim + aIdx * 0.17) % 1;
+          // Animated pulse packet
+          const pt = (tAnim + tIdx * 0.15) % 1;
           const px = (1 - pt) ** 2 * sx0 + 2 * (1 - pt) * pt * scx + pt ** 2 * sx1;
           const py = (1 - pt) ** 2 * sy0 + 2 * (1 - pt) * pt * scy + pt ** 2 * sy1;
-          ctx.globalAlpha = 0.96;
           ctx.beginPath();
-          ctx.arc(px, py, isSelected ? 3.4 : 2.3, 0, Math.PI * 2);
+          ctx.arc(px, py, isHov ? 4.0 : 2.8, 0, Math.PI * 2);
           ctx.fillStyle = '#f5f2eb';
           ctx.fill();
+
+          // Midpoint count pill badge
+          const mx = 0.25 * sx0 + 0.5 * scx + 0.25 * sx1;
+          const my = 0.25 * sy0 + 0.5 * scy + 0.25 * sy1;
+          const badgeText = `×${trunk.count}`;
+          ctx.font = '600 10px Inter, sans-serif';
+          const bw = ctx.measureText(badgeText).width + 10;
+          ctx.fillStyle = 'rgba(9, 13, 18, 0.88)';
+          ctx.fillRect(mx - bw / 2, my - 8, bw, 16);
+          ctx.strokeStyle = chainColor;
+          ctx.lineWidth = 1;
+          ctx.strokeRect(mx - bw / 2, my - 8, bw, 16);
+          ctx.fillStyle = '#f5f2eb';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(badgeText, mx, my + 0.5);
+          ctx.restore();
         }
-        ctx.restore();
+      } else {
+        for (let aIdx = 0; aIdx < drawnArcs.length; aIdx++) {
+          const arc = drawnArcs[aIdx];
+          const geom = getArcGeometry(arc);
+          if (!geom) continue;
+          const [sx0, sy0] = worldToScreen(geom.x0, geom.y0, w, h, cam);
+          const [scx, scy] = worldToScreen(geom.cx, geom.cy, w, h, cam);
+          const [sx1, sy1] = worldToScreen(geom.x1, geom.y1, w, h, cam);
+
+          const chainColor = chainMap.get(arc.chain)?.color ?? '#e2b144';
+          const isSelected = arc.id === selectedArcId;
+          const isHovered = arc.id === hoveredArcRef.current;
+          const isCurrentEra = arc.era === eraIndex;
+          const flowType = arc.flow_type ?? 'cost_offshoring';
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(sx0, sy0);
+          ctx.quadraticCurveTo(scx, scy, sx1, sy1);
+
+          // Soft secondary halo for outbound_expansion & reshoring to highlight late-stage multi-directional shifts
+          if (isCurrentEra && (flowType === 'outbound_expansion' || flowType === 'reshoring')) {
+            ctx.save();
+            ctx.strokeStyle = flowType === 'reshoring' ? '#c084fc' : '#34d399';
+            ctx.globalAlpha = isSelected || isHovered ? 0.42 : 0.22;
+            ctx.lineWidth = (isSelected ? 3.2 : 1.8) + 3.2;
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          ctx.strokeStyle = chainColor;
+          ctx.globalAlpha = isSelected || isHovered ? 0.98 : isCurrentEra ? 0.8 : 0.28;
+          ctx.lineWidth = isSelected ? 3.2 : isHovered ? 2.6 : isCurrentEra ? 1.55 + arc.weight * 0.85 : 1.1;
+          if (!isCurrentEra && !isSelected) {
+            ctx.setLineDash([4, 4]);
+          } else if (flowType === 'nearshoring') {
+            ctx.setLineDash([8, 4, 2, 4]);
+          } else if (flowType === 'reshoring') {
+            ctx.setLineDash([5, 3]);
+          } else if (flowType === 'resource_upstream') {
+            ctx.setLineDash([10, 4]);
+          }
+          ctx.stroke();
+
+          // Directional arrowhead
+          const arrowT = 0.92;
+          const ax = (1 - arrowT) ** 2 * sx0 + 2 * (1 - arrowT) * arrowT * scx + arrowT ** 2 * sx1;
+          const ay = (1 - arrowT) ** 2 * sy0 + 2 * (1 - arrowT) * arrowT * scy + arrowT ** 2 * sy1;
+          const tx = 2 * (1 - arrowT) * (scx - sx0) + 2 * arrowT * (sx1 - scx);
+          const ty = 2 * (1 - arrowT) * (scy - sy0) + 2 * arrowT * (sy1 - scy);
+          const ang = Math.atan2(ty, tx);
+          const headLen = isSelected ? 9 : 6.5;
+
+          ctx.setLineDash([]);
+          ctx.beginPath();
+          ctx.moveTo(ax, ay);
+          ctx.lineTo(ax - headLen * Math.cos(ang - 0.42), ay - headLen * Math.sin(ang - 0.42));
+          ctx.lineTo(ax - headLen * Math.cos(ang + 0.42), ay - headLen * Math.sin(ang + 0.42));
+          ctx.closePath();
+          ctx.fillStyle = chainColor;
+          ctx.fill();
+
+          // Flowing pulse packet
+          if (isCurrentEra || isSelected) {
+            const pt = (tAnim + aIdx * 0.17) % 1;
+            const px = (1 - pt) ** 2 * sx0 + 2 * (1 - pt) * pt * scx + pt ** 2 * sx1;
+            const py = (1 - pt) ** 2 * sy0 + 2 * (1 - pt) * pt * scy + pt ** 2 * sy1;
+            ctx.globalAlpha = 0.96;
+            ctx.beginPath();
+            ctx.arc(px, py, isSelected ? 3.4 : 2.3, 0, Math.PI * 2);
+            ctx.fillStyle = '#f5f2eb';
+            ctx.fill();
+          }
+          ctx.restore();
+        }
       }
 
-      // 7b. Draw Real UN Comtrade Annual Bilateral Trade Flows (both in Trade lens & Industry Overlay!)
+      // 7b. Draw Real UN Comtrade Annual Bilateral Trade Flows (Detailed or Macro-Regional Trunks!)
       const tradeModeActive = lens === 'trade' || (lens.startsWith('chain:') && overlayTrade);
       const activeTradeArcs = tradeModeActive && showFlows ? annualTradeFlows : [];
-      if (activeTradeArcs.length > 0 && atlas.comtrade) {
+      if (useRegionalAggregation && showFlows && aggregatedTrade && aggregatedTrade.trunks.length > 0) {
+        for (let tIdx = 0; tIdx < aggregatedTrade.trunks.length; tIdx++) {
+          const trunk = aggregatedTrade.trunks[tIdx];
+          const r0 = MACRO_REGIONS[trunk.from];
+          const r1 = MACRO_REGIONS[trunk.to];
+          const dx = r1.x - r0.x;
+          const dy = r1.y - r0.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 0.001) continue;
+          const lift = Math.min(0.115, dist * 0.25 + 0.022);
+          const wcx = (r0.x + r1.x) * 0.5 - (dy / dist) * lift;
+          const wcy = (r0.y + r1.y) * 0.5 + (dx / dist) * lift;
+
+          const [sx0, sy0] = worldToScreen(r0.x, r0.y, w, h, cam);
+          const [scx, scy] = worldToScreen(wcx, wcy, w, h, cam);
+          const [sx1, sy1] = worldToScreen(r1.x, r1.y, w, h, cam);
+
+          const strokeColor = chainMap.get(trunk.dominantChain)?.color ?? '#e04f44';
+          const isHov = trunk.id === hoveredRegionTrunkIdRef.current;
+          const lw = Math.max(2.2, Math.min(10.5, 1.4 + Math.sqrt(trunk.usd_b) * 0.58));
+
+          ctx.save();
+          // Outer soft glow
+          ctx.beginPath();
+          ctx.moveTo(sx0, sy0);
+          ctx.quadraticCurveTo(scx, scy, sx1, sy1);
+          ctx.strokeStyle = strokeColor;
+          ctx.globalAlpha = isHov ? 0.34 : 0.16;
+          ctx.lineWidth = lw + 6;
+          ctx.stroke();
+
+          // Core trade trunk
+          ctx.strokeStyle = strokeColor;
+          ctx.globalAlpha = isHov ? 0.98 : 0.85;
+          ctx.lineWidth = isHov ? lw + 1.5 : lw;
+          ctx.stroke();
+
+          // Arrowhead at t=0.84
+          const at = 0.84;
+          const ax = (1 - at) ** 2 * sx0 + 2 * (1 - at) * at * scx + at ** 2 * sx1;
+          const ay = (1 - at) ** 2 * sy0 + 2 * (1 - at) * at * scy + at ** 2 * sy1;
+          const tx = 2 * (1 - at) * (scx - sx0) + 2 * at * (sx1 - scx);
+          const ty = 2 * (1 - at) * (scy - sy0) + 2 * at * (sy1 - scy);
+          const ang = Math.atan2(ty, tx);
+          const hl = Math.max(8, Math.min(14, 6 + lw * 0.8));
+
+          ctx.beginPath();
+          ctx.moveTo(ax, ay);
+          ctx.lineTo(ax - hl * Math.cos(ang - 0.44), ay - hl * Math.sin(ang - 0.44));
+          ctx.lineTo(ax - hl * Math.cos(ang + 0.44), ay - hl * Math.sin(ang + 0.44));
+          ctx.closePath();
+          ctx.fillStyle = strokeColor;
+          ctx.globalAlpha = 0.96;
+          ctx.fill();
+
+          // Animated cargo pulse packet
+          const pt = (tAnim + tIdx * 0.13) % 1;
+          const px = (1 - pt) ** 2 * sx0 + 2 * (1 - pt) * pt * scx + pt ** 2 * sx1;
+          const py = (1 - pt) ** 2 * sy0 + 2 * (1 - pt) * pt * scy + pt ** 2 * sy1;
+          ctx.beginPath();
+          ctx.arc(px, py, isHov ? 4.0 : 2.8, 0, Math.PI * 2);
+          ctx.fillStyle = '#f5f2eb';
+          ctx.fill();
+
+          // Midpoint $B label pill for top trunks
+          if (tIdx < 12 || isHov) {
+            const mx = 0.25 * sx0 + 0.5 * scx + 0.25 * sx1;
+            const my = 0.25 * sy0 + 0.5 * scy + 0.25 * sy1;
+            const label = `$${trunk.usd_b >= 100 ? Math.round(trunk.usd_b) : trunk.usd_b.toFixed(1)}B`;
+            ctx.font = '600 10px Inter, sans-serif';
+            const bw = ctx.measureText(label).width + 10;
+            ctx.fillStyle = 'rgba(9, 13, 18, 0.88)';
+            ctx.fillRect(mx - bw / 2, my - 8, bw, 16);
+            ctx.strokeStyle = strokeColor;
+            ctx.lineWidth = 1;
+            ctx.strokeRect(mx - bw / 2, my - 8, bw, 16);
+            ctx.fillStyle = '#f5f2eb';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(label, mx, my + 0.5);
+          }
+          ctx.restore();
+        }
+      } else if (activeTradeArcs.length > 0 && atlas.comtrade) {
         const anchors = atlas.comtrade.anchors;
         for (let tIdx = 0; tIdx < activeTradeArcs.length; tIdx++) {
           const tr = activeTradeArcs[tIdx];
@@ -868,6 +1071,100 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
             ctx.fillStyle = '#f5f2eb';
             ctx.fill();
           }
+          ctx.restore();
+        }
+      }
+
+      // 7d. Macro-Region Hub Nodes (FlowmapBlue-style centroids with internal-flow rings)
+      if (useRegionalAggregation && showFlows) {
+        const activeRegionNodes: AggregatedRegionNodeStats[] = [];
+        const srcNodes =
+          aggregatedTrade && aggregatedTrade.trunks.length > 0
+            ? aggregatedTrade.nodes
+            : aggregatedMigrations
+              ? aggregatedMigrations.nodes
+              : null;
+        if (srcNodes) {
+          for (const st of Object.values(srcNodes)) {
+            const totalAct = st.outboundCount + st.inboundCount + st.internalCount;
+            if (totalAct > 0) activeRegionNodes.push(st);
+          }
+        }
+        const isTradeNodes = Boolean(aggregatedTrade && aggregatedTrade.trunks.length > 0);
+        for (const st of activeRegionNodes) {
+          const reg = st.region;
+          const [sx, sy] = worldToScreen(reg.x, reg.y, w, h, cam);
+          if (sx < -40 || sx > w + 40 || sy < -40 || sy > h + 40) continue;
+          const isHov = hoveredRegionIdRef.current === reg.id;
+          const internalMetric = isTradeNodes ? st.internalUsdB : st.internalCount;
+          const outerR =
+            internalMetric > 0
+              ? Math.max(14, Math.min(28, 12 + Math.sqrt(internalMetric) * (isTradeNodes ? 0.85 : 3.2)))
+              : 13;
+
+          ctx.save();
+          // Outer internal-flow ring
+          if (internalMetric > 0) {
+            ctx.beginPath();
+            ctx.arc(sx, sy, isHov ? outerR + 3 : outerR, 0, Math.PI * 2);
+            ctx.fillStyle = reg.color;
+            ctx.globalAlpha = isHov ? 0.28 : 0.16;
+            ctx.fill();
+            ctx.strokeStyle = reg.color;
+            ctx.globalAlpha = isHov ? 0.9 : 0.55;
+            ctx.lineWidth = 1.4;
+            ctx.setLineDash([3, 3]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+
+          // Inner macro-region node core
+          ctx.beginPath();
+          ctx.arc(sx, sy, isHov ? 11 : 9, 0, Math.PI * 2);
+          ctx.fillStyle = '#0c1219';
+          ctx.globalAlpha = 0.95;
+          ctx.fill();
+          ctx.lineWidth = isHov ? 2.6 : 2.0;
+          ctx.strokeStyle = isHov ? '#ffffff' : reg.color;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(sx, sy, 3.5, 0, Math.PI * 2);
+          ctx.fillStyle = reg.color;
+          ctx.fill();
+
+          // Label pill below node
+          const label = pickText(lang, reg.short_zh, reg.short_en);
+          const subText = isTradeNodes
+            ? st.internalUsdB >= 1
+              ? `${pickText(lang, '内循环', 'Intra')} $${Math.round(st.internalUsdB)}B`
+              : `${pickText(lang, '出', 'Out')} $${Math.round(st.outboundUsdB)}B`
+            : st.internalCount > 0
+              ? `${pickText(lang, '区内', 'Intra')} ${st.internalCount}`
+              : `${st.outboundCount + st.inboundCount} ${pickText(lang, '条', 'arcs')}`;
+
+          ctx.font = '600 11px Inter, "Noto Sans SC", sans-serif';
+          const lw1 = ctx.measureText(label).width;
+          ctx.font = '500 9.5px Inter, "Noto Sans SC", sans-serif';
+          const lw2 = ctx.measureText(subText).width;
+          const bw = Math.max(lw1, lw2) + 12;
+          const bx = sx - bw / 2;
+          const by = sy + outerR + 3;
+
+          ctx.fillStyle = 'rgba(9, 13, 18, 0.88)';
+          ctx.fillRect(bx, by, bw, 27);
+          ctx.strokeStyle = isHov ? '#ffffff' : 'rgba(226,232,240,0.22)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(bx, by, bw, 27);
+
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'top';
+          ctx.font = '600 11px Inter, "Noto Sans SC", sans-serif';
+          ctx.fillStyle = '#f5f2eb';
+          ctx.fillText(label, sx, by + 3);
+          ctx.font = '500 9.5px Inter, "Noto Sans SC", sans-serif';
+          ctx.fillStyle = reg.color;
+          ctx.fillText(subText, sx, by + 15);
           ctx.restore();
         }
       }
@@ -979,6 +1276,10 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
             return false;
           }
           if (lens === 'rust' && hs.state !== 'rust' && hs.state !== 'reborn' && !isPinned) {
+            return false;
+          }
+          // Macro-regional aggregation declutter: hide background hub dots while regional trunks are shown
+          if (useRegionalAggregation && showFlows && !isPinned && (aggregatedTrade || aggregatedMigrations)) {
             return false;
           }
           // Global overview density discipline: at wide zoom show major hubs; zoom in for full 168-hub detail
@@ -1131,6 +1432,9 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     selectedPowerCountryIso,
     powerFuelFilter,
     mapDisplayMode,
+    flowAggregation,
+    aggregatedMigrations,
+    aggregatedTrade,
     overlayTrade,
     annualTradeFlows,
     annualTradeYear,
@@ -1146,6 +1450,90 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     const w = window.innerWidth;
     const h = window.innerHeight;
     const cam = camRef.current;
+
+    // 0. FlowmapBlue-style Macro-Region Nodes & Aggregated Trunks (when regional aggregation is active)
+    const useRegionalAggregation =
+      flowAggregation === 'regional' && !tradeFocusCountry && cam.zoom < AUTO_EXPAND_ZOOM_THRESHOLD;
+    if (useRegionalAggregation && mapDisplayMode !== 'layout') {
+      const isTradeNodes = Boolean(aggregatedTrade && aggregatedTrade.trunks.length > 0);
+      const srcNodes = isTradeNodes
+        ? aggregatedTrade?.nodes
+        : aggregatedMigrations?.nodes;
+      if (srcNodes) {
+        let bestReg: AggregatedRegionNodeStats | null = null;
+        let bestRegDist = 24;
+        for (const st of Object.values(srcNodes)) {
+          if (st.outboundCount + st.inboundCount + st.internalCount === 0) continue;
+          const [rx, ry] = worldToScreen(st.region.x, st.region.y, w, h, cam);
+          const d = Math.hypot(rx - sx, ry - sy);
+          if (d < bestRegDist) {
+            bestRegDist = d;
+            bestReg = st;
+          }
+        }
+        if (bestReg) return { type: 'region_node' as const, stats: bestReg, isTrade: isTradeNodes };
+      }
+
+      if (aggregatedTrade && aggregatedTrade.trunks.length > 0) {
+        let bestTr: AggregatedTradeTrunk | null = null;
+        let bestTrDist = 14;
+        for (const trunk of aggregatedTrade.trunks) {
+          const r0 = MACRO_REGIONS[trunk.from];
+          const r1 = MACRO_REGIONS[trunk.to];
+          const dx = r1.x - r0.x;
+          const dy = r1.y - r0.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 0.001) continue;
+          const lift = Math.min(0.115, dist * 0.25 + 0.022);
+          const wcx = (r0.x + r1.x) * 0.5 - (dy / dist) * lift;
+          const wcy = (r0.y + r1.y) * 0.5 + (dx / dist) * lift;
+          const [x0, y0] = worldToScreen(r0.x, r0.y, w, h, cam);
+          const [cx, cy] = worldToScreen(wcx, wcy, w, h, cam);
+          const [x1, y1] = worldToScreen(r1.x, r1.y, w, h, cam);
+          for (let s = 1; s <= 15; s++) {
+            const t = s / 16;
+            const px = (1 - t) ** 2 * x0 + 2 * (1 - t) * t * cx + t ** 2 * x1;
+            const py = (1 - t) ** 2 * y0 + 2 * (1 - t) * t * cy + t ** 2 * y1;
+            const d = Math.hypot(px - sx, py - sy);
+            if (d < bestTrDist) {
+              bestTrDist = d;
+              bestTr = trunk;
+            }
+          }
+        }
+        if (bestTr) return { type: 'region_trade' as const, trunk: bestTr };
+      }
+
+      if (aggregatedMigrations && aggregatedMigrations.trunks.length > 0) {
+        let bestMig: AggregatedMigrationTrunk | null = null;
+        let bestMigDist = 14;
+        for (const trunk of aggregatedMigrations.trunks) {
+          const r0 = MACRO_REGIONS[trunk.from];
+          const r1 = MACRO_REGIONS[trunk.to];
+          const dx = r1.x - r0.x;
+          const dy = r1.y - r0.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 0.001) continue;
+          const lift = Math.min(0.11, dist * 0.24 + 0.02);
+          const wcx = (r0.x + r1.x) * 0.5 - (dy / dist) * lift;
+          const wcy = (r0.y + r1.y) * 0.5 + (dx / dist) * lift;
+          const [x0, y0] = worldToScreen(r0.x, r0.y, w, h, cam);
+          const [cx, cy] = worldToScreen(wcx, wcy, w, h, cam);
+          const [x1, y1] = worldToScreen(r1.x, r1.y, w, h, cam);
+          for (let s = 1; s <= 15; s++) {
+            const t = s / 16;
+            const px = (1 - t) ** 2 * x0 + 2 * (1 - t) * t * cx + t ** 2 * x1;
+            const py = (1 - t) ** 2 * y0 + 2 * (1 - t) * t * cy + t ** 2 * y1;
+            const d = Math.hypot(px - sx, py - sy);
+            if (d < bestMigDist) {
+              bestMigDist = d;
+              bestMig = trunk;
+            }
+          }
+        }
+        if (bestMig) return { type: 'region_arc' as const, trunk: bestMig };
+      }
+    }
 
     // 1. Visible industrial hubs (strictly gated by founded_year, active industry, and zoom density)
     const activeChainId = lens.startsWith('chain:') ? lens.slice(6) : null;
@@ -1364,11 +1752,17 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     hoveredPowerIdRef.current = hit?.type === 'power' ? hit.node.id : null;
     hoveredIsoRef.current = hit?.type === 'country' ? hit.country.iso3 : null;
     hoveredPolityRef.current = hit?.type === 'historical_polity' ? hit.polity.name : null;
+    hoveredRegionIdRef.current = hit?.type === 'region_node' ? hit.stats.region.id : null;
+    hoveredRegionTrunkIdRef.current =
+      hit?.type === 'region_trade' || hit?.type === 'region_arc' ? hit.trunk.id : null;
 
     const tradeModeActive = lens === 'trade' || (lens.startsWith('chain:') && overlayTrade);
     const canvas = canvasRef.current;
     if (canvas) {
       const isClickable =
+        hit?.type === 'region_node' ||
+        hit?.type === 'region_trade' ||
+        hit?.type === 'region_arc' ||
         hit?.type === 'hub' ||
         hit?.type === 'arc' ||
         hit?.type === 'annual_trade' ||
@@ -1382,7 +1776,75 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
       return;
     }
 
-    if (hit.type === 'historical_polity') {
+    if (hit.type === 'region_node') {
+      const st = hit.stats;
+      const reg = st.region;
+      const lines: string[] = [];
+      if (hit.isTrade) {
+        lines.push(
+          `${pickText(lang, '跨洲输出', 'Inter-Regional Out')}: $${st.outboundUsdB.toFixed(1)}B (${st.outboundCount} ${pickText(lang, '条走廊', 'corridors')})`
+        );
+        lines.push(
+          `${pickText(lang, '跨洲流入', 'Inter-Regional In')}: $${st.inboundUsdB.toFixed(1)}B (${st.inboundCount} ${pickText(lang, '条走廊', 'corridors')})`
+        );
+        lines.push(
+          `${pickText(lang, '区域内循环', 'Intra-Regional')}: $${st.internalUsdB.toFixed(1)}B (${st.internalCount} ${pickText(lang, '条走廊', 'corridors')})`
+        );
+      } else {
+        lines.push(
+          `${pickText(lang, '向外迁出', 'Outbound Shifts')}: ${st.outboundCount} · ${pickText(lang, '外部迁入', 'Inbound Shifts')}: ${st.inboundCount}`
+        );
+        lines.push(
+          `${pickText(lang, '区域内部转移', 'Intra-Regional Shifts')}: ${st.internalCount} ${pickText(lang, '条', 'arcs')}`
+        );
+      }
+      setHoverInfo({
+        screenX: e.clientX,
+        screenY: e.clientY,
+        title: pickText(lang, reg.name_zh, reg.name_en),
+        lines,
+        footer: pickText(lang, '点击放大该大洲，自动展开国家/工业区明细', 'Click to zoom in & auto-expand detailed flows'),
+      });
+    } else if (hit.type === 'region_trade') {
+      const tr = hit.trunk;
+      const r0 = MACRO_REGIONS[tr.from];
+      const r1 = MACRO_REGIONS[tr.to];
+      const lines = [
+        `${annualTradeYear ?? 2023} ${pickText(lang, '大洲聚合贸易额', 'Aggregated Volume')}: $${tr.usd_b}B (${tr.corridorCount} ${pickText(lang, '条国家走廊', 'country corridors')})`,
+      ];
+      for (const fl of tr.topFlows.slice(0, 3)) {
+        const fc = atlas.countries[fl.from];
+        const tc = atlas.countries[fl.to];
+        lines.push(
+          `· ${fc ? pickText(lang, fc.name_zh, fc.name_en) : fl.from} → ${tc ? pickText(lang, tc.name_zh, tc.name_en) : fl.to}: $${fl.usd_b}B`
+        );
+      }
+      setHoverInfo({
+        screenX: e.clientX,
+        screenY: e.clientY,
+        title: `${pickText(lang, r0.short_zh, r0.short_en)} → ${pickText(lang, r1.short_zh, r1.short_en)}`,
+        lines,
+        footer: pickText(lang, '点击放大目标大洲，自动展开双边国家明细', 'Click to zoom into destination & expand bilateral flows'),
+      });
+    } else if (hit.type === 'region_arc') {
+      const tr = hit.trunk;
+      const r0 = MACRO_REGIONS[tr.from];
+      const r1 = MACRO_REGIONS[tr.to];
+      const ch = chainMap.get(tr.dominantChain);
+      const lines = [
+        `${pickText(lang, '合并迁徙波次', 'Aggregated Waves')}: ${tr.count} ${pickText(lang, '条', 'arcs')} · ${pickText(lang, '主导产业', 'Dominant')}: ${ch ? pickText(lang, ch.short_zh, ch.short_en) : tr.dominantChain}`,
+      ];
+      for (const a of tr.arcs.slice(0, 3)) {
+        lines.push(`· ${pickText(lang, a.title_zh, a.title_en)} (${a.year_span})`);
+      }
+      setHoverInfo({
+        screenX: e.clientX,
+        screenY: e.clientY,
+        title: `${pickText(lang, r0.short_zh, r0.short_en)} → ${pickText(lang, r1.short_zh, r1.short_en)}`,
+        lines,
+        footer: pickText(lang, '点击放大承接大洲，自动展开工业区明细', 'Click to zoom in & expand hub-level migrations'),
+      });
+    } else if (hit.type === 'historical_polity') {
       const pol = hit.polity;
       const title =
         lang === 'zh' && pol.name_zh !== pol.name
@@ -1624,7 +2086,13 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
 
     const hit = pickAtPoint(e.clientX, e.clientY);
     const tradeModeActive = lens === 'trade' || (lens.startsWith('chain:') && overlayTrade);
-    if (hit?.type === 'annual_trade') {
+    if (hit?.type === 'region_node') {
+      const reg = hit.stats.region;
+      onFlyToRegion(reg.x, reg.y, reg.focusZoom);
+    } else if (hit?.type === 'region_trade' || hit?.type === 'region_arc') {
+      const dest = MACRO_REGIONS[hit.trunk.to];
+      onFlyToRegion(dest.x, dest.y, dest.focusZoom);
+    } else if (hit?.type === 'annual_trade') {
       const legacyId = `ct_${hit.trade.chain}_${hit.trade.from}_${hit.trade.to}`;
       const matchLegacy = atlas.comtrade?.corridors.find((c) => c.id === legacyId);
       onSelectHub(null);
@@ -1704,11 +2172,46 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
           dragRef.current.active = false;
           hoveredIsoRef.current = null;
           hoveredPowerIdRef.current = null;
+          hoveredRegionIdRef.current = null;
+          hoveredRegionTrunkIdRef.current = null;
           setHoverInfo(null);
         }}
         onWheel={handleWheel}
         style={{ display: 'block', width: '100%', height: '100%' }}
       />
+
+      {flowAggregation === 'regional' && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: 122,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 20,
+            padding: '4px 12px',
+            borderRadius: 999,
+            fontSize: 11,
+            fontWeight: 500,
+            pointerEvents: 'none',
+            background: 'rgba(12, 18, 25, 0.86)',
+            border: `1px solid ${zoomAutoExpanded ? 'rgba(226, 177, 68, 0.45)' : 'rgba(59, 165, 122, 0.5)'}`,
+            color: zoomAutoExpanded ? '#f5e6c4' : '#a7f3d0',
+            boxShadow: '0 4px 14px rgba(0, 0, 0, 0.4)',
+          }}
+        >
+          {zoomAutoExpanded
+            ? pickText(
+                lang,
+                '已自动展开国家/工业区明细 · 缩小视角返回大洲聚合',
+                'Auto-Expanded to Country/Hub Detail · Zoom Out for Regional View'
+              )
+            : pickText(
+                lang,
+                '大洲主干聚合视图 · 滚轮放大或点击大洲节点自动展开明细',
+                'Macro-Regional Aggregation · Zoom In or Click Region to Expand'
+              )}
+        </div>
+      )}
 
       <div className="zoom-stack" aria-label="Map Zoom Controls">
         <button className="zoom-btn" onClick={() => zoomBy(1.35)} title="Zoom In">
