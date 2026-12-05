@@ -9,7 +9,7 @@ import type {
   VectorMapData,
   VectorMapMeta,
 } from '../types/atlas';
-import { TEXTILE_HS_GROUPS } from './industryRoles';
+import { resolveHsFilterCodes } from './hsTaxonomy';
 
 const DEFAULT_FUEL_TYPES = [
   'coal',
@@ -480,16 +480,8 @@ export function queryAnnualTradeFlows(
   const effectiveYear = Math.min(2023, Math.max(2000, requestedYear));
   const baseYear = Math.max(2000, effectiveYear - 5);
 
-  // Resolve allowed HS codes if hsFilter is set
-  let allowedHs: Set<string> | null = null;
-  if (hsFilter && hsFilter !== 'all') {
-    if (hsFilter.startsWith('grp:')) {
-      const grp = TEXTILE_HS_GROUPS.find((g) => g.id === hsFilter);
-      if (grp) allowedHs = new Set(grp.codes);
-    } else {
-      allowedHs = new Set([hsFilter]);
-    }
-  }
+  // Resolve allowed HS codes across all 12 industries (L1 sub-groups or exact L2 HS chapters)
+  const allowedHs = resolveHsFilterCodes(hsFilter);
 
   // Aggregate by (chain, from, to) across matching HS chapters
   const agg = new Map<

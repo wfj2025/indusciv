@@ -10,12 +10,16 @@ import {
   type PlantLifecycleStatus,
 } from '../data/loader';
 import {
-  TEXTILE_HS_CHAPTERS,
-  TEXTILE_HS_GROUPS,
   cleanHubDisplayName,
   getHubIndustryRole,
   getHubIndustryScore,
 } from '../data/industryRoles';
+import {
+  CHAIN_HS_SUBGROUPS,
+  FULL_HS_CHAPTERS,
+  getChaptersForChain,
+} from '../data/hsTaxonomy';
+import { TradeTreemap } from './TradeTreemap';
 import {
   DISTRICT_LABELS,
   DRIVER_META,
@@ -709,6 +713,7 @@ interface RightDrawerProps {
   tradeFocusCountry: string | null;
   tradeDirection: 'both' | 'export' | 'import';
   annualTradeResult: AnnualTradeQueryResult;
+  countryBasketTotals: Partial<Record<ChainId, number>>;
   checkedTradeIds: Set<string> | null;
   shockConfig: ShockConfig;
   shockResult: ShockResult | null;
@@ -732,6 +737,7 @@ interface RightDrawerProps {
   onChangeTradeDirection: (dir: 'both' | 'export' | 'import') => void;
   onToggleTradeCheck: (flowId: string) => void;
   onBatchTradeCheck: (mode: 'top15' | 'clear' | 'auto') => void;
+  onSelectTreemapChain: (chain: ChainId) => void;
   onChangeShockConfig: (cfg: ShockConfig) => void;
   onLaunchCorridorShock: (exporter: string, importer: TargetImporter, chain: ChainId) => void;
   onFlyToHub: (hub: IndustrialHub) => void;
@@ -788,6 +794,7 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
   tradeFocusCountry,
   tradeDirection,
   annualTradeResult,
+  countryBasketTotals,
   checkedTradeIds,
   shockConfig,
   shockResult,
@@ -811,6 +818,7 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
   onChangeTradeDirection,
   onToggleTradeCheck,
   onBatchTradeCheck,
+  onSelectTreemapChain,
   onChangeShockConfig,
   onLaunchCorridorShock,
   onFlyToHub,
@@ -1648,29 +1656,47 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
     );
   }
 
-  // Reusable Annual UN Comtrade Explorer (Mode A: Checkboxes + Mode B: Country Export/Import Fan)
-  const renderAnnualTradeSection = (showTextileHs: boolean) => {
+  // Reusable Annual UN Comtrade Explorer (Universal 97-Ch HS 2022 + Mode A Checkboxes + Mode B Country Fan & Harvard Treemap)
+  const renderAnnualTradeSection = (scopeChain: ChainId | null) => {
     const { effectiveYear, flows, countryStats } = annualTradeResult;
     const anchorIsos = Object.keys(atlas.comtrade?.anchors ?? {}).sort();
     const visibleList = flows.slice(0, 30);
+    const subGroups = scopeChain ? CHAIN_HS_SUBGROUPS[scopeChain] ?? [] : [];
+    const hsChapters = scopeChain ? getChaptersForChain(scopeChain) : FULL_HS_CHAPTERS;
+    const focusCountryName = tradeFocusCountry
+      ? (() => {
+          const c = atlas.countries[tradeFocusCountry];
+          return c ? pickText(lang, c.name_zh, c.name_en) : tradeFocusCountry;
+        })()
+      : '';
 
     return (
       <>
-        {/* Textiles L1 4-Group + L2 Exact HS 50–67 Chapter Selector */}
-        {showTextileHs && (
-          <div className="drawer-section" style={{ paddingTop: 8, paddingBottom: 8 }}>
-            <div className="drawer-section-label">
-              {pickText(lang, '纺织细分赛道 (HS 2022 · 50–67章)', 'Textile HS 2022 Sub-Sectors (Ch. 50–67)')}
-            </div>
+        {/* Universal L1 Sub-Sector Chips + L2 Exact HS 2022 Chapter Selector (all 97 chapters mapped to 12 industries!) */}
+        <div className="drawer-section" style={{ paddingTop: 8, paddingBottom: 8 }}>
+          <div className="drawer-section-label">
+            {scopeChain
+              ? pickText(
+                  lang,
+                  `HS 2022 细分赛道 (${hsChapters.length} 个税则章)`,
+                  `HS 2022 Sub-Sectors (${hsChapters.length} Chapters)`
+                )
+              : pickText(
+                  lang,
+                  `全行业 HS 2022 税则章检索 (01–97章 · ${FULL_HS_CHAPTERS.length}项)`,
+                  `All HS 2022 Chapters (Ch. 01–97 · ${FULL_HS_CHAPTERS.length})`
+                )}
+          </div>
+          {subGroups.length > 1 && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 6 }}>
               <button
                 className={`btn-editorial ${tradeHsFilter === 'all' ? 'active' : ''}`}
                 style={{ height: 22, fontSize: 10.5, padding: '0 7px' }}
                 onClick={() => onChangeTradeHsFilter('all')}
               >
-                {pickText(lang, '全部纺织 (50-67)', 'All (50-67)')}
+                {pickText(lang, '全部细分', 'All Sub-Sectors')}
               </button>
-              {TEXTILE_HS_GROUPS.map((g) => (
+              {subGroups.map((g) => (
                 <button
                   key={g.id}
                   className={`btn-editorial ${tradeHsFilter === g.id ? 'active' : ''}`}
@@ -1681,30 +1707,32 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
                 </button>
               ))}
             </div>
-            <select
-              className="compare-select"
-              style={{ height: 27, fontSize: 11 }}
-              value={tradeHsFilter.startsWith('grp:') || tradeHsFilter === 'all' ? 'all' : tradeHsFilter}
-              onChange={(e) => onChangeTradeHsFilter(e.target.value)}
-            >
-              <option value="all">
-                {pickText(lang, '按精确 HS 2位章筛选（50–67章）…', 'Filter by exact HS 2-digit chapter (50–67)…')}
+          )}
+          <select
+            className="compare-select"
+            style={{ height: 27, fontSize: 11 }}
+            value={tradeHsFilter.startsWith('grp:') || tradeHsFilter === 'all' ? 'all' : tradeHsFilter}
+            onChange={(e) => onChangeTradeHsFilter(e.target.value)}
+          >
+            <option value="all">
+              {scopeChain
+                ? pickText(lang, '按精确 HS 2位章筛选…', 'Filter by exact HS chapter…')
+                : pickText(lang, '全部 97 个 HS 2022 税则章（按需精选单章）…', 'All 97 HS 2022 Chapters (pick any chapter)…')}
+            </option>
+            {hsChapters.map((ch) => (
+              <option key={ch.code} value={ch.code}>
+                {pickText(lang, ch.zh, ch.en)}
               </option>
-              {TEXTILE_HS_CHAPTERS.map((ch) => (
-                <option key={ch.code} value={ch.code}>
-                  {pickText(lang, ch.zh, ch.en)}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
+            ))}
+          </select>
+        </div>
 
-        {/* Mode A vs Mode B (Single-Country Export/Import Fan) Controls */}
+        {/* Mode A vs Mode B (Single-Country Export/Import Fan + Harvard Treemap) Controls */}
         <div className="drawer-section" style={{ paddingTop: 8, paddingBottom: 8 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
             <span className="drawer-section-label" style={{ margin: 0 }}>
               {tradeFocusCountry
-                ? pickText(lang, '模式 B：单国进出口放射网', 'Mode B: National Export/Import Fan')
+                ? pickText(lang, '模式 B：单国进出口与结构树图', 'Mode B: National Fan & Treemap')
                 : pickText(lang, '模式 A：全球双边贸易走廊', 'Mode A: Global Bilateral Corridors')}
             </span>
             <span className="tabular" style={{ fontSize: 10.5, color: '#e2b144' }}>
@@ -1723,7 +1751,7 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
             onChange={(e) => onSelectTradeFocusCountry(e.target.value || null)}
           >
             <option value="">
-              {pickText(lang, '🌐 全部国家（点击地图任意国切换单国视角）', '🌐 All Economies (or click any country on map)')}
+              {pickText(lang, '🌐 全部国家（点击地图任意国查看单国树图）', '🌐 All Economies (or click any country for Treemap)')}
             </option>
             {anchorIsos.map((iso) => {
               const c = atlas.countries[iso];
@@ -1788,6 +1816,18 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
                   </div>
                 </div>
               </div>
+
+              {/* Harvard Growth Lab Style Single-Country 12-Industry Export/Import Treemap */}
+              <TradeTreemap
+                countryName={focusCountryName}
+                year={effectiveYear ?? 2023}
+                mode={tradeDirection === 'import' ? 'import' : 'export'}
+                totalsByChain={countryBasketTotals}
+                chains={atlas.chains}
+                activeChain={scopeChain}
+                lang={lang}
+                onSelectChain={onSelectTreemapChain}
+              />
             </>
           )}
         </div>
@@ -1926,13 +1966,13 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
             <p className="drawer-subtitle">
               {pickText(
                 lang,
-                '2000–2023 逐年分片实证数据 · 支持复选框精准勾选与点击国家查看进出口放射网',
-                '2000–2023 sharded annual bilateral data · Checkbox filtering & country Export/Import fan'
+                '2000–2023 逐年分片实证数据 · 支持全 97 章 HS 检索、复选框勾选与哈佛式单国出口树图',
+                '2000–2023 sharded annual data · Full 97-ch HS filter, checkboxes & Harvard Treemap'
               )}
             </p>
           </div>
         </div>
-        {renderAnnualTradeSection(tradeChainFilter === 'textiles')}
+        {renderAnnualTradeSection(tradeChainFilter === 'all' ? null : tradeChainFilter)}
       </aside>
     );
   }
@@ -2017,7 +2057,7 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
       </div>
 
       {/* When Trade Overlay is ON inside a specific industry, show the interactive Mode A/B Trade Explorer */}
-      {activeChainDef && overlayTrade && renderAnnualTradeSection(activeChainId === 'textiles')}
+      {activeChainDef && overlayTrade && renderAnnualTradeSection(activeChainId)}
 
       {/* When a specific physical industry is selected: show its denoised, industry-ranked hubs */}
       {activeChainDef ? (

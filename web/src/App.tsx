@@ -124,7 +124,7 @@ export const App: React.FC = () => {
       .catch((err) => setError(err instanceof Error ? err.message : String(err)));
   }, []);
 
-  // Lazy-load sharded annual UN Comtrade JSON files on demand when Trade lens or Industry Trade Overlay is active
+  // Lazy-load sharded annual UN Comtrade JSON files on demand
   const activeTradeChains: ChainId[] = useMemo(() => {
     if (!bundle) return [];
     if (lens.startsWith('chain:')) {
@@ -138,10 +138,17 @@ export const App: React.FC = () => {
     return [];
   }, [bundle, lens, overlayTrade, tradeChainFilter]);
 
+  // When Mode B (Single-Country Focus) is active, ensure all 12 shards are loaded for the full 12-industry Treemap
+  const chainsToLoad: ChainId[] = useMemo(() => {
+    if (!bundle || activeTradeChains.length === 0) return [];
+    if (tradeFocusCountry) return bundle.atlas.chains.map((c) => c.id);
+    return activeTradeChains;
+  }, [bundle, activeTradeChains, tradeFocusCountry]);
+
   useEffect(() => {
-    if (activeTradeChains.length === 0) return;
+    if (chainsToLoad.length === 0) return;
     let cancelled = false;
-    const missing = activeTradeChains.filter((c) => !tradeShards[c]);
+    const missing = chainsToLoad.filter((c) => !tradeShards[c]);
     if (missing.length === 0) return;
     Promise.all(missing.map((c) => loadTradeShard(c).then((d) => [c, d] as const))).then((entries) => {
       if (cancelled) return;
@@ -156,23 +163,43 @@ export const App: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [activeTradeChains, tradeShards]);
+  }, [chainsToLoad, tradeShards]);
 
   const annualTradeResult = useMemo(() => {
     const shards = activeTradeChains
       .map((c) => tradeShards[c])
       .filter((s): s is TradeShardData => s != null);
-    const effectiveHs =
-      activeTradeChains.length === 1 && activeTradeChains[0] === 'textiles' ? tradeHsFilter : 'all';
     return queryAnnualTradeFlows(
       shards,
       currentYear,
-      effectiveHs,
+      tradeHsFilter,
       tradeFocusCountry,
       tradeDirection,
       bundle?.atlas
     );
   }, [activeTradeChains, tradeShards, currentYear, tradeHsFilter, tradeFocusCountry, tradeDirection, bundle]);
+
+  // Compute full 12-industry Export or Import Basket totals for the focused country's Harvard Treemap
+  const countryBasketTotals = useMemo(() => {
+    const totals: Partial<Record<ChainId, number>> = {};
+    if (!tradeFocusCountry || !bundle) return totals;
+    const allShards = bundle.atlas.chains
+      .map((c) => tradeShards[c.id])
+      .filter((s): s is TradeShardData => s != null);
+    const basketMode: 'export' | 'import' = tradeDirection === 'import' ? 'import' : 'export';
+    const res = queryAnnualTradeFlows(
+      allShards,
+      currentYear,
+      'all',
+      tradeFocusCountry,
+      basketMode,
+      bundle.atlas
+    );
+    for (const f of res.flows) {
+      totals[f.chain] = (totals[f.chain] ?? 0) + f.usd_b;
+    }
+    return totals;
+  }, [tradeFocusCountry, tradeDirection, currentYear, tradeShards, bundle]);
 
   const mapVisibleAnnualFlows = useMemo(() => {
     if (checkedTradeIds != null) {
@@ -658,6 +685,7 @@ export const App: React.FC = () => {
           tradeFocusCountry={tradeFocusCountry}
           tradeDirection={tradeDirection}
           annualTradeResult={annualTradeResult}
+          countryBasketTotals={countryBasketTotals}
           checkedTradeIds={checkedTradeIds}
           shockConfig={shockConfig}
           shockResult={shockResult}
@@ -723,6 +751,16 @@ export const App: React.FC = () => {
           }}
           onToggleTradeCheck={handleToggleTradeCheck}
           onBatchTradeCheck={handleBatchTradeCheck}
+          onSelectTreemapChain={(ch) => {
+            setTradeHsFilter('all');
+            setCheckedTradeIds(null);
+            if (lens === 'trade') {
+              setTradeChainFilter(tradeChainFilter === ch ? 'all' : ch);
+            } else {
+              setLens(`chain:${ch}`);
+              setOverlayTrade(true);
+            }
+          }}
           onChangeShockConfig={setShockConfig}
           onLaunchCorridorShock={(exporter: string, importer: TargetImporter, chain: ChainId) => {
             setShockConfig({
