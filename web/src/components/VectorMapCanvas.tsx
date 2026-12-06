@@ -275,7 +275,8 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
   }, [politicalAtlas]);
   const zoomAutoExpandedRef = useRef<boolean>(false);
 
-  const camRef = useRef<CameraState>({ cx: 0.565, cy: 0.225, zoom: 980 });
+  const initZoom = typeof window !== 'undefined' && window.innerWidth <= 820 ? Math.max(460, window.innerWidth * 1.18) : 980;
+  const camRef = useRef<CameraState>({ cx: 0.565, cy: 0.225, zoom: initZoom });
   const targetCamRef = useRef<CameraState | null>(null);
   const dragRef = useRef<{ active: boolean; startX: number; startY: number; cx: number; cy: number; moved: boolean }>({
     active: false,
@@ -284,6 +285,31 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     cx: 0.565,
     cy: 0.225,
     moved: false,
+  });
+  const touchRef = useRef<{
+    mode: 'none' | 'pan' | 'pinch';
+    startX: number;
+    startY: number;
+    cx: number;
+    cy: number;
+    startDist: number;
+    startZoom: number;
+    midWorldX: number;
+    midWorldY: number;
+    moved: boolean;
+    wasPinch: boolean;
+  }>({
+    mode: 'none',
+    startX: 0,
+    startY: 0,
+    cx: 0.565,
+    cy: 0.225,
+    startDist: 0,
+    startZoom: initZoom,
+    midWorldX: 0.565,
+    midWorldY: 0.225,
+    moved: false,
+    wasPinch: false,
   });
 
   const hoveredHubRef = useRef<string | null>(null);
@@ -1715,7 +1741,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     chainIdxMap,
   ]);
 
-  const pickAtPoint = (sx: number, sy: number) => {
+  const pickAtPoint = (sx: number, sy: number, isTouch = false) => {
     const w = window.innerWidth;
     const h = window.innerHeight;
     const cam = camRef.current;
@@ -1723,7 +1749,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     // 00. Political Country Nodes & Bilateral Arcs (when political or fusion mode is active)
     if ((appMode === 'political' || appMode === 'fusion') && politicalAtlas && politicalSnapshot) {
       let bestPolCountry: PoliticalCountry | null = null;
-      let bestDist = 14;
+      let bestDist = isTouch ? 24 : 14;
       for (const c of politicalAtlas.countries) {
         const [cx, cy] = worldToScreen(c.x, c.y, w, h, cam);
         const d = Math.hypot(cx - sx, cy - sy);
@@ -1735,7 +1761,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
       if (bestPolCountry) return { type: 'political_country' as const, country: bestPolCountry };
 
       let bestPolEdge: PoliticalEdge | null = null;
-      let bestEdgeDist = 10;
+      let bestEdgeDist = isTouch ? 18 : 10;
       const edgesToPick =
         politicalLens === 'polar_shift'
           ? politicalEdges.filter((e) => e.relation_valence <= -10 || Math.abs(e.relation_valence) >= 75)
@@ -2438,12 +2464,8 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     }
   };
 
-  const handleMouseUp = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    const wasMoved = dragRef.current.moved;
-    dragRef.current.active = false;
-    if (wasMoved) return;
-
-    const hit = pickAtPoint(e.clientX, e.clientY);
+  const handleTapAt = (clientX: number, clientY: number, isTouch = false) => {
+    const hit = pickAtPoint(clientX, clientY, isTouch);
     const tradeModeActive = lens === 'trade' || (lens.startsWith('chain:') && overlayTrade);
     if (hit?.type === 'political_country') {
       onSelectPoliticalEdge(null);
@@ -2508,6 +2530,117 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     }
   };
 
+  const handleMouseUp = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const wasMoved = dragRef.current.moved;
+    dragRef.current.active = false;
+    if (wasMoved) return;
+    handleTapAt(e.clientX, e.clientY, false);
+  };
+
+  const handleTouchStart = (e: React.TouchEvent<HTMLCanvasElement>) => {
+    targetCamRef.current = null;
+    setHoverInfo(null);
+    const cam = camRef.current;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    if (e.touches.length === 1) {
+      const t = e.touches[0];
+      touchRef.current = {
+        mode: 'pan',
+        startX: t.clientX,
+        startY: t.clientY,
+        cx: cam.cx,
+        cy: cam.cy,
+        startDist: 0,
+        startZoom: cam.zoom,
+        midWorldX: cam.cx,
+        midWorldY: cam.cy,
+        moved: false,
+        wasPinch: false,
+      };
+    } else if (e.touches.length >= 2) {
+      const t0 = e.touches[0];
+      const t1 = e.touches[1];
+      const midX = (t0.clientX + t1.clientX) * 0.5;
+      const midY = (t0.clientY + t1.clientY) * 0.5;
+      const dist = Math.max(10, Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY));
+      const [mwx, mwy] = screenToWorld(midX, midY, w, h, cam);
+      touchRef.current = {
+        mode: 'pinch',
+        startX: midX,
+        startY: midY,
+        cx: cam.cx,
+        cy: cam.cy,
+        startDist: dist,
+        startZoom: cam.zoom,
+        midWorldX: mwx,
+        midWorldY: mwy,
+        moved: true,
+        wasPinch: true,
+      };
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent<HTMLCanvasElement>) => {
+    const tr = touchRef.current;
+    const cam = camRef.current;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+
+    if (e.touches.length >= 2) {
+      const t0 = e.touches[0];
+      const t1 = e.touches[1];
+      const midX = (t0.clientX + t1.clientX) * 0.5;
+      const midY = (t0.clientY + t1.clientY) * 0.5;
+      const dist = Math.max(10, Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY));
+      if (tr.mode !== 'pinch') {
+        const [mwx, mwy] = screenToWorld(midX, midY, w, h, cam);
+        tr.mode = 'pinch';
+        tr.startDist = dist;
+        tr.startZoom = cam.zoom;
+        tr.midWorldX = mwx;
+        tr.midWorldY = mwy;
+        tr.moved = true;
+        tr.wasPinch = true;
+        return;
+      }
+      const nextZoom = Math.max(420, Math.min(9500, tr.startZoom * (dist / tr.startDist)));
+      cam.zoom = nextZoom;
+      cam.cx = Math.max(0.05, Math.min(0.95, tr.midWorldX - (midX - w * 0.5) / nextZoom));
+      cam.cy = Math.max(0.02, Math.min(0.49, tr.midWorldY - (midY - h * 0.5) / nextZoom));
+      tr.moved = true;
+      return;
+    }
+
+    if (e.touches.length === 1 && tr.mode === 'pan') {
+      const t = e.touches[0];
+      const dx = t.clientX - tr.startX;
+      const dy = t.clientY - tr.startY;
+      if (Math.hypot(dx, dy) > 8) tr.moved = true;
+      cam.cx = Math.max(0.05, Math.min(0.95, tr.cx - dx / cam.zoom));
+      cam.cy = Math.max(0.02, Math.min(0.49, tr.cy - dy / cam.zoom));
+    }
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent<HTMLCanvasElement>) => {
+    const tr = touchRef.current;
+    if (e.touches.length === 0) {
+      if (tr.mode === 'pan' && !tr.moved && !tr.wasPinch && e.changedTouches.length === 1) {
+        const t = e.changedTouches[0];
+        handleTapAt(t.clientX, t.clientY, true);
+      }
+      tr.mode = 'none';
+    } else if (e.touches.length === 1) {
+      const t = e.touches[0];
+      tr.mode = 'pan';
+      tr.startX = t.clientX;
+      tr.startY = t.clientY;
+      tr.cx = camRef.current.cx;
+      tr.cy = camRef.current.cy;
+      tr.moved = true;
+    }
+  };
+
   const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
     e.preventDefault();
     targetCamRef.current = null;
@@ -2516,7 +2649,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     const cam = camRef.current;
     const [wxBefore, wyBefore] = screenToWorld(e.clientX, e.clientY, w, h, cam);
     const factor = e.deltaY < 0 ? 1.18 : 0.85;
-    const nextZoom = Math.max(760, Math.min(9500, cam.zoom * factor));
+    const nextZoom = Math.max(420, Math.min(9500, cam.zoom * factor));
     cam.zoom = nextZoom;
     cam.cx = Math.max(0.05, Math.min(0.95, wxBefore - (e.clientX - w * 0.5) / nextZoom));
     cam.cy = Math.max(0.02, Math.min(0.49, wyBefore - (e.clientY - h * 0.5) / nextZoom));
@@ -2526,7 +2659,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
     targetCamRef.current = {
       cx: camRef.current.cx,
       cy: camRef.current.cy,
-      zoom: Math.max(760, Math.min(9500, camRef.current.zoom * factor)),
+      zoom: Math.max(420, Math.min(9500, camRef.current.zoom * factor)),
     };
   };
 
@@ -2538,6 +2671,12 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        onTouchCancel={() => {
+          touchRef.current.mode = 'none';
+        }}
         onMouseLeave={() => {
           dragRef.current.active = false;
           hoveredIsoRef.current = null;
@@ -2547,7 +2686,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
           setHoverInfo(null);
         }}
         onWheel={handleWheel}
-        style={{ display: 'block', width: '100%', height: '100%' }}
+        style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none' }}
       />
 
       {flowAggregation === 'regional' && (

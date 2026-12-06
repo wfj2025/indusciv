@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { PanelBottomOpen, SlidersHorizontal, X } from 'lucide-react';
 import {
   HISTORICAL_MAP_YEARS,
   getHistoricalMapYear,
@@ -131,6 +132,22 @@ export const App: React.FC = () => {
   const [politicalMonth, setPoliticalMonth] = useState<number | null>(null);
   const [customGpraSnapshots, setCustomGpraSnapshots] = useState<Record<string, PoliticalSnapshot>>({});
   const [gpraImportError, setGpraImportError] = useState<string | null>(null);
+
+  // Mobile responsive viewport & bottom sheet state
+  const [isMobile, setIsMobile] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth <= 820 : false
+  );
+  const [mobileSheet, setMobileSheet] = useState<'none' | 'lens' | 'drawer'>('none');
+
+  useEffect(() => {
+    const onResize = () => {
+      const m = window.innerWidth <= 820;
+      setIsMobile(m);
+      if (!m) setMobileSheet('none');
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   const eraIndex = yearToEraIndex(currentYear);
   const politicalEraIndex = politicalYearToEraIndex(currentYear);
@@ -486,81 +503,111 @@ export const App: React.FC = () => {
         onJumpToHub={handleJumpToHub}
       />
 
-      {!focusMode && appMode === 'political' && politicalAtlas && politicalSnapshot ? (
-        <PoliticalLensRail
-          politicalAtlas={politicalAtlas}
-          snapshot={politicalSnapshot}
-          currentYear={currentYear}
-          lang={lang}
-          politicalLens={politicalLens}
-          metric={politicalMetric}
-          colorMode={politicalColorMode}
-          relationFilter={politicalRelationFilter}
-          backboneLimit={politicalBackboneLimit}
-          focalCountries={politicalFocalCountries}
-          selectedInstitutionId={politicalInstitutionId}
-          importedKeys={Object.keys(customGpraSnapshots)}
-          importError={gpraImportError}
-          onSelectPoliticalLens={(nextL) => {
-            setPoliticalLens(nextL);
-            if (nextL !== 'institutions') setPoliticalInstitutionId(null);
-          }}
-          onChangeMetric={setPoliticalMetric}
-          onChangeColorMode={setPoliticalColorMode}
-          onChangeRelationFilter={setPoliticalRelationFilter}
-          onChangeBackboneLimit={setPoliticalBackboneLimit}
-          onToggleFocalCountry={(iso) => {
-            setPoliticalFocalCountries((prev) =>
-              prev.includes(iso) ? prev.filter((c) => c !== iso) : [...prev, iso]
-            );
-          }}
-          onClearFocals={() => setPoliticalFocalCountries([])}
-          onSelectInstitution={(id) => {
-            setPoliticalInstitutionId(id);
-            if (id) setPoliticalLens('institutions');
-          }}
-          onImportGpraFile={(file) => void handleImportGpraFile(file)}
+      {isMobile && mobileSheet !== 'none' && (
+        <div
+          className="mobile-sheet-backdrop"
+          onClick={() => setMobileSheet('none')}
+          aria-hidden="true"
         />
-      ) : !focusMode ? (
-        <LensRail
-          atlas={atlas}
-          eraIndex={eraIndex}
-          currentYear={currentYear}
-          lens={lens}
-          lang={lang}
-          cumulativeTrails={cumulativeTrails}
-          tradeYear={tradeYear}
-          tradeChainFilter={tradeChainFilter}
-          powerFuelFilter={powerFuelFilter}
-          onSelectLens={(nextLens) => {
-            setLens(nextLens);
-            setCheckedTradeIds(null);
-            setTradeHsFilter('all');
-            if (nextLens !== 'energy') {
-              setSelectedPowerNodeId(null);
-              setSelectedPowerCountryIso(null);
-            }
-            if (nextLens === 'trade') {
-              setSelectedHubId(null);
-              setCompareHubId(null);
-              setSelectedArcId(null);
-            } else {
-              setSelectedTradeId(null);
-            }
-          }}
-          onChangeTradeYear={(yr) => {
-            setTradeYear(yr);
-            setIsPlaying(false);
-            setCurrentYear(yr);
-          }}
-          onChangeTradeChain={(ch) => {
-            setTradeChainFilter(ch);
-            setTradeHsFilter('all');
-            setCheckedTradeIds(null);
-          }}
-          onChangePowerFuelFilter={setPowerFuelFilter}
-        />
-      ) : null}
+      )}
+
+      {!focusMode && (!isMobile || mobileSheet === 'lens') && (
+        <div className={isMobile ? 'mobile-sheet-wrap' : undefined}>
+          {isMobile && (
+            <div className="mobile-sheet-bar">
+              <span className="mobile-sheet-handle" />
+              <span className="mobile-sheet-title">
+                {pickText(lang, '透镜与筛选', 'Lenses & Filters')}
+              </span>
+              <button
+                className="mobile-sheet-close"
+                onClick={() => setMobileSheet('none')}
+                aria-label="Close"
+              >
+                <X size={16} />
+              </button>
+            </div>
+          )}
+          {appMode === 'political' && politicalAtlas && politicalSnapshot ? (
+            <PoliticalLensRail
+              politicalAtlas={politicalAtlas}
+              snapshot={politicalSnapshot}
+              currentYear={currentYear}
+              lang={lang}
+              politicalLens={politicalLens}
+              metric={politicalMetric}
+              colorMode={politicalColorMode}
+              relationFilter={politicalRelationFilter}
+              backboneLimit={politicalBackboneLimit}
+              focalCountries={politicalFocalCountries}
+              selectedInstitutionId={politicalInstitutionId}
+              importedKeys={Object.keys(customGpraSnapshots)}
+              importError={gpraImportError}
+              onSelectPoliticalLens={(nextL) => {
+                setPoliticalLens(nextL);
+                if (nextL !== 'institutions') setPoliticalInstitutionId(null);
+                if (isMobile) setMobileSheet('none');
+              }}
+              onChangeMetric={setPoliticalMetric}
+              onChangeColorMode={setPoliticalColorMode}
+              onChangeRelationFilter={setPoliticalRelationFilter}
+              onChangeBackboneLimit={setPoliticalBackboneLimit}
+              onToggleFocalCountry={(iso) => {
+                setPoliticalFocalCountries((prev) =>
+                  prev.includes(iso) ? prev.filter((c) => c !== iso) : [...prev, iso]
+                );
+              }}
+              onClearFocals={() => setPoliticalFocalCountries([])}
+              onSelectInstitution={(id) => {
+                setPoliticalInstitutionId(id);
+                if (id) setPoliticalLens('institutions');
+                if (isMobile) setMobileSheet('none');
+              }}
+              onImportGpraFile={(file) => void handleImportGpraFile(file)}
+            />
+          ) : (
+            <LensRail
+              atlas={atlas}
+              eraIndex={eraIndex}
+              currentYear={currentYear}
+              lens={lens}
+              lang={lang}
+              cumulativeTrails={cumulativeTrails}
+              tradeYear={tradeYear}
+              tradeChainFilter={tradeChainFilter}
+              powerFuelFilter={powerFuelFilter}
+              onSelectLens={(nextLens) => {
+                setLens(nextLens);
+                setCheckedTradeIds(null);
+                setTradeHsFilter('all');
+                if (nextLens !== 'energy') {
+                  setSelectedPowerNodeId(null);
+                  setSelectedPowerCountryIso(null);
+                }
+                if (nextLens === 'trade') {
+                  setSelectedHubId(null);
+                  setCompareHubId(null);
+                  setSelectedArcId(null);
+                } else {
+                  setSelectedTradeId(null);
+                }
+                if (isMobile) setMobileSheet('none');
+              }}
+              onChangeTradeYear={(yr) => {
+                setTradeYear(yr);
+                setIsPlaying(false);
+                setCurrentYear(yr);
+              }}
+              onChangeTradeChain={(ch) => {
+                setTradeChainFilter(ch);
+                setTradeHsFilter('all');
+                setCheckedTradeIds(null);
+              }}
+              onChangePowerFuelFilter={setPowerFuelFilter}
+            />
+          )}
+        </div>
+      )}
 
       <nav className={`map-controls-bar ${focusMode ? 'rail-collapsed' : ''}`} aria-label="Region Quick Jump & Layer Mode">
         {REGION_PRESETS.map((reg) => (
@@ -806,9 +853,15 @@ export const App: React.FC = () => {
           setSelectedPoliticalCountry(null);
           setSelectedPoliticalEdgeId(null);
           setSelectedHubId(id);
-          if (id) setFocusMode(false);
+          if (id) {
+            setFocusMode(false);
+            if (isMobile) setMobileSheet('drawer');
+          }
         }}
-        onSelectArc={handleSelectArc}
+        onSelectArc={(id) => {
+          handleSelectArc(id);
+          if (id && isMobile) setMobileSheet('drawer');
+        }}
         onSelectTrade={(id) => {
           setSelectedHubId(null);
           setCompareHubId(null);
@@ -818,7 +871,10 @@ export const App: React.FC = () => {
           setSelectedPoliticalCountry(null);
           setSelectedPoliticalEdgeId(null);
           setSelectedTradeId(id);
-          if (id) setFocusMode(false);
+          if (id) {
+            setFocusMode(false);
+            if (isMobile) setMobileSheet('drawer');
+          }
         }}
         onSelectPowerNode={(id) => {
           setSelectedHubId(null);
@@ -826,7 +882,10 @@ export const App: React.FC = () => {
           setSelectedArcId(null);
           setSelectedTradeId(null);
           setSelectedPowerNodeId(id);
-          if (id != null) setFocusMode(false);
+          if (id != null) {
+            setFocusMode(false);
+            if (isMobile) setMobileSheet('drawer');
+          }
         }}
         onSelectPowerCountry={(iso3) => {
           setSelectedHubId(null);
@@ -835,55 +894,83 @@ export const App: React.FC = () => {
           setSelectedTradeId(null);
           setSelectedPowerNodeId(null);
           setSelectedPowerCountryIso(iso3);
-          if (iso3) setFocusMode(false);
+          if (iso3) {
+            setFocusMode(false);
+            if (isMobile) setMobileSheet('drawer');
+          }
         }}
         onSelectTradeFocusCountry={(iso3) => {
           setTradeFocusCountry(iso3);
           setCheckedTradeIds(null);
-          if (iso3) setFocusMode(false);
+          if (iso3) {
+            setFocusMode(false);
+            if (isMobile) setMobileSheet('drawer');
+          }
         }}
         onSelectPoliticalCountry={(iso3) => {
           setSelectedPoliticalEdgeId(null);
           setSelectedPoliticalCountry(iso3);
-          if (iso3) setFocusMode(false);
+          if (iso3) {
+            setFocusMode(false);
+            if (isMobile) setMobileSheet('drawer');
+          }
         }}
         onSelectPoliticalEdge={(edgeId) => {
           setSelectedPoliticalCountry(null);
           setSelectedPoliticalEdgeId(edgeId);
-          if (edgeId) setFocusMode(false);
+          if (edgeId) {
+            setFocusMode(false);
+            if (isMobile) setMobileSheet('drawer');
+          }
         }}
       />
 
-      {!focusMode &&
-      politicalAtlas &&
-      politicalSnapshot &&
-      (appMode === 'political' ||
-        (appMode === 'fusion' && (selectedPoliticalCountry != null || selectedPoliticalEdgeId != null))) ? (
-        <PoliticalRightDrawer
-          politicalAtlas={politicalAtlas}
-          snapshot={politicalSnapshot}
-          visibleEdges={visiblePoliticalEdges}
-          currentYear={currentYear}
-          lang={lang}
-          selectedCountryIso={selectedPoliticalCountry}
-          selectedEdgeId={selectedPoliticalEdgeId}
-          customSnapshots={customGpraSnapshots}
-          onSelectCountry={(iso) => {
-            setSelectedPoliticalEdgeId(null);
-            setSelectedPoliticalCountry(iso);
-          }}
-          onSelectEdge={(edgeId) => {
-            setSelectedPoliticalCountry(null);
-            setSelectedPoliticalEdgeId(edgeId);
-          }}
-          onJumpToYear={(yr) => {
-            setIsPlaying(false);
-            setPoliticalMonth(null);
-            setCurrentYear(yr);
-          }}
-        />
-      ) : !focusMode ? (
-        <RightDrawer
+      {!focusMode && (!isMobile || mobileSheet === 'drawer') && (
+        <div className={isMobile ? 'mobile-sheet-wrap' : undefined}>
+          {isMobile && (
+            <div className="mobile-sheet-bar">
+              <span className="mobile-sheet-handle" />
+              <span className="mobile-sheet-title">
+                {pickText(lang, '格局总览与详情', 'Overview & Details')}
+              </span>
+              <button
+                className="mobile-sheet-close"
+                onClick={() => setMobileSheet('none')}
+                aria-label="Close"
+              >
+                <X size={16} />
+              </button>
+            </div>
+          )}
+          {politicalAtlas &&
+          politicalSnapshot &&
+          (appMode === 'political' ||
+            (appMode === 'fusion' && (selectedPoliticalCountry != null || selectedPoliticalEdgeId != null))) ? (
+            <PoliticalRightDrawer
+              politicalAtlas={politicalAtlas}
+              snapshot={politicalSnapshot}
+              visibleEdges={visiblePoliticalEdges}
+              currentYear={currentYear}
+              lang={lang}
+              selectedCountryIso={selectedPoliticalCountry}
+              selectedEdgeId={selectedPoliticalEdgeId}
+              customSnapshots={customGpraSnapshots}
+              onSelectCountry={(iso) => {
+                setSelectedPoliticalEdgeId(null);
+                setSelectedPoliticalCountry(iso);
+              }}
+              onSelectEdge={(edgeId) => {
+                setSelectedPoliticalCountry(null);
+                setSelectedPoliticalEdgeId(edgeId);
+              }}
+              onJumpToYear={(yr) => {
+                setIsPlaying(false);
+                setPoliticalMonth(null);
+                setCurrentYear(yr);
+              }}
+            />
+          ) : (
+            <RightDrawer
           atlas={atlas}
           powerNodes={vectorMap.power_nodes}
           powerTimelineYears={vectorMap.meta.power_timeline_years}
@@ -997,7 +1084,34 @@ export const App: React.FC = () => {
           onFlyToHub={(hub) => flyTo(hub.x, hub.y, 3300)}
           onFlyToPoint={flyTo}
         />
-      ) : null}
+          )}
+        </div>
+      )}
+
+      {isMobile && !focusMode && mobileSheet === 'none' && (
+        <div
+          className={`mobile-fab-bar ${showTimeline ? '' : 'timeline-hidden'}`}
+          role="toolbar"
+          aria-label="Mobile Atlas Controls"
+        >
+          <button
+            id="mobile-open-lens-btn"
+            className="mobile-fab-btn"
+            onClick={() => setMobileSheet('lens')}
+          >
+            <SlidersHorizontal size={14} />
+            <span>{pickText(lang, '透镜 / 筛选', 'Lenses')}</span>
+          </button>
+          <button
+            id="mobile-open-drawer-btn"
+            className="mobile-fab-btn primary"
+            onClick={() => setMobileSheet('drawer')}
+          >
+            <PanelBottomOpen size={14} />
+            <span>{pickText(lang, '总览 / 详情', 'Details')}</span>
+          </button>
+        </div>
+      )}
 
       {showTimeline ? (
         <EraTimeline
