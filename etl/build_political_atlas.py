@@ -1237,7 +1237,13 @@ def merge_gpra_snapshot_file(atlas: dict[str, Any], gpra_path: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Build political_atlas.json for IndusCiv")
-    parser.add_argument("--gpra-json", type=Path, default=None, help="Optional GPRA /global JSON to merge")
+    parser.add_argument("--gpra-json", type=Path, default=None, help="Optional single GPRA /global JSON to merge")
+    parser.add_argument(
+        "--gpra-dir",
+        type=Path,
+        default=ROOT_DIR / "data" / "gpra_snapshots",
+        help="Directory of compact GPRA snapshot JSONs to auto-merge",
+    )
     args = parser.parse_args()
 
     snapshots: dict[str, dict[str, Any]] = {}
@@ -1279,14 +1285,20 @@ def main() -> None:
         "snapshots": snapshots,
     }
 
+    if args.gpra_dir and args.gpra_dir.exists():
+        for fp in sorted(args.gpra_dir.glob("*.json")):
+            merge_gpra_snapshot_file(atlas, fp)
+            print(f"[Political Atlas] Auto-merged GPRA snapshot {fp.name}")
+
     if args.gpra_json and args.gpra_json.exists():
         merge_gpra_snapshot_file(atlas, args.gpra_json)
-        atlas["meta"]["snapshot_keys"] = list(atlas["snapshots"].keys())
+
+    atlas["meta"]["snapshot_keys"] = list(atlas["snapshots"].keys())
 
     out_path = WEB_PUBLIC_DATA_DIR / "political_atlas.json"
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(atlas, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"Built {out_path} ({out_path.stat().st_size / 1024:.1f} KB) with {len(snapshots)} snapshots.")
+    print(f"Built {out_path} ({out_path.stat().st_size / 1024:.1f} KB) with {len(atlas['snapshots'])} snapshots.")
 
 
 if __name__ == "__main__":

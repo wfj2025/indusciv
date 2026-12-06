@@ -1,0 +1,62 @@
+name: GPRA Political Atlas Collector
+
+on:
+  schedule:
+    # Run on the 1st of each month at 02:00 UTC to collect fresh compact GPRA snapshots
+    - cron: '0 2 1 * *'
+  workflow_dispatch:
+    inputs:
+      year:
+        description: 'Target year (e.g. 2025)'
+        required: false
+        default: '2025'
+      month:
+        description: 'Target month 1-12 (leave empty for annual)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  collect-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run Autonomous GPRA Collector Agent
+        run: |
+          YEAR="${{ github.event.inputs.year || '' }}"
+          if [ -z "$YEAR" ]; then YEAR="$(date -u +%Y)"; fi
+          MONTH="${{ github.event.inputs.month || '' }}"
+          if [ -n "$MONTH" ]; then
+            python3 etl/gpra_collector_agent.py --year "$YEAR" --month "$MONTH" --source all
+          else
+            python3 etl/gpra_collector_agent.py --year "$YEAR" --source all
+          fi
+
+      - name: Rebuild Political Atlas JSON
+        run: |
+          python3 etl/build_political_atlas.py --gpra-dir data/gpra_snapshots
+
+      - name: Verify Frontend Build
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+
+      - name: Commit Updated Compact Snapshots
+        run: |
+          git config user.name "indusciv-gpra-bot[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/gpra_snapshots web/public/data/political_atlas.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(gpra): automated political snapshot collection"
+            git push
+          else
+            echo "No snapshot changes to commit."
+          fi

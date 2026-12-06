@@ -1,10 +1,14 @@
-.PHONY: etl etl-cached political-etl audit dev build standalone verify
+.PHONY: etl etl-cached political-etl collect-gpra audit dev build standalone verify
 
 etl:
 	python3 etl/run_pipeline.py
 	python3 etl/build_political_atlas.py
 
 political-etl:
+	python3 etl/build_political_atlas.py
+
+collect-gpra:
+	python3 etl/gpra_collector_agent.py --year $${YEAR:-2025} $${MONTH:+--month $$MONTH}
 	python3 etl/build_political_atlas.py
 
 etl-cached:
