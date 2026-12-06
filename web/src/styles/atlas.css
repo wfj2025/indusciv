@@ -1043,3 +1043,458 @@ select {
   bottom: 16px;
 }
 
+/* ==================== TOPBAR 3-MODE SWITCHER ==================== */
+.mode-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+}
+
+.mode-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.mode-tab:hover {
+  color: var(--ink-primary);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.mode-tab.active {
+  color: #f5f2eb;
+  background: rgba(226, 177, 68, 0.18);
+  border-color: rgba(226, 177, 68, 0.55);
+  font-weight: 600;
+}
+
+/* ==================== POLITICAL ATLAS CONTROLS & DRAWER ==================== */
+.pol-control-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.pol-label {
+  font-size: 10.5px;
+  color: var(--ink-muted);
+  letter-spacing: 0.04em;
+}
+
+.pol-select {
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  font-size: 11.5px;
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--ink-primary);
+  outline: none;
+}
+
+.pol-pill-row {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.pol-month-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 4px;
+  padding-left: 8px;
+  border-left: 1px solid var(--border-subtle);
+}
+
+.pol-pill {
+  height: 24px;
+  padding: 0 7px;
+  font-size: 11px;
+  border-radius: 4px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-inset);
+  color: var(--ink-secondary);
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.pol-pill:hover {
+  color: var(--ink-primary);
+  border-color: var(--border-strong);
+}
+
+.pol-pill.active {
+  background: rgba(226, 177, 68, 0.2);
+  border-color: var(--accent-brass);
+  color: #f5f2eb;
+  font-weight: 600;
+}
+
+.pol-clear-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: transparent;
+  border: none;
+  color: var(--ink-muted);
+  font-size: 10.5px;
+  cursor: pointer;
+  padding: 0;
+}
+
+.pol-clear-btn:hover {
+  color: var(--accent-brass);
+}
+
+.pol-chip-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.pol-country-chip {
+  height: 24px;
+  padding: 0 4px;
+  font-size: 11px;
+  border-radius: 4px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-inset);
+  color: var(--ink-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pol-country-chip.active {
+  background: rgba(22, 32, 43, 0.95);
+  font-weight: 600;
+}
+
+.pol-inst-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.pol-inst-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 5px 7px;
+  font-size: 11.5px;
+  text-align: left;
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.pol-inst-btn.active {
+  color: var(--ink-primary);
+  background: var(--bg-hover);
+  font-weight: 600;
+}
+
+.pol-inst-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.pol-inst-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pol-inst-cnt {
+  font-size: 10.5px;
+  color: var(--ink-muted);
+}
+
+.pol-gpra-box {
+  padding: 8px;
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.pol-gpra-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--ink-secondary);
+}
+
+.pol-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  border: none;
+  color: var(--ink-secondary);
+  font-size: 12px;
+  cursor: pointer;
+  padding: 0;
+}
+
+.pol-back-btn:hover {
+  color: var(--accent-brass);
+}
+
+.pol-badge {
+  font-size: 10.5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid;
+  white-space: nowrap;
+}
+
+.pol-pair-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-serif);
+  font-size: 17px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.pol-link-btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: var(--ink-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pol-link-btn:hover {
+  color: var(--accent-brass);
+  text-decoration: underline;
+}
+
+.pol-era-card {
+  padding: 10px;
+  background: rgba(226, 177, 68, 0.06);
+  border: 1px solid rgba(226, 177, 68, 0.22);
+  border-radius: var(--radius-sm);
+}
+
+.pol-era-title {
+  font-family: var(--font-serif);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--accent-brass);
+  margin-bottom: 5px;
+}
+
+.pol-era-brief {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--ink-secondary);
+}
+
+.pol-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.pol-kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 9px;
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.pol-kpi-card span {
+  font-size: 10.5px;
+  color: var(--ink-muted);
+}
+
+.pol-kpi-card strong {
+  font-size: 15px;
+  color: var(--ink-primary);
+}
+
+.pol-section-box {
+  padding: 9px 10px;
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.pol-box-title {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--ink-secondary);
+  margin-bottom: 6px;
+}
+
+.pol-metric-row {
+  margin-bottom: 6px;
+}
+
+.pol-metric-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--ink-secondary);
+  margin-bottom: 2px;
+}
+
+.pol-metric-track {
+  height: 5px;
+  background: rgba(255, 255, 255, 0.07);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.pol-metric-fill {
+  height: 100%;
+  border-radius: 3px;
+}
+
+.pol-comm-card {
+  padding: 6px 8px;
+  background: rgba(15, 21, 29, 0.72);
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid;
+  border-radius: 4px;
+}
+
+.pol-mini-iso {
+  font-size: 10.5px;
+  padding: 1px 5px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-subtle);
+  border-radius: 3px;
+  color: var(--ink-primary);
+  cursor: pointer;
+}
+
+.pol-mini-iso:hover {
+  border-color: var(--accent-brass);
+  color: var(--accent-brass);
+}
+
+.pol-tag {
+  font-size: 10.5px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid;
+}
+
+.pol-rank-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pol-rank-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 5px 6px;
+  background: rgba(15, 21, 29, 0.65);
+  border: 1px solid transparent;
+  border-radius: 4px;
+  font-size: 11.5px;
+  color: var(--ink-primary);
+  cursor: pointer;
+  text-align: left;
+}
+
+.pol-rank-item:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-hover);
+}
+
+.pol-rank-num {
+  width: 16px;
+  font-size: 10.5px;
+  color: var(--ink-muted);
+}
+
+.pol-rank-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pol-event-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pol-event-card {
+  padding: 7px 8px;
+  background: rgba(15, 21, 29, 0.72);
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+}
+
+.pol-event-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  color: var(--ink-muted);
+  margin-bottom: 3px;
+}
+
+.pol-event-code {
+  padding: 0 4px;
+  background: rgba(91, 155, 213, 0.16);
+  color: #5b9bd5;
+  border-radius: 3px;
+}
+
+.pol-event-text {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--ink-primary);
+}
+
+

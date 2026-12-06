@@ -1,14 +1,17 @@
 import React, { useMemo, useState } from 'react';
-import { BarChart3, Maximize2, Minimize2, Search, ShieldCheck } from 'lucide-react';
+import { BarChart3, Factory, Globe2, Layers, Maximize2, Minimize2, Search, ShieldCheck } from 'lucide-react';
 import { UI_TEXT, pickText } from '../i18n/translations';
 import type { AtlasData, AuditReport, IndustrialHub, Lang } from '../types/atlas';
+import type { AppMode } from '../types/political';
 
 interface TopBarProps {
   atlas: AtlasData;
   audit: AuditReport;
   currentYear: number;
   lang: Lang;
+  appMode: AppMode;
   focusMode: boolean;
+  onChangeAppMode: (mode: AppMode) => void;
   onChangeLang: (lang: Lang) => void;
   onToggleFocusMode: () => void;
   onOpenExplorer: () => void;
@@ -21,7 +24,9 @@ export const TopBar: React.FC<TopBarProps> = ({
   audit,
   currentYear,
   lang,
+  appMode,
   focusMode,
+  onChangeAppMode,
   onChangeLang,
   onToggleFocusMode,
   onOpenExplorer,
@@ -57,7 +62,38 @@ export const TopBar: React.FC<TopBarProps> = ({
       <div className="brand-group">
         <h1 className="brand-title">{UI_TEXT.brandTitle[lang]}</h1>
         <span className="brand-divider" />
-        <span className="brand-sub">{UI_TEXT.brandSub[lang]}</span>
+        <div className="mode-switcher" role="tablist" aria-label="Atlas Mode">
+          <button
+            id="mode-btn-industrial"
+            role="tab"
+            aria-selected={appMode === 'industrial'}
+            className={`mode-tab ${appMode === 'industrial' ? 'active' : ''}`}
+            onClick={() => onChangeAppMode('industrial')}
+          >
+            <Factory size={13} />
+            <span>{pickText(lang, '工业文明', 'Industrial')}</span>
+          </button>
+          <button
+            id="mode-btn-political"
+            role="tab"
+            aria-selected={appMode === 'political'}
+            className={`mode-tab ${appMode === 'political' ? 'active' : ''}`}
+            onClick={() => onChangeAppMode('political')}
+          >
+            <Globe2 size={13} />
+            <span>{pickText(lang, '政治格局', 'Political')}</span>
+          </button>
+          <button
+            id="mode-btn-fusion"
+            role="tab"
+            aria-selected={appMode === 'fusion'}
+            className={`mode-tab ${appMode === 'fusion' ? 'active' : ''}`}
+            onClick={() => onChangeAppMode('fusion')}
+          >
+            <Layers size={13} />
+            <span>{pickText(lang, '政经融合', 'Fusion')}</span>
+          </button>
+        </div>
       </div>
 
       <div className="topbar-search-wrap">

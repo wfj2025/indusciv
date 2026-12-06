@@ -28,6 +28,8 @@ def build_standalone(out_path: Path) -> Path:
     vec_json = (data_dir / "vectormap.json").read_text(encoding="utf-8")
     atlas_json = (data_dir / "atlas.json").read_text(encoding="utf-8")
     audit_json = (data_dir / "audit_report.json").read_text(encoding="utf-8")
+    pol_path = data_dir / "political_atlas.json"
+    pol_json = pol_path.read_text(encoding="utf-8") if pol_path.exists() else "null"
 
     # Zero external CDN dependencies & classic inline <script> (no type="module")
     # so it renders and reloads reliably under strict CSP, srcdoc iframes, WebViews, or file://
@@ -36,7 +38,7 @@ def build_standalone(out_path: Path) -> Path:
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>IndusCiv — 全球产业迁徙与工业文明变迁图谱 | Global Industrial Migration Atlas</title>
+    <title>IndusCiv — 全球产业迁徙与政治格局变迁图谱 | Industrial & Political Atlas</title>
     <style>
 {css_text}
     </style>
@@ -53,7 +55,8 @@ def build_standalone(out_path: Path) -> Path:
       window.__INDUSCIV_BUNDLE__ = {{
         vectorMap: {escape_script_tag(vec_json)},
         atlas: {escape_script_tag(atlas_json)},
-        audit: {escape_script_tag(audit_json)}
+        audit: {escape_script_tag(audit_json)},
+        politicalAtlas: {escape_script_tag(pol_json)}
       }};
     </script>
     <script>
