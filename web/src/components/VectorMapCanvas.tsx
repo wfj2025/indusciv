@@ -1,7 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_POWER_TIMELINE_YEARS,
+  getCachedClusterPlants,
   getNodeFuelView,
+  getPlantLifecycleAtYear,
+  getPowerShardIndex,
+  latlonToWorld,
+  loadPowerShard,
   plantMatchesFuelFilter,
   type AnnualTradeFlow,
   type HistoricalBasemapData,
@@ -61,6 +66,8 @@ import {
   OBSERVER_PALETTE,
 } from '../utils/gpraAdapter';
 
+const SINGLE_PLANT_ZOOM_THRESHOLD = 3800;
+
 export interface CameraTarget {
   x: number;
   y: number;
@@ -112,6 +119,7 @@ interface VectorMapCanvasProps {
   onSelectTrade: (tradeId: string | null) => void;
   onSelectPowerNode: (nodeId: number | null) => void;
   onSelectPowerCountry: (iso3: string | null) => void;
+  onSelectPowerPlant?: (plant: PowerPlantDetail, iso3?: string) => void;
   onSelectTradeFocusCountry: (iso3: string | null) => void;
   onSelectPoliticalCountry: (iso3: string | null) => void;
   onSelectPoliticalEdge: (edgeId: string | null) => void;
@@ -259,6 +267,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
   onSelectTrade,
   onSelectPowerNode,
   onSelectPowerCountry,
+  onSelectPowerPlant,
   onSelectTradeFocusCountry,
   onSelectPoliticalCountry,
   onSelectPoliticalEdge,
@@ -266,6 +275,10 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [hoverInfo, setHoverInfo] = useState<HoverInfo | null>(null);
   const [zoomAutoExpanded, setZoomAutoExpanded] = useState<boolean>(false);
+  const requestedPowerShardsRef = useRef<Set<number>>(new Set());
+  const renderedSinglePlantsRef = useRef<
+    Array<{ sx: number; sy: number; r: number; plant: PowerPlantDetail; iso3: string }>
+  >([]);
   const politicalCountryMap = useMemo(() => {
     const m = new Map<string, PoliticalCountry>();
     if (politicalAtlas) {
@@ -783,12 +796,16 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
         ctx.restore();
       }
 
-      // 4. Energy Lens: Dynamic Annual WRI Power Plants filtered by powerFuelFilter
+      // 4. Energy Lens: Dynamic Annual GEM + WRI Power Plants (auto-unclusters into single plants on zoom or selection)
+      renderedSinglePlantsRef.current = [];
       if (showLayout && lens === 'energy') {
         const nodes = vectorMap.power_nodes;
         const timelineYears = vectorMap.meta.power_timeline_years ?? DEFAULT_POWER_TIMELINE_YEARS;
+        const shardSize = vectorMap.meta.power_shard_size ?? 0;
         const pulse = 0.65 + 0.35 * Math.sin(nowMs * 0.005);
         const filterColor = POWER_FILTER_META[powerFuelFilter]?.color ?? '#3ba57a';
+        const unclusterZoom = cam.zoom >= SINGLE_PLANT_ZOOM_THRESHOLD;
+        const singlePlantsOut: Array<{ sx: number; sy: number; r: number; plant: PowerPlantDetail; iso3: string }> = [];
 
         for (let i = 0; i < nodes.length; i++) {
           const nd = nodes[i];
@@ -796,12 +813,82 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
           if (!view.visible) continue;
 
           const [sx, sy] = worldToScreen(nd.x, nd.y, w, h, cam);
-          if (sx < -12 || sx > w + 12 || sy < -12 || sy > h + 12) continue;
+          if (sx < -60 || sx > w + 60 || sy < -60 || sy > h + 60) continue;
 
           const isSelected = selectedPowerNodeId === nd.id;
           const isHovered = hoveredPowerIdRef.current === nd.id;
           const isCountryFocus = selectedPowerCountryIso != null && nd.iso3 === selectedPowerCountryIso;
           const dimmedByCountry = selectedPowerCountryIso != null && !isCountryFocus && !isSelected && !isHovered;
+
+          // Auto-uncluster into individual power plants when zoomed in or when this cluster is selected
+          if (unclusterZoom || isSelected) {
+            const cachedPlants = getCachedClusterPlants(nd.id);
+            if (!cachedPlants && shardSize > 0) {
+              const sIdx = getPowerShardIndex(nd.id, shardSize);
+              if (sIdx >= 0 && !requestedPowerShardsRef.current.has(sIdx)) {
+                requestedPowerShardsRef.current.add(sIdx);
+                void loadPowerShard(sIdx);
+              }
+            }
+            const plantsToDraw = cachedPlants ?? nd.plants;
+            if (plantsToDraw.length > 0 && (unclusterZoom || (isSelected && cachedPlants))) {
+              // Draw subtle cluster halo when selected
+              if (isSelected) {
+                ctx.beginPath();
+                ctx.arc(sx, sy, 10, 0, Math.PI * 2);
+                ctx.strokeStyle = 'rgba(226, 177, 68, 0.35)';
+                ctx.lineWidth = 1;
+                ctx.setLineDash([3, 3]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+              }
+
+              // Cap per-cluster rendered markers slightly at moderate zoom for 60fps; full at high zoom
+              const maxPerCluster = cam.zoom >= 7000 ? 400 : isSelected ? 220 : 90;
+              let drawn = 0;
+              for (let pi = 0; pi < plantsToDraw.length && drawn < maxPerCluster; pi++) {
+                const pl = plantsToDraw[pi];
+                if (pl.lat == null || pl.lon == null) continue;
+                if (powerFuelFilter !== 'all' && !plantMatchesFuelFilter(pl.fuel, powerFuelFilter)) continue;
+                const lc = getPlantLifecycleAtYear(pl, currentYear);
+                if (lc.status === 'planned' && currentYear < 2022) continue;
+
+                const [pwx, pwy] = latlonToWorld(pl.lat, pl.lon);
+                const [psx, psy] = worldToScreen(pwx, pwy, w, h, cam);
+                if (psx < -12 || psx > w + 12 || psy < -12 || psy > h + 12) continue;
+
+                const pr = Math.max(
+                  2.2,
+                  Math.min(7.5, Math.log10(pl.mw + 4) * (cam.zoom / 3600) * 1.65)
+                );
+                const fmColor = (FUEL_LABELS[pl.fuel] ?? FUEL_LABELS.other).color;
+
+                ctx.beginPath();
+                ctx.arc(psx, psy, pr, 0, Math.PI * 2);
+                if (lc.status === 'building') {
+                  ctx.strokeStyle = '#e2b144';
+                  ctx.lineWidth = 1.4;
+                  ctx.globalAlpha = dimmedByCountry ? 0.25 : 0.9 * pulse;
+                  ctx.stroke();
+                } else {
+                  ctx.fillStyle = fmColor;
+                  ctx.globalAlpha = dimmedByCountry ? 0.22 : lc.status === 'planned' ? 0.48 : 0.9;
+                  ctx.fill();
+                  if (pl.origin === 'both' || (pl.unit_count && pl.unit_count > 1)) {
+                    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+                    ctx.lineWidth = 0.8;
+                    ctx.stroke();
+                  }
+                }
+
+                singlePlantsOut.push({ sx: psx, sy: psy, r: pr, plant: pl, iso3: nd.iso3 });
+                drawn += 1;
+              }
+              if (unclusterZoom) continue;
+            }
+          }
+
+          if (sx < -12 || sx > w + 12 || sy < -12 || sy > h + 12) continue;
 
           const r = Math.max(
             1.7,
@@ -839,6 +926,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
           }
         }
         ctx.globalAlpha = 1;
+        renderedSinglePlantsRef.current = singlePlantsOut;
       }
 
       // 5. Maritime Trunk Routes
@@ -2005,8 +2093,25 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
       if (bestDis) return { type: 'shock_disrupted' as const, flow: bestDis };
     }
 
-    // 3. Energy lens power cluster hit (respect currentYear, powerFuelFilter & mapDisplayMode)
+    // 3. Energy lens: single power plants (when unclustered on zoom / selected cluster) then cluster nodes
     if (mapDisplayMode !== 'flows' && lens === 'energy') {
+      const renderedSingles = renderedSinglePlantsRef.current;
+      if (renderedSingles.length > 0) {
+        let bestSingle: { plant: PowerPlantDetail; iso3: string } | null = null;
+        let bestSingleDist = isTouch ? 16 : 9;
+        for (let i = renderedSingles.length - 1; i >= 0; i--) {
+          const sp = renderedSingles[i];
+          const d = Math.hypot(sp.sx - sx, sp.sy - sy);
+          if (d < Math.max(bestSingleDist, sp.r + 3)) {
+            bestSingleDist = d;
+            bestSingle = { plant: sp.plant, iso3: sp.iso3 };
+          }
+        }
+        if (bestSingle) {
+          return { type: 'single_plant' as const, plant: bestSingle.plant, iso3: bestSingle.iso3 };
+        }
+      }
+
       const timelineYears = vectorMap.meta.power_timeline_years ?? DEFAULT_POWER_TIMELINE_YEARS;
       let bestNode: PowerNode | null = null;
       let bestDist = 10;
@@ -2333,6 +2438,28 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
           pickText(lang, '点击查看迁徙四维驱动拆解', 'Click for 4-factor driver analysis'),
         ],
       });
+    } else if (hit.type === 'single_plant') {
+      const pl = hit.plant;
+      const fm = FUEL_LABELS[pl.fuel] ?? FUEL_LABELS.other;
+      const countryProf = hit.iso3 ? atlas.countries[hit.iso3] : null;
+      const countryTag = countryProf ? pickText(lang, countryProf.name_zh, countryProf.name_en) : hit.iso3 || '';
+      const originLabel = pl.origin === 'both' ? 'GEM + WRI' : pl.origin === 'gem' ? 'GEM' : 'WRI v1.3';
+      const lines: string[] = [
+        `${pickText(lang, fm.zh, fm.en)} · ${formatCapacityMw(pl.mw)}${pl.unit_count && pl.unit_count > 1 ? ` (${pl.unit_count} ${pickText(lang, '台机组', 'units')})` : ''} · ${originLabel}`,
+      ];
+      if (pl.tech || pl.status) {
+        lines.push([pl.status, pl.tech].filter(Boolean).join(' · '));
+      }
+      if (pl.owner) {
+        lines.push(`${pickText(lang, '运营方', 'Owner')}: ${pl.owner.slice(0, 64)}`);
+      }
+      setHoverInfo({
+        screenX: e.clientX,
+        screenY: e.clientY,
+        title: `${pl.name}${countryTag ? ` · ${countryTag}` : ''}`,
+        lines,
+        footer: pickText(lang, '点击打开单一电厂完整档案（机组/发电/权属）', 'Click to open full single-plant dossier'),
+      });
     } else if (hit.type === 'power') {
       const nd = hit.node;
       const timelineYears = vectorMap.meta.power_timeline_years ?? DEFAULT_POWER_TIMELINE_YEARS;
@@ -2351,7 +2478,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
       setHoverInfo({
         screenX: e.clientX,
         screenY: e.clientY,
-        title: `${pickText(lang, 'WRI 真实电厂集群', 'WRI Power Cluster')} (${nd.count} ${pickText(lang, '座', 'plants')})${countryTag ? ` · ${countryTag}` : ''}`,
+        title: `${pickText(lang, 'GEM + WRI 电厂集群', 'GEM + WRI Power Cluster')} (${nd.count} ${pickText(lang, '座', 'plants')})${countryTag ? ` · ${countryTag}` : ''}`,
         lines: [
           powerFuelFilter !== 'all'
             ? `${pickText(lang, filterMeta.zh, filterMeta.en)}: ${formatCapacityMw(view.totalMw)} (${currentYear} ${view.isBuilding ? pickText(lang, '建设中', 'Building') : `${pickText(lang, '在运', 'Active')} ${formatCapacityMw(view.activeMw)}`})`
@@ -2364,10 +2491,10 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
           extraCount > 0
             ? pickText(
                 lang,
-                `另含 ${extraCount} 座电厂 · 点击节点查看全部 ${nd.count} 座电厂档案`,
-                `+${extraCount} more plants · Click node to view all ${nd.count} plants`
+                `另含 ${extraCount} 座电厂 · 点击节点查看全部，放大地图自动拆分为单厂点位`,
+                `+${extraCount} more plants · Click node or zoom in for individual plants`
               )
-            : pickText(lang, '点击节点在右侧查看电厂完整档案', 'Click node to open full plant dossier'),
+            : pickText(lang, '点击节点在右侧查看单厂明细，或放大地图直接点选单厂', 'Click node for dossier, or zoom in for single plants'),
       });
     } else if (hit.type === 'chokepoint') {
       setHoverInfo({
@@ -2508,6 +2635,11 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
       onSelectPowerNode(null);
       onSelectPowerCountry(null);
       onSelectArc(hit.arc.id);
+    } else if (hit?.type === 'single_plant') {
+      onSelectHub(null);
+      onSelectArc(null);
+      onSelectTrade(null);
+      onSelectPowerPlant?.(hit.plant, hit.iso3);
     } else if (hit?.type === 'power') {
       onSelectHub(null);
       onSelectArc(null);

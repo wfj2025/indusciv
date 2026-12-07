@@ -311,7 +311,15 @@ PUBLIC_SOURCES = {
         "url": "https://raw.githubusercontent.com/wri/global-power-plant-database/master/output_database/global_power_plant_database.csv",
         "filename": "global_power_plant_database.csv",
         "license": "CC BY 4.0",
-        "coverage": "~35,000 georeferenced power plants (MW & fuel type) mapped directly onto hex tiles",
+        "coverage": "~35,000 georeferenced power plants (MW, fuel type & 2013-2019 generation time series)",
+    },
+    "gem_power_tracker": {
+        "name": "Global Integrated Power Tracker (GIPT, Feb 2025)",
+        "provider": "Global Energy Monitor (GEM)",
+        "url": "https://open-energy-transition.github.io/global_energy_monitor_power_tracker/Global-Integrated-Power-February-2025-update-II.xlsx",
+        "filename": "gem_gipt.xlsx",
+        "license": "CC BY 4.0",
+        "coverage": "~142,200 unit-level records across ~109,800 global power stations (coal, gas/oil, nuclear, hydro, wind, solar, bioenergy, geothermal)",
     },
     "worldbank_indicators": {
         "name": "World Bank Open Data — Manufacturing, GDP, R&D & Port Traffic (1960–2024)",

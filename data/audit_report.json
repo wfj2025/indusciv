@@ -11,11 +11,11 @@
     "territory_count": 204,
     "polygon_count": 835,
     "vertex_count": 18694,
-    "power_plants_total": 34934,
-    "power_plants_matched": 34934,
-    "power_plants_exported": 34774,
-    "power_capacity_gw": 5707.0,
-    "power_node_count": 3423,
+    "power_plants_total": 125376,
+    "power_plants_matched": 125376,
+    "power_plants_exported": 125376,
+    "power_capacity_gw": 17243.4,
+    "power_node_count": 4983,
     "fuel_types": [
       "coal",
       "gas",
@@ -40,6 +40,22 @@
       2015,
       2020,
       2025
+    ],
+    "power_wri_plants": 34934,
+    "power_gem_plants": 109844,
+    "power_gem_units": 142200,
+    "power_fused_plants": 19402,
+    "power_shard_size": 156,
+    "power_shard_count": 32,
+    "power_statuses": [
+      "operating",
+      "construction",
+      "pre-construction",
+      "announced",
+      "retired",
+      "mothballed",
+      "shelved",
+      "cancelled"
     ]
   },
   "public_sources": {
@@ -106,6 +122,14 @@
       "filename": "unido_indicators.json",
       "license": "CC BY 4.0 / UN Open Data",
       "coverage": "Medium & high-tech MVA % (SDG 9.b.1), MHT exports %, and INDSTAT sectoral structure (Machinery, Chemicals, Textiles, Food)"
+    },
+    "gem_power_tracker": {
+      "name": "Global Integrated Power Tracker (GIPT, Feb 2025)",
+      "provider": "Global Energy Monitor (GEM)",
+      "url": "https://globalenergymonitor.org/projects/global-integrated-power-tracker/",
+      "filename": "gem_gipt.xlsx",
+      "license": "CC BY 4.0",
+      "coverage": "142,200 unit-level records across 109,844 power stations (coal, gas/oil, nuclear, hydro, wind, solar, bioenergy, geothermal)"
     }
   },
   "ingested_counts": {
@@ -115,8 +139,8 @@
     "owid_maddison_gdp_points": 17368,
     "owid_population_points": 48407,
     "owid_energy_country_years": 10895,
-    "wri_power_plants_matched": 34934,
-    "wri_power_capacity_gw": 5707.0,
+    "wri_power_plants_matched": 125376,
+    "wri_power_capacity_gw": 17243.4,
     "worldbank_records": {
       "manf_usd": 2469,
       "manf_pct": 2469,
@@ -133,7 +157,10 @@
       "food_va_pct": 1653
     },
     "un_comtrade_records": 11589,
-    "un_comtrade_corridors": 456
+    "un_comtrade_corridors": 456,
+    "gem_power_plants": 109844,
+    "gem_power_units": 142200,
+    "power_fused_wri_gem": 19402
   },
   "atlas_coverage": {
     "eras": 5,

@@ -3,6 +3,7 @@ import { PanelBottomOpen, SlidersHorizontal, X } from 'lucide-react';
 import {
   HISTORICAL_MAP_YEARS,
   getHistoricalMapYear,
+  latlonToWorld,
   loadAtlasBundle,
   loadHistoricalBasemap,
   loadPoliticalAtlas,
@@ -22,6 +23,7 @@ import { RightDrawer } from './components/RightDrawer';
 import { PoliticalRightDrawer } from './components/PoliticalRightDrawer';
 import { ExplorerModal } from './components/ExplorerModal';
 import { ProvenanceModal } from './components/ProvenanceModal';
+import { PowerPlantModal } from './components/PowerPlantModal';
 import {
   SHOCK_PRESETS,
   runShockSimulation,
@@ -44,6 +46,7 @@ import type {
   LensId,
   MapDisplayMode,
   PowerFuelFilter,
+  PowerPlantDetail,
 } from './types/atlas';
 import type {
   AppMode,
@@ -112,6 +115,10 @@ export const App: React.FC = () => {
   const [selectedTradeId, setSelectedTradeId] = useState<string | null>(null);
   const [selectedPowerNodeId, setSelectedPowerNodeId] = useState<number | null>(null);
   const [selectedPowerCountryIso, setSelectedPowerCountryIso] = useState<string | null>(null);
+  const [selectedPowerPlant, setSelectedPowerPlant] = useState<{
+    plant: PowerPlantDetail;
+    iso3?: string;
+  } | null>(null);
   const [cameraTarget, setCameraTarget] = useState<CameraTarget | null>(null);
 
   const [showExplorer, setShowExplorer] = useState<boolean>(false);
@@ -899,6 +906,9 @@ export const App: React.FC = () => {
             if (isMobile) setMobileSheet('drawer');
           }
         }}
+        onSelectPowerPlant={(plant, iso3) => {
+          setSelectedPowerPlant({ plant, iso3 });
+        }}
         onSelectTradeFocusCountry={(iso3) => {
           setTradeFocusCountry(iso3);
           setCheckedTradeIds(null);
@@ -1034,6 +1044,9 @@ export const App: React.FC = () => {
           }}
           onSelectPowerCountry={(iso3) => {
             setSelectedPowerCountryIso(iso3);
+          }}
+          onSelectPowerPlant={(plant, iso3) => {
+            setSelectedPowerPlant({ plant, iso3 });
           }}
           onToggleOverlayTrade={() => {
             setOverlayTrade((v) => !v);
@@ -1188,6 +1201,21 @@ export const App: React.FC = () => {
 
       {showProvenance && (
         <ProvenanceModal audit={audit} lang={lang} onClose={() => setShowProvenance(false)} />
+      )}
+
+      {selectedPowerPlant && (
+        <PowerPlantModal
+          plant={selectedPowerPlant.plant}
+          iso3={selectedPowerPlant.iso3}
+          atlas={atlas}
+          currentYear={currentYear}
+          lang={lang}
+          onClose={() => setSelectedPowerPlant(null)}
+          onLocateOnMap={(lat, lon) => {
+            const [wx, wy] = latlonToWorld(lat, lon);
+            flyTo(wx, wy, 7200);
+          }}
+        />
       )}
     </div>
   );

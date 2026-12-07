@@ -286,6 +286,29 @@ export interface VectorCountry {
   pop_m?: number | null;
 }
 
+export type PowerPlantOrigin = 'wri' | 'gem' | 'both';
+
+export type GemPlantStatus =
+  | 'operating'
+  | 'construction'
+  | 'pre-construction'
+  | 'announced'
+  | 'retired'
+  | 'mothballed'
+  | 'shelved'
+  | 'cancelled';
+
+export interface PowerUnitRecord {
+  name: string;
+  mw: number;
+  status: GemPlantStatus;
+  start_year: number | null;
+  retire_year: number | null;
+  tech: string | null;
+  fuel_detail: string | null;
+  unit_id: string | null;
+}
+
 export interface PowerPlantDetail {
   name: string;
   fuel: string;
@@ -297,6 +320,27 @@ export interface PowerPlantDetail {
   lon?: number | null;
   owner?: string;
   source?: string;
+  // Unified WRI v1.3 + GEM GIPT fields
+  origin?: PowerPlantOrigin;
+  status?: GemPlantStatus;
+  retire_year?: number | null;
+  parent?: string;
+  tech?: string;
+  fuel_detail?: string;
+  other_fuels?: string;
+  subloc?: string;
+  loc_acc?: string;
+  wiki_url?: string;
+  url?: string;
+  gem_id?: string;
+  gppd_id?: string;
+  wepp_id?: string;
+  local_name?: string;
+  flags?: string;
+  gen_series?: Record<string, number>;
+  est_gen_series?: Record<string, number>;
+  units?: PowerUnitRecord[];
+  unit_count?: number;
 }
 
 export interface PowerNode {
@@ -327,7 +371,14 @@ export interface VectorMapMeta {
   power_plants_matched: number;
   power_capacity_gw: number;
   power_node_count: number;
+  power_wri_plants?: number;
+  power_gem_plants?: number;
+  power_gem_units?: number;
+  power_fused_plants?: number;
+  power_shard_size?: number;
+  power_shard_count?: number;
   fuel_types?: string[];
+  power_statuses?: string[];
   power_timeline_years?: number[];
 }
 
@@ -361,6 +412,9 @@ export interface AuditReport {
     owid_energy_country_years: number;
     wri_power_plants_matched: number;
     wri_power_capacity_gw: number;
+    gem_power_plants?: number;
+    gem_power_units?: number;
+    power_fused_wri_gem?: number;
     worldbank_records: Record<string, number>;
     unido_records?: Record<string, number>;
     un_comtrade_records?: number;

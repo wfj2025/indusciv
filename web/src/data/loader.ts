@@ -2,9 +2,12 @@ import type {
   AtlasData,
   AuditReport,
   ChainId,
+  GemPlantStatus,
   PowerFuelFilter,
   PowerNode,
   PowerPlantDetail,
+  PowerPlantOrigin,
+  PowerUnitRecord,
   VectorCountry,
   VectorMapData,
   VectorMapMeta,
@@ -24,6 +27,29 @@ const DEFAULT_FUEL_TYPES = [
   'geo_storage',
   'other',
 ];
+
+const DEFAULT_ORIGIN_CODES: PowerPlantOrigin[] = ['wri', 'gem', 'both'];
+
+const DEFAULT_STATUS_CODES: GemPlantStatus[] = [
+  'operating',
+  'construction',
+  'pre-construction',
+  'announced',
+  'retired',
+  'mothballed',
+  'shelved',
+  'cancelled',
+];
+
+export function latlonToWorld(lat: number, lon: number, latMin = -56, latMax = 74): [number, number] {
+  const clamped = Math.max(Math.min(lat, 85), -85);
+  const latRad = (clamped * Math.PI) / 180;
+  const scaleX = 0.52 + 0.48 * Math.cos(latRad);
+  const x = 0.5 + (lon / 180) * 0.5 * scaleX;
+  const yNorm = (latMax - lat) / (latMax - latMin);
+  const y = 0.02 + yNorm * 0.46;
+  return [x, y];
+}
 
 export const DEFAULT_POWER_TIMELINE_YEARS = [1900, 1930, 1950, 1970, 1985, 2000, 2008, 2015, 2020, 2025];
 
@@ -72,7 +98,26 @@ export function getPlantLifecycleAtYear(
   const comm = plant.year ?? 2000;
   const [buildYrs, lifeYrs] = FUEL_BUILD_LIFE[plant.fuel] ?? [2, 35];
   const buildStart = comm - buildYrs;
-  const retireYear = comm + lifeYrs;
+  const retireYear = plant.retire_year ?? comm + lifeYrs;
+
+  // Respect real GEM lifecycle status when available for contemporary years
+  if (plant.status && year >= 2022) {
+    if (plant.status === 'retired' || plant.status === 'mothballed') {
+      return { status: 'aging', buildStart, retireYear };
+    }
+    if (plant.status === 'construction') {
+      return { status: 'building', buildStart, retireYear };
+    }
+    if (
+      plant.status === 'pre-construction' ||
+      plant.status === 'announced' ||
+      plant.status === 'shelved' ||
+      plant.status === 'cancelled'
+    ) {
+      return { status: 'planned', buildStart, retireYear };
+    }
+  }
+
   if (year < buildStart) return { status: 'planned', buildStart, retireYear };
   if (year < comm) return { status: 'building', buildStart, retireYear };
   if (year >= retireYear) return { status: 'aging', buildStart, retireYear };
@@ -157,6 +202,38 @@ export function getNodeFuelView(
   return { visible: true, isBuilding: false, activeMw, totalMw, firstYear };
 }
 
+type RawUnitTuple = [
+  string,
+  number,
+  number,
+  number | null,
+  number | null,
+  string | null,
+  string | null,
+  string | null,
+];
+
+interface RawPlantExtras {
+  ry?: number;
+  pa?: string;
+  tc?: string;
+  fd?: string;
+  of?: string;
+  sl?: string;
+  la?: string;
+  wk?: string;
+  ur?: string;
+  gi?: string;
+  wi?: string;
+  wp?: string;
+  ln?: string;
+  fl?: string;
+  gs?: Record<string, number>;
+  es?: Record<string, number>;
+  un?: RawUnitTuple[];
+  uc?: number;
+}
+
 type RawPlantTuple = [
   string,
   number,
@@ -168,6 +245,9 @@ type RawPlantTuple = [
   string?,
   (string | number)?,
   number?,
+  number?,
+  number?,
+  RawPlantExtras?,
 ];
 
 type RawFuelStatTuple = [number, number, number];
@@ -191,6 +271,16 @@ interface RawPowerPlantsArchive {
   sources: string[];
   total_plants: number;
   nodes: RawPlantTuple[][];
+}
+
+interface RawPowerShard {
+  shard: number;
+  start_id: number;
+  end_id: number;
+  fuel_types: string[];
+  statuses?: string[];
+  sources: string[];
+  nodes: Record<string, RawPlantTuple[]>;
 }
 
 interface RawVectorCountry extends Omit<VectorCountry, 'rings'> {
@@ -223,7 +313,8 @@ declare global {
 function decodePlantTuple(
   p: RawPlantTuple,
   fuelTypes: string[],
-  sourceTable?: string[]
+  sourceTable?: string[],
+  statusTable?: string[]
 ): PowerPlantDetail {
   const rawSrc = p[8];
   const source =
@@ -232,6 +323,25 @@ function decodePlantTuple(
         ? sourceTable[rawSrc]
         : undefined
       : rawSrc || undefined;
+  const originIdx = typeof p[10] === 'number' ? p[10] : 0;
+  const statusIdx = typeof p[11] === 'number' ? p[11] : 0;
+  const statuses = (statusTable && statusTable.length > 0 ? statusTable : DEFAULT_STATUS_CODES) as GemPlantStatus[];
+  const ex = p[12];
+
+  let units: PowerUnitRecord[] | undefined;
+  if (ex?.un && ex.un.length > 0) {
+    units = ex.un.map((u) => ({
+      name: u[0],
+      mw: u[1],
+      status: statuses[u[2]] ?? 'operating',
+      start_year: u[3],
+      retire_year: u[4],
+      tech: u[5],
+      fuel_detail: u[6],
+      unit_id: u[7],
+    }));
+  }
+
   return {
     name: p[0],
     fuel: fuelTypes[p[1]] ?? 'other',
@@ -243,6 +353,26 @@ function decodePlantTuple(
     lon: typeof p[6] === 'number' ? p[6] : null,
     owner: p[7] || undefined,
     source,
+    origin: DEFAULT_ORIGIN_CODES[originIdx] ?? 'wri',
+    status: statuses[statusIdx] ?? 'operating',
+    retire_year: ex?.ry ?? null,
+    parent: ex?.pa,
+    tech: ex?.tc,
+    fuel_detail: ex?.fd,
+    other_fuels: ex?.of,
+    subloc: ex?.sl,
+    loc_acc: ex?.la,
+    wiki_url: ex?.wk,
+    url: ex?.ur,
+    gem_id: ex?.gi,
+    gppd_id: ex?.wi,
+    wepp_id: ex?.wp,
+    local_name: ex?.ln,
+    flags: ex?.fl,
+    gen_series: ex?.gs,
+    est_gen_series: ex?.es,
+    units,
+    unit_count: ex?.uc ?? units?.length,
   };
 }
 
@@ -260,9 +390,13 @@ function decodeDeltaRing(flat: number[], scale: number): [number, number][] {
   return out;
 }
 
+let activePowerShardSize = 0;
+
 function decodeVectorMap(raw: RawVectorMapPayload): VectorMapData {
   const scale = raw.meta.ring_scale || 10000;
   const fuelTypes = raw.meta.fuel_types && raw.meta.fuel_types.length > 0 ? raw.meta.fuel_types : DEFAULT_FUEL_TYPES;
+  const statusTable = raw.meta.power_statuses;
+  activePowerShardSize = raw.meta.power_shard_size || 0;
 
   const countries: VectorCountry[] = raw.countries.map((c) => {
     const rings: [number, number][][] = c.rings
@@ -285,7 +419,7 @@ function decodeVectorMap(raw: RawVectorMapPayload): VectorMapData {
 
   const power_nodes: PowerNode[] = raw.power_nodes.map((n, idx) => {
     const rawPlants = Array.isArray(n[7]) ? n[7] : [];
-    const plants: PowerPlantDetail[] = rawPlants.map((p) => decodePlantTuple(p, fuelTypes));
+    const plants: PowerPlantDetail[] = rawPlants.map((p) => decodePlantTuple(p, fuelTypes, undefined, statusTable));
     const mw = n[2];
     const first_year = typeof n[8] === 'number' && n[8] > 0 ? n[8] : 1995;
     const timeline_mw = Array.isArray(n[9]) && n[9].length > 0 ? n[9] : DEFAULT_POWER_TIMELINE_YEARS.map(() => mw);
@@ -322,24 +456,76 @@ function decodeVectorMap(raw: RawVectorMapPayload): VectorMapData {
   };
 }
 
-let powerArchivePromise: Promise<RawPowerPlantsArchive | null> | null = null;
+const powerShardPromises = new Map<number, Promise<Map<number, PowerPlantDetail[]> | null>>();
+const decodedClusterCache = new Map<number, PowerPlantDetail[]>();
+let legacyPowerArchivePromise: Promise<RawPowerPlantsArchive | null> | null = null;
 
-/** Lazy-load the complete 33,797-plant WRI archive on first cluster click (cached in memory). */
-export async function loadClusterPlants(nodeId: number): Promise<PowerPlantDetail[] | null> {
+export function getPowerShardIndex(nodeId: number, shardSize?: number): number {
+  const sz = shardSize || activePowerShardSize;
+  if (!sz || sz <= 0) return -1;
+  return Math.floor(nodeId / sz);
+}
+
+/** Synchronous cache lookup for individual plants in a cluster (for 60fps canvas rendering). */
+export function getCachedClusterPlants(nodeId: number): PowerPlantDetail[] | null {
+  return decodedClusterCache.get(nodeId) ?? null;
+}
+
+/** Lazy-load and decode a spatial power shard (~1 MB) into the cluster cache. */
+export async function loadPowerShard(shardIdx: number): Promise<Map<number, PowerPlantDetail[]> | null> {
+  if (window.__INDUSCIV_BUNDLE__ || shardIdx < 0) return null;
+  let prom = powerShardPromises.get(shardIdx);
+  if (!prom) {
+    const base = import.meta.env.BASE_URL || './';
+    const padded = String(shardIdx).padStart(2, '0');
+    prom = fetch(`${base}data/power_shards/shard_${padded}.json`)
+      .then((res) => (res.ok ? (res.json() as Promise<RawPowerShard>) : null))
+      .then((shard) => {
+        if (!shard) return null;
+        const fuelTypes = shard.fuel_types?.length ? shard.fuel_types : DEFAULT_FUEL_TYPES;
+        const result = new Map<number, PowerPlantDetail[]>();
+        for (const [k, list] of Object.entries(shard.nodes)) {
+          const nid = Number(k);
+          const decoded = list.map((p) => decodePlantTuple(p, fuelTypes, shard.sources, shard.statuses));
+          decodedClusterCache.set(nid, decoded);
+          result.set(nid, decoded);
+        }
+        return result;
+      })
+      .catch(() => null);
+    powerShardPromises.set(shardIdx, prom);
+  }
+  return prom;
+}
+
+/** Lazy-load all single-plant & unit-level records for a cluster node (from spatial shard, with legacy fallback). */
+export async function loadClusterPlants(nodeId: number, shardSize?: number): Promise<PowerPlantDetail[] | null> {
+  const cached = decodedClusterCache.get(nodeId);
+  if (cached) return cached;
   if (window.__INDUSCIV_BUNDLE__) {
-    // Offline single-file HTML mode cannot fetch external JSON over file://
     return null;
   }
-  if (!powerArchivePromise) {
+
+  const shardIdx = getPowerShardIndex(nodeId, shardSize);
+  if (shardIdx >= 0) {
+    await loadPowerShard(shardIdx);
+    const after = decodedClusterCache.get(nodeId);
+    if (after) return after;
+  }
+
+  // Fallback to legacy single power_plants.json if shards unavailable
+  if (!legacyPowerArchivePromise) {
     const base = import.meta.env.BASE_URL || './';
-    powerArchivePromise = fetch(`${base}data/power_plants.json`)
+    legacyPowerArchivePromise = fetch(`${base}data/power_plants.json`)
       .then((res) => (res.ok ? (res.json() as Promise<RawPowerPlantsArchive>) : null))
       .catch(() => null);
   }
-  const archive = await powerArchivePromise;
+  const archive = await legacyPowerArchivePromise;
   if (!archive || !archive.nodes[nodeId]) return null;
   const fuelTypes = archive.fuel_types?.length ? archive.fuel_types : DEFAULT_FUEL_TYPES;
-  return archive.nodes[nodeId].map((p) => decodePlantTuple(p, fuelTypes, archive.sources));
+  const decoded = archive.nodes[nodeId].map((p) => decodePlantTuple(p, fuelTypes, archive.sources));
+  decodedClusterCache.set(nodeId, decoded);
+  return decoded;
 }
 
 export async function loadAtlasBundle(): Promise<LoadedBundle> {

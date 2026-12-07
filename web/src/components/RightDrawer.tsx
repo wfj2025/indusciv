@@ -297,6 +297,7 @@ interface PowerClusterDossierProps {
   lang: Lang;
   onClose: () => void;
   onBackToCountry?: (iso3: string) => void;
+  onSelectPowerPlant?: (plant: PowerPlantDetail, iso3?: string) => void;
 }
 
 const PowerClusterDossier: React.FC<PowerClusterDossierProps> = ({
@@ -308,6 +309,7 @@ const PowerClusterDossier: React.FC<PowerClusterDossierProps> = ({
   lang,
   onClose,
   onBackToCountry,
+  onSelectPowerPlant,
 }) => {
   const [fullPlants, setFullPlants] = useState<PowerPlantDetail[] | null>(null);
   const [loadingFull, setLoadingFull] = useState<boolean>(false);
@@ -326,11 +328,6 @@ const PowerClusterDossier: React.FC<PowerClusterDossierProps> = ({
     setQuery('');
     setVisibleLimit(30);
     setFullPlants(null);
-
-    if (node.count <= node.plants.length) {
-      setLoadingFull(false);
-      return;
-    }
 
     let cancelled = false;
     setLoadingFull(true);
@@ -413,8 +410,8 @@ const PowerClusterDossier: React.FC<PowerClusterDossierProps> = ({
           <p className="drawer-subtitle">
             {pickText(
               lang,
-              'WRI v1.3 全量单厂档案（按装机降序，随底部年度进度条动态切换建设/运营/退役状态）',
-              'WRI v1.3 full plant records (lifecycle dynamically tracks the year scrubber)'
+              'GEM GIPT + WRI v1.3 全量单厂与机组档案（点击任意电厂卡片查看完整详情）',
+              'GEM GIPT + WRI v1.3 full plant & unit records (click any plant card for full dossier)'
             )}
           </p>
         </div>
@@ -571,15 +568,28 @@ const PowerClusterDossier: React.FC<PowerClusterDossierProps> = ({
             const coord = formatCoord(pl.lat, pl.lon);
             const lc = getPlantLifecycleAtYear(pl, currentYear);
             const stMeta = PLANT_STATUS_META[lc.status];
+            const originTag =
+              pl.origin === 'both'
+                ? { label: 'GEM+WRI', color: '#38bdf8' }
+                : pl.origin === 'gem'
+                ? { label: 'GEM', color: '#3ba57a' }
+                : { label: 'WRI', color: '#e2b144' };
+            const unitCnt = pl.unit_count ?? pl.units?.length ?? 0;
             return (
-              <div
-                key={`${pl.name}-${idx}`}
+              <button
+                key={`${pl.gem_id ?? pl.gppd_id ?? pl.name}-${idx}`}
+                type="button"
+                onClick={() => onSelectPowerPlant?.(pl, node.iso3)}
                 style={{
+                  width: '100%',
+                  textAlign: 'left',
+                  cursor: 'pointer',
                   padding: '9px 10px',
                   borderRadius: 5,
                   background: '#16202b',
-                  border: '1px solid rgba(226,232,240,0.09)',
-                  opacity: lc.status === 'planned' ? 0.52 : 1,
+                  border: '1px solid rgba(226,232,240,0.11)',
+                  opacity: lc.status === 'planned' ? 0.68 : 1,
+                  transition: 'border-color 0.15s ease, background 0.15s ease',
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
@@ -620,12 +630,37 @@ const PowerClusterDossier: React.FC<PowerClusterDossierProps> = ({
                     >
                       {pickText(lang, stMeta.zh, stMeta.en)}
                     </span>
+                    <span
+                      style={{
+                        fontSize: 9.5,
+                        padding: '1px 4px',
+                        borderRadius: 3,
+                        background: `${originTag.color}1a`,
+                        color: originTag.color,
+                        fontWeight: 600,
+                      }}
+                    >
+                      {originTag.label}
+                    </span>
+                    {unitCnt > 1 && (
+                      <span
+                        style={{
+                          fontSize: 9.5,
+                          padding: '1px 4px',
+                          borderRadius: 3,
+                          background: 'rgba(226,232,240,0.08)',
+                          color: '#cdd6df',
+                        }}
+                      >
+                        {unitCnt} {pickText(lang, '机组', 'units')}
+                      </span>
+                    )}
                   </span>
                   <span className="tabular" style={{ color: '#687686', flexShrink: 0 }}>
                     {pl.year ? `${pl.year_est ? '~' : ''}${pl.year}` : '—'}
                     {pl.year_est ? pickText(lang, ' 估', ' est') : ''}
                     {' → '}
-                    {lc.retireYear}
+                    {pl.retire_year ?? lc.retireYear}
                   </span>
                 </div>
 
@@ -633,27 +668,45 @@ const PowerClusterDossier: React.FC<PowerClusterDossierProps> = ({
                   style={{
                     display: 'flex',
                     flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
                     gap: '3px 10px',
                     marginTop: 4,
                     fontSize: 10.5,
                     color: '#8a99a8',
                   }}
                 >
-                  {pl.gen_gwh != null && (
-                    <span className="tabular">
-                      {pickText(lang, '年估算发电', 'Est. Gen')}:{' '}
-                      <strong style={{ color: '#cdd6df', fontWeight: 600 }}>
-                        {pl.gen_gwh >= 1000
-                          ? `${(pl.gen_gwh / 1000).toFixed(2)} TWh`
-                          : `${pl.gen_gwh.toLocaleString()} GWh`}
-                      </strong>
-                    </span>
-                  )}
-                  {coord && <span className="tabular">{coord}</span>}
+                  <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: '3px 10px' }}>
+                    {pl.gen_gwh != null && (
+                      <span className="tabular">
+                        {pickText(lang, '年发电', 'Gen')}:{' '}
+                        <strong style={{ color: '#cdd6df', fontWeight: 600 }}>
+                          {pl.gen_gwh >= 1000
+                            ? `${(pl.gen_gwh / 1000).toFixed(2)} TWh`
+                            : `${pl.gen_gwh.toLocaleString()} GWh`}
+                        </strong>
+                      </span>
+                    )}
+                    {pl.tech && <span style={{ color: '#9ba8b6' }}>{pl.tech}</span>}
+                    {coord && <span className="tabular">{coord}</span>}
+                  </span>
+                  <span style={{ color: '#e2b144', fontWeight: 600, fontSize: 10.5 }}>
+                    {pickText(lang, '详情 →', 'Details →')}
+                  </span>
                 </div>
 
                 {(pl.owner || pl.source) && (
-                  <div style={{ marginTop: 3, fontSize: 10.5, color: '#687686', lineHeight: 1.35 }}>
+                  <div
+                    style={{
+                      marginTop: 3,
+                      fontSize: 10.5,
+                      color: '#687686',
+                      lineHeight: 1.35,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
                     {pl.owner ? `${pickText(lang, '运营方', 'Owner')}: ${pl.owner}` : ''}
                     {pl.owner && pl.source ? ' · ' : ''}
                     {pl.source ? `${pickText(lang, '来源', 'Source')}: ${pl.source}` : ''}
@@ -663,7 +716,7 @@ const PowerClusterDossier: React.FC<PowerClusterDossierProps> = ({
                 <div className="bar-track" style={{ height: 4, marginTop: 6 }}>
                   <div className="bar-fill" style={{ width: `${sharePct}%`, background: fm.color }} />
                 </div>
-              </div>
+              </button>
             );
           })}
         </div>
@@ -731,6 +784,7 @@ interface RightDrawerProps {
   onSelectTrade: (tradeId: string | null) => void;
   onSelectPowerNode: (nodeId: number | null) => void;
   onSelectPowerCountry: (iso3: string | null) => void;
+  onSelectPowerPlant?: (plant: PowerPlantDetail, iso3?: string) => void;
   onToggleOverlayTrade: () => void;
   onChangeTradeHsFilter: (hs: string) => void;
   onSelectTradeFocusCountry: (iso3: string | null) => void;
@@ -812,6 +866,7 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
   onSelectTrade,
   onSelectPowerNode,
   onSelectPowerCountry,
+  onSelectPowerPlant,
   onToggleOverlayTrade,
   onChangeTradeHsFilter,
   onSelectTradeFocusCountry,
@@ -846,7 +901,7 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
     );
   }
 
-  // ==================== -0.5. WRI POWER PLANT CLUSTER DOSSIER ====================
+  // ==================== -0.5. WRI + GEM POWER PLANT CLUSTER DOSSIER ====================
   if (selectedPowerNode) {
     return (
       <PowerClusterDossier
@@ -861,6 +916,7 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
           onSelectPowerNode(null);
           onSelectPowerCountry(iso3);
         }}
+        onSelectPowerPlant={onSelectPowerPlant}
       />
     );
   }

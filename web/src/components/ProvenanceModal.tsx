@@ -47,11 +47,20 @@ export const ProvenanceModal: React.FC<ProvenanceModalProps> = ({ audit, lang, o
               </div>
             </div>
             <div className="stat-cell">
-              <div className="stat-cell-label">{pickText(lang, '匹配真实电厂 (WRI)', 'Matched Power Plants')}</div>
+              <div className="stat-cell-label">{pickText(lang, '真实电厂 (GEM + WRI)', 'Power Plants (GEM + WRI)')}</div>
               <div className="stat-cell-value tabular">
                 {audit.ingested_counts.wri_power_plants_matched.toLocaleString()} (
                 {audit.ingested_counts.wri_power_capacity_gw.toLocaleString()} GW)
               </div>
+              {audit.ingested_counts.gem_power_units != null && (
+                <div style={{ fontSize: 10, color: '#687686', marginTop: 2 }}>
+                  {pickText(
+                    lang,
+                    `含 GEM ${audit.ingested_counts.gem_power_units.toLocaleString()} 台机组明细`,
+                    `incl. ${audit.ingested_counts.gem_power_units.toLocaleString()} GEM units`
+                  )}
+                </div>
+              )}
             </div>
             <div className="stat-cell">
               <div className="stat-cell-label">{pickText(lang, '世界银行指标记录', 'World Bank Data Points')}</div>

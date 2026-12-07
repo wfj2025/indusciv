@@ -159,7 +159,7 @@ export const LensRail: React.FC<LensRailProps> = ({
           }}
         >
           <div style={{ fontSize: 10.5, color: '#9ba8b6', fontWeight: 600, marginBottom: 6 }}>
-            {pickText(lang, '电源类型筛选 (WRI 34,934 座)', 'Power Source Filter (WRI)')}
+            {pickText(lang, '电源类型筛选 (GEM + WRI 125,376 座)', 'Power Source Filter (GEM + WRI 125k)')}
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
             {PRIMARY_POWER_FILTERS.map((fid) => {
