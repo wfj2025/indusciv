@@ -1,5 +1,19 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, ArrowLeft, ArrowRight, Compass, GitCompareArrows, Sparkles, X, Zap } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  Compass,
+  Crown,
+  FileText,
+  GitCompareArrows,
+  LayoutDashboard,
+  MapPin,
+  Sparkles,
+  X,
+  Zap,
+} from 'lucide-react';
 import {
   DEFAULT_POWER_TIMELINE_YEARS,
   getNodeFuelView,
@@ -9,6 +23,7 @@ import {
   type AnnualTradeQueryResult,
   type PlantLifecycleStatus,
 } from '../data/loader';
+import type { CountryReportSummary, RegionalBookmark, ReportsIndex } from '../data/reports';
 import {
   cleanHubDisplayName,
   getHubIndustryRole,
@@ -66,6 +81,7 @@ function formatCoord(lat: number | null | undefined, lon: number | null | undefi
 interface CountryPowerDossierProps {
   atlas: AtlasData;
   iso3: string;
+  countryReport?: CountryReportSummary | null;
   powerNodes: PowerNode[];
   timelineYears: number[];
   powerFuelFilter: PowerFuelFilter;
@@ -74,11 +90,14 @@ interface CountryPowerDossierProps {
   onClose: () => void;
   onSelectPowerNode: (nodeId: number) => void;
   onFlyToPoint: (x: number, y: number, zoom: number) => void;
+  onOpenCountryReport?: (iso3: string, tab?: 'dashboard' | 'report' | 'projects') => void;
+  onFlyToReportBookmark?: (bm: RegionalBookmark) => void;
 }
 
 const CountryPowerDossier: React.FC<CountryPowerDossierProps> = ({
   atlas,
   iso3,
+  countryReport,
   powerNodes,
   timelineYears,
   powerFuelFilter,
@@ -87,6 +106,8 @@ const CountryPowerDossier: React.FC<CountryPowerDossierProps> = ({
   onClose,
   onSelectPowerNode,
   onFlyToPoint,
+  onOpenCountryReport,
+  onFlyToReportBookmark,
 }) => {
   const [query, setQuery] = useState<string>('');
   const [limit, setLimit] = useState<number>(30);
@@ -176,6 +197,90 @@ const CountryPowerDossier: React.FC<CountryPowerDossierProps> = ({
           )}
         </div>
       </div>
+
+      {countryReport && onOpenCountryReport && (
+        <div className="drawer-section">
+          <div
+            className="stat-cell"
+            style={{
+              borderLeft: '3px solid #e2b144',
+              background: 'linear-gradient(135deg, rgba(226,177,68,0.10), rgba(18,28,46,0.92))',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+              <span style={{ fontSize: 11, fontWeight: 700, color: '#fde68a', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <BookOpen size={12} />
+                {pickText(lang, '出海电力行业研报与交互看板', 'Power Sector Market-Entry Report')}
+              </span>
+              <span style={{ fontSize: 10, color: '#94a3b8' }}>
+                {countryReport.chapter_count} {pickText(lang, '章', 'ch')} · {countryReport.project_count} {pickText(lang, '标杆案例', 'cases')}
+              </span>
+            </div>
+            <div style={{ fontSize: 12.5, fontWeight: 700, color: '#edf2f7', lineHeight: 1.35 }}>
+              {pickText(lang, countryReport.title_zh, countryReport.title_en)}
+            </div>
+            <div style={{ fontSize: 11, color: '#9ba8b6', lineHeight: 1.45 }}>
+              {pickText(lang, countryReport.subtitle_zh, countryReport.subtitle_en)}
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 2 }}>
+              <button
+                type="button"
+                className="btn-editorial active"
+                style={{ height: 28, fontSize: 11, justifyContent: 'center' }}
+                onClick={() => onOpenCountryReport(iso3, 'dashboard')}
+              >
+                <LayoutDashboard size={12} />
+                {pickText(lang, '全景看板 (HTML)', 'HTML Dashboard')}
+              </button>
+              <button
+                type="button"
+                className="btn-editorial"
+                style={{ height: 28, fontSize: 11, justifyContent: 'center', borderColor: 'rgba(226,177,68,0.45)', color: '#fde68a' }}
+                onClick={() => onOpenCountryReport(iso3, 'report')}
+              >
+                <FileText size={12} />
+                {pickText(lang, '研报全文 (Pro)', 'Full Report (Pro)')}
+              </button>
+            </div>
+
+            <button
+              type="button"
+              className="btn-editorial"
+              style={{ height: 26, fontSize: 11, justifyContent: 'center' }}
+              onClick={() => onOpenCountryReport(iso3, 'projects')}
+            >
+              <Crown size={11} style={{ color: '#e2b144' }} />
+              {pickText(lang, `查看 ${countryReport.project_count} 个标杆电站案例与区域打法`, `View ${countryReport.project_count} Cases & Strategy`)}
+            </button>
+
+            {countryReport.regional_bookmarks.length > 0 && onFlyToReportBookmark && (
+              <div style={{ marginTop: 4, paddingTop: 6, borderTop: '1px solid rgba(226,232,240,0.08)' }}>
+                <div style={{ fontSize: 10, color: '#687686', marginBottom: 4 }}>
+                  {pickText(lang, '研报分区域一键飞跃：', 'Report Regional Fly-To:')}
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                  {countryReport.regional_bookmarks.map((bm) => (
+                    <button
+                      key={bm.id}
+                      type="button"
+                      className="btn-editorial"
+                      style={{ height: 22, fontSize: 10, padding: '0 6px' }}
+                      onClick={() => onFlyToReportBookmark(bm)}
+                    >
+                      <MapPin size={10} style={{ color: '#3ba57a' }} />
+                      {pickText(lang, bm.tag_zh, bm.tag_en)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       <div className="drawer-section">
         <div className="drawer-section-label">
@@ -785,6 +890,9 @@ interface RightDrawerProps {
   onSelectPowerNode: (nodeId: number | null) => void;
   onSelectPowerCountry: (iso3: string | null) => void;
   onSelectPowerPlant?: (plant: PowerPlantDetail, iso3?: string) => void;
+  reportsIndex?: ReportsIndex | null;
+  onOpenCountryReport?: (iso3: string, tab?: 'dashboard' | 'report' | 'projects') => void;
+  onFlyToReportBookmark?: (bm: RegionalBookmark) => void;
   onToggleOverlayTrade: () => void;
   onChangeTradeHsFilter: (hs: string) => void;
   onSelectTradeFocusCountry: (iso3: string | null) => void;
@@ -867,6 +975,9 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
   onSelectPowerNode,
   onSelectPowerCountry,
   onSelectPowerPlant,
+  reportsIndex,
+  onOpenCountryReport,
+  onFlyToReportBookmark,
   onToggleOverlayTrade,
   onChangeTradeHsFilter,
   onSelectTradeFocusCountry,
@@ -927,6 +1038,7 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
       <CountryPowerDossier
         atlas={atlas}
         iso3={selectedPowerCountryIso}
+        countryReport={reportsIndex?.countries?.[selectedPowerCountryIso] ?? null}
         powerNodes={powerNodes}
         timelineYears={timelineYears}
         powerFuelFilter={powerFuelFilter}
@@ -935,6 +1047,8 @@ export const RightDrawer: React.FC<RightDrawerProps> = ({
         onClose={onCloseSelection}
         onSelectPowerNode={(id) => onSelectPowerNode(id)}
         onFlyToPoint={onFlyToPoint}
+        onOpenCountryReport={onOpenCountryReport}
+        onFlyToReportBookmark={onFlyToReportBookmark}
       />
     );
   }

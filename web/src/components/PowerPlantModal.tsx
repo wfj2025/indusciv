@@ -1,18 +1,27 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  BookOpen,
   Building2,
   Cpu,
   Crosshair,
+  Crown,
   ExternalLink,
   Factory,
   Flame,
   Layers,
+  Lock,
   MapPin,
   ShieldCheck,
   X,
   Zap,
 } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
 import { getPlantLifecycleAtYear } from '../data/loader';
+import {
+  loadCountryReportPro,
+  type LinkedProjectProDetail,
+  type ReportsIndex,
+} from '../data/reports';
 import { pickText } from '../i18n/translations';
 import type { AtlasData, GemPlantStatus, Lang, PowerPlantDetail } from '../types/atlas';
 
@@ -57,21 +66,36 @@ interface PowerPlantModalProps {
   plant: PowerPlantDetail;
   iso3?: string;
   atlas: AtlasData;
+  reportsIndex?: ReportsIndex | null;
   currentYear: number;
   lang: Lang;
   onClose: () => void;
   onLocateOnMap?: (lat: number, lon: number) => void;
+  onOpenCountryReport?: (iso3: string, tab?: 'dashboard' | 'report' | 'projects') => void;
+  onOpenAuth?: (reason?: string) => void;
 }
 
 export const PowerPlantModal: React.FC<PowerPlantModalProps> = ({
   plant,
   iso3,
   atlas,
+  reportsIndex,
   currentYear,
   lang,
   onClose,
   onLocateOnMap,
+  onOpenCountryReport,
+  onOpenAuth,
 }) => {
+  const { isPro, user } = useAuth();
+  const [proDetail, setProDetail] = useState<LinkedProjectProDetail | null>(null);
+
+  const linkedProject = plant.gem_id
+    ? reportsIndex?.linked_projects_by_gem_id?.[plant.gem_id] ?? null
+    : null;
+  const linkedIso3 = linkedProject?.iso3 || iso3 || '';
+  const hasCountryReport = Boolean(linkedIso3 && reportsIndex?.countries?.[linkedIso3]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -79,6 +103,22 @@ export const PowerPlantModal: React.FC<PowerPlantModalProps> = ({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
+
+  useEffect(() => {
+    if (!isPro || !linkedProject || !linkedIso3) {
+      setProDetail(null);
+      return;
+    }
+    let cancelled = false;
+    loadCountryReportPro(linkedIso3, user?.token).then((pro) => {
+      if (!cancelled) {
+        setProDetail(pro?.linked_projects_pro?.[linkedProject.gem_id] ?? null);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isPro, linkedProject, linkedIso3, user?.token]);
 
   const fm = FUEL_META[plant.fuel] ?? FUEL_META.other;
   const stKey: GemPlantStatus = plant.status ?? 'operating';
@@ -262,6 +302,138 @@ export const PowerPlantModal: React.FC<PowerPlantModalProps> = ({
 
         {/* Body */}
         <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {/* Linked Industry Report Benchmark Case Intelligence */}
+          {linkedProject ? (
+            <div
+              className="stat-cell"
+              style={{
+                borderLeft: '3px solid #e2b144',
+                background: 'linear-gradient(135deg, rgba(226,177,68,0.10), rgba(18,28,46,0.94))',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 8,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11.5, fontWeight: 700, color: '#fde68a' }}>
+                  <Crown size={13} />
+                  {pickText(lang, '出海电力研报 · 重点标杆案例情报', 'Market-Entry Report · Benchmark Case Intelligence')}
+                </div>
+                {onOpenCountryReport && linkedIso3 && (
+                  <button
+                    className="btn-editorial"
+                    style={{ height: 24, fontSize: 11, borderColor: 'rgba(226,177,68,0.45)', color: '#fde68a' }}
+                    onClick={() => {
+                      onClose();
+                      onOpenCountryReport(linkedIso3, 'projects');
+                    }}
+                  >
+                    <BookOpen size={11} />
+                    {pickText(lang, '打开国别深度研报 →', 'Open Country Report →')}
+                  </button>
+                )}
+              </div>
+
+              <div style={{ fontSize: 13, fontWeight: 700, color: '#edf2f7' }}>
+                {pickText(lang, linkedProject.case_title_zh, linkedProject.case_title_en)}
+                <span style={{ fontWeight: 400, color: '#e2b144', marginLeft: 8, fontSize: 11.5 }}>
+                  {pickText(lang, linkedProject.role_zh, linkedProject.role_en)}
+                </span>
+              </div>
+
+              {isPro && proDetail ? (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 8, fontSize: 12, color: '#cbd5e1', lineHeight: 1.6 }}>
+                  <div><strong style={{ color: '#94a3b8' }}>规模与技术：</strong>{proDetail.scale_tech}</div>
+                  <div><strong style={{ color: '#94a3b8' }}>股权结构：</strong>{proDetail.equity}</div>
+                  <div><strong style={{ color: '#94a3b8' }}>投融资结构：</strong>{proDetail.financing}</div>
+                  <div><strong style={{ color: '#94a3b8' }}>PPA 与保障：</strong>{proDetail.ppa_structure}</div>
+                  <div style={{ gridColumn: '1 / -1', padding: '7px 10px', borderRadius: 5, background: 'rgba(226,177,68,0.09)', color: '#fde68a' }}>
+                    <strong>核心启示与避坑：</strong>{proDetail.lessons}
+                  </div>
+                </div>
+              ) : (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: 8,
+                    padding: '8px 10px',
+                    borderRadius: 5,
+                    background: 'rgba(11,18,32,0.65)',
+                    border: '1px dashed rgba(226,177,68,0.35)',
+                    fontSize: 11.5,
+                    color: '#9ba8b6',
+                  }}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                    <Lock size={12} style={{ color: '#e2b144' }} />
+                    {pickText(
+                      lang,
+                      '升级 Pro 会员即可查看本项目股权结构、银团融资细节、PPA 条款与中资实操避坑复盘',
+                      'Upgrade to Pro to unlock equity structure, financing, PPA terms & strategic lessons'
+                    )}
+                  </span>
+                  {onOpenAuth && (
+                    <button
+                      onClick={() =>
+                        onOpenAuth(
+                          pickText(lang, '升级 Pro 解锁单厂标杆案例深度商业情报', 'Upgrade to Pro to unlock plant case intelligence')
+                        )
+                      }
+                      style={{
+                        height: 25,
+                        padding: '0 10px',
+                        borderRadius: 4,
+                        border: 'none',
+                        background: 'linear-gradient(135deg, #e2b144, #c98a1e)',
+                        color: '#0b1220',
+                        fontWeight: 700,
+                        fontSize: 11,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {pickText(lang, '升级 Pro 解锁', 'Unlock Pro')}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          ) : hasCountryReport && onOpenCountryReport ? (
+            <div
+              className="stat-cell"
+              style={{
+                padding: '9px 12px',
+                borderLeft: '3px solid #38bdf8',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 8,
+              }}
+            >
+              <span style={{ fontSize: 12, color: '#cbd5e1', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <BookOpen size={13} style={{ color: '#38bdf8' }} />
+                {pickText(
+                  lang,
+                  `该电厂所在国（${countryLabel}）已接入电力行业全景看板与出海深度研报`,
+                  `${countryLabel} Power Sector Dashboard & Market-Entry Report available`
+                )}
+              </span>
+              <button
+                className="btn-editorial"
+                style={{ height: 24, fontSize: 11, color: '#7dd3fc', borderColor: 'rgba(56,189,248,0.45)' }}
+                onClick={() => {
+                  onClose();
+                  onOpenCountryReport(linkedIso3, 'dashboard');
+                }}
+              >
+                {pickText(lang, '查看国别电力研报 →', 'View Country Report →')}
+              </button>
+            </div>
+          ) : null}
+
           {/* KPI Strip */}
           <div
             style={{

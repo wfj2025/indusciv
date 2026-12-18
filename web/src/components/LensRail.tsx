@@ -1,10 +1,12 @@
 import React from 'react';
-import { AlertTriangle, Anchor, ArrowLeftRight, Cpu, Factory, Flame, Globe2, Zap } from 'lucide-react';
+import { AlertTriangle, Anchor, ArrowLeftRight, BookOpen, Cpu, Factory, Flame, Globe2, Zap } from 'lucide-react';
+import type { ReportsIndex } from '../data/reports';
 import { LIFECYCLE_LABELS, POWER_FILTER_META, UI_TEXT, pickText } from '../i18n/translations';
 import type { AtlasData, ChainId, Lang, LensId, PowerFuelFilter } from '../types/atlas';
 
 interface LensRailProps {
   atlas: AtlasData;
+  reportsIndex?: ReportsIndex | null;
   eraIndex: number;
   currentYear: number;
   lens: LensId;
@@ -17,6 +19,7 @@ interface LensRailProps {
   onChangeTradeYear: (year: 2010 | 2023) => void;
   onChangeTradeChain: (chain: 'all' | ChainId) => void;
   onChangePowerFuelFilter: (filter: PowerFuelFilter) => void;
+  onOpenCountryReport?: (iso3: string, tab?: 'dashboard' | 'report' | 'projects') => void;
 }
 
 const PRIMARY_POWER_FILTERS: PowerFuelFilter[] = ['all', 'thermal', 'hydro', 'nuclear', 'non_hydro'];
@@ -25,6 +28,7 @@ const NON_HYDRO_SUB_FILTERS: PowerFuelFilter[] = ['non_hydro', 'wind', 'solar', 
 
 export const LensRail: React.FC<LensRailProps> = ({
   atlas,
+  reportsIndex,
   eraIndex,
   currentYear,
   lens,
@@ -37,6 +41,7 @@ export const LensRail: React.FC<LensRailProps> = ({
   onChangeTradeYear,
   onChangeTradeChain,
   onChangePowerFuelFilter,
+  onOpenCountryReport,
 }) => {
   const arcCountForChain = (chainId: string) =>
     atlas.arcs.filter((a) => {
@@ -228,6 +233,45 @@ export const LensRail: React.FC<LensRailProps> = ({
                     </button>
                   );
                 })}
+              </div>
+            </div>
+          )}
+
+          {reportsIndex && Object.keys(reportsIndex.countries).length > 0 && onOpenCountryReport && (
+            <div style={{ marginTop: 8, paddingTop: 7, borderTop: '1px solid rgba(226,232,240,0.09)' }}>
+              <div
+                style={{
+                  fontSize: 10,
+                  color: '#e2b144',
+                  fontWeight: 700,
+                  marginBottom: 5,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                }}
+              >
+                <BookOpen size={11} />
+                {pickText(lang, '出海国别深度研报 (HTML+MD)', 'Country Power Reports')}
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                {Object.values(reportsIndex.countries).map((rep) => (
+                  <button
+                    key={rep.iso3}
+                    type="button"
+                    className="btn-editorial"
+                    style={{
+                      height: 23,
+                      fontSize: 10.5,
+                      padding: '0 8px',
+                      borderColor: 'rgba(226,177,68,0.45)',
+                      color: '#fde68a',
+                      background: 'rgba(226,177,68,0.09)',
+                    }}
+                    onClick={() => onOpenCountryReport(rep.iso3, 'dashboard')}
+                  >
+                    <span>{pickText(lang, `${rep.country_zh} (${rep.iso3})`, `${rep.country_en} (${rep.iso3})`)}</span>
+                  </button>
+                ))}
               </div>
             </div>
           )}

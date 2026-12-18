@@ -24,6 +24,14 @@ import { PoliticalRightDrawer } from './components/PoliticalRightDrawer';
 import { ExplorerModal } from './components/ExplorerModal';
 import { ProvenanceModal } from './components/ProvenanceModal';
 import { PowerPlantModal } from './components/PowerPlantModal';
+import { AuthModal } from './components/AuthModal';
+import { CountryReportModal } from './components/CountryReportModal';
+import {
+  loadReportsIndex,
+  type LinkedReportProject,
+  type RegionalBookmark,
+  type ReportsIndex,
+} from './data/reports';
 import {
   SHOCK_PRESETS,
   runShockSimulation,
@@ -123,6 +131,13 @@ export const App: React.FC = () => {
 
   const [showExplorer, setShowExplorer] = useState<boolean>(false);
   const [showProvenance, setShowProvenance] = useState<boolean>(false);
+  const [reportsIndex, setReportsIndex] = useState<ReportsIndex | null>(null);
+  const [activeReportModal, setActiveReportModal] = useState<{
+    iso3: string;
+    tab?: 'dashboard' | 'report' | 'projects';
+  } | null>(null);
+  const [showAuthModal, setShowAuthModal] = useState<boolean>(false);
+  const [authModalReason, setAuthModalReason] = useState<string | null>(null);
 
   // Political Landscape Evolution Atlas state
   const [appMode, setAppMode] = useState<AppMode>('industrial');
@@ -164,7 +179,20 @@ export const App: React.FC = () => {
     loadPoliticalAtlas().then((data) => {
       if (data) setPoliticalAtlas(data);
     });
+    loadReportsIndex().then((idx) => {
+      if (idx) setReportsIndex(idx);
+    });
   }, []);
+
+  const reportProjectGemIds = useMemo(() => {
+    const set = new Set<string>();
+    if (reportsIndex?.linked_projects_by_gem_id) {
+      for (const k of Object.keys(reportsIndex.linked_projects_by_gem_id)) {
+        set.add(k);
+      }
+    }
+    return set;
+  }, [reportsIndex]);
 
   const politicalSnapshot = useMemo(() => {
     if (!politicalAtlas) return null;
@@ -507,6 +535,10 @@ export const App: React.FC = () => {
         onToggleFocusMode={() => setFocusMode((m) => !m)}
         onOpenExplorer={() => setShowExplorer(true)}
         onOpenProvenance={() => setShowProvenance(true)}
+        onOpenAuth={() => {
+          setAuthModalReason(null);
+          setShowAuthModal(true);
+        }}
         onJumpToHub={handleJumpToHub}
       />
 
@@ -575,6 +607,7 @@ export const App: React.FC = () => {
           ) : (
             <LensRail
               atlas={atlas}
+              reportsIndex={reportsIndex}
               eraIndex={eraIndex}
               currentYear={currentYear}
               lens={lens}
@@ -583,6 +616,10 @@ export const App: React.FC = () => {
               tradeYear={tradeYear}
               tradeChainFilter={tradeChainFilter}
               powerFuelFilter={powerFuelFilter}
+              onOpenCountryReport={(iso3, tab) => {
+                setSelectedPowerCountryIso(iso3);
+                setActiveReportModal({ iso3, tab });
+              }}
               onSelectLens={(nextLens) => {
                 setLens(nextLens);
                 setCheckedTradeIds(null);
@@ -850,6 +887,7 @@ export const App: React.FC = () => {
         selectedTradeId={selectedTradeId}
         selectedPowerNodeId={selectedPowerNodeId}
         selectedPowerCountryIso={selectedPowerCountryIso}
+        reportProjectGemIds={reportProjectGemIds}
         cameraTarget={cameraTarget}
         onFlyToRegion={flyTo}
         onSelectHub={(id) => {
@@ -1048,6 +1086,16 @@ export const App: React.FC = () => {
           onSelectPowerPlant={(plant, iso3) => {
             setSelectedPowerPlant({ plant, iso3 });
           }}
+          reportsIndex={reportsIndex}
+          onOpenCountryReport={(iso3, tab) => {
+            setActiveReportModal({ iso3, tab });
+          }}
+          onFlyToReportBookmark={(bm: RegionalBookmark) => {
+            setLens('energy');
+            setPowerFuelFilter(bm.fuel_filter);
+            const [wx, wy] = latlonToWorld(bm.lat, bm.lon);
+            flyTo(wx, wy, bm.zoom);
+          }}
           onToggleOverlayTrade={() => {
             setOverlayTrade((v) => !v);
             setCheckedTradeIds(null);
@@ -1208,6 +1256,7 @@ export const App: React.FC = () => {
           plant={selectedPowerPlant.plant}
           iso3={selectedPowerPlant.iso3}
           atlas={atlas}
+          reportsIndex={reportsIndex}
           currentYear={currentYear}
           lang={lang}
           onClose={() => setSelectedPowerPlant(null)}
@@ -1215,6 +1264,45 @@ export const App: React.FC = () => {
             const [wx, wy] = latlonToWorld(lat, lon);
             flyTo(wx, wy, 7200);
           }}
+          onOpenCountryReport={(iso3, tab) => {
+            setActiveReportModal({ iso3, tab });
+          }}
+          onOpenAuth={(reason) => {
+            setAuthModalReason(reason ?? null);
+            setShowAuthModal(true);
+          }}
+        />
+      )}
+
+      {activeReportModal && (
+        <CountryReportModal
+          iso3={activeReportModal.iso3}
+          initialTab={activeReportModal.tab ?? 'dashboard'}
+          lang={lang}
+          onClose={() => setActiveReportModal(null)}
+          onOpenAuth={(reason) => {
+            setAuthModalReason(reason ?? null);
+            setShowAuthModal(true);
+          }}
+          onFlyToBookmark={(bm: RegionalBookmark) => {
+            setLens('energy');
+            setPowerFuelFilter(bm.fuel_filter);
+            const [wx, wy] = latlonToWorld(bm.lat, bm.lon);
+            flyTo(wx, wy, bm.zoom);
+          }}
+          onLocateProject={(proj: LinkedReportProject) => {
+            setLens('energy');
+            const [wx, wy] = latlonToWorld(proj.lat, proj.lon);
+            flyTo(wx, wy, 7400);
+          }}
+        />
+      )}
+
+      {showAuthModal && (
+        <AuthModal
+          lang={lang}
+          reason={authModalReason}
+          onClose={() => setShowAuthModal(false)}
         />
       )}
     </div>

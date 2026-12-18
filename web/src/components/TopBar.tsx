@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { BarChart3, Factory, Globe2, Layers, Maximize2, Minimize2, Search, ShieldCheck } from 'lucide-react';
+import { BarChart3, Crown, Factory, Globe2, Layers, Maximize2, Minimize2, Search, ShieldCheck, User } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
 import { UI_TEXT, pickText } from '../i18n/translations';
 import type { AtlasData, AuditReport, IndustrialHub, Lang } from '../types/atlas';
 import type { AppMode } from '../types/political';
@@ -16,6 +17,7 @@ interface TopBarProps {
   onToggleFocusMode: () => void;
   onOpenExplorer: () => void;
   onOpenProvenance: () => void;
+  onOpenAuth?: () => void;
   onJumpToHub: (hub: IndustrialHub) => void;
 }
 
@@ -31,8 +33,10 @@ export const TopBar: React.FC<TopBarProps> = ({
   onToggleFocusMode,
   onOpenExplorer,
   onOpenProvenance,
+  onOpenAuth,
   onJumpToHub,
 }) => {
+  const { user, isLoggedIn, isPro } = useAuth();
   const [query, setQuery] = useState('');
   const [focused, setFocused] = useState(false);
 
@@ -163,6 +167,38 @@ export const TopBar: React.FC<TopBarProps> = ({
           <ShieldCheck size={14} />
           <span>{UI_TEXT.auditBtn[lang]}</span>
         </button>
+
+        {onOpenAuth && (
+          <button
+            id="open-auth-btn"
+            className="btn-editorial"
+            onClick={onOpenAuth}
+            style={
+              isPro
+                ? {
+                    borderColor: 'rgba(226,177,68,0.65)',
+                    background: 'rgba(226,177,68,0.14)',
+                    color: '#fde68a',
+                    fontWeight: 700,
+                  }
+                : isLoggedIn
+                ? {
+                    borderColor: 'rgba(56,189,248,0.5)',
+                    color: '#7dd3fc',
+                  }
+                : undefined
+            }
+          >
+            {isPro ? <Crown size={13} /> : <User size={13} />}
+            <span>
+              {isPro
+                ? `PRO · ${user?.name ?? ''}`
+                : isLoggedIn
+                ? `${user?.name ?? ''} (${pickText(lang, '免费', 'Free')})`
+                : pickText(lang, '登录 / Pro', 'Sign In')}
+            </span>
+          </button>
+        )}
 
         <div className="lang-toggle" role="group" aria-label="Language Switcher">
           <button

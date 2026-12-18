@@ -112,6 +112,7 @@ interface VectorMapCanvasProps {
   selectedTradeId: string | null;
   selectedPowerNodeId: number | null;
   selectedPowerCountryIso: string | null;
+  reportProjectGemIds?: Set<string>;
   cameraTarget: CameraTarget | null;
   onFlyToRegion: (x: number, y: number, zoom: number) => void;
   onSelectHub: (hubId: string | null) => void;
@@ -260,6 +261,7 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
   selectedTradeId,
   selectedPowerNodeId,
   selectedPowerCountryIso,
+  reportProjectGemIds,
   cameraTarget,
   onFlyToRegion,
   onSelectHub,
@@ -879,6 +881,15 @@ export const VectorMapCanvas: React.FC<VectorMapCanvasProps> = ({
                     ctx.lineWidth = 0.8;
                     ctx.stroke();
                   }
+                }
+
+                if (pl.gem_id && reportProjectGemIds?.has(pl.gem_id)) {
+                  ctx.beginPath();
+                  ctx.arc(psx, psy, pr + 3.4, 0, Math.PI * 2);
+                  ctx.strokeStyle = '#e2b144';
+                  ctx.lineWidth = 1.6;
+                  ctx.globalAlpha = 0.95;
+                  ctx.stroke();
                 }
 
                 singlePlantsOut.push({ sx: psx, sy: psy, r: pr, plant: pl, iso3: nd.iso3 });

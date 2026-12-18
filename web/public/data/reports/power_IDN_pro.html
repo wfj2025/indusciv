@@ -1,0 +1,1688 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>印度尼西亚电力行业全景分析看板</title>
+<style>
+  :root {
+    --bg: #0b1220;
+    --bg-card: #121c2e;
+    --bg-card-hover: #18253d;
+    --bg-soft: #1b2842;
+    --border: #243452;
+    --text: #edf2f7;
+    --text-muted: #94a3b8;
+    --text-dim: #64748b;
+    --primary: #38bdf8;
+    --primary-dark: #0284c7;
+    --accent: #f59e0b;
+    --green: #10b981;
+    --red: #ef4444;
+    --purple: #a78bfa;
+    --cyan: #22d3ee;
+    --radius: 12px;
+    --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(circle at top right, #162440 0%, var(--bg) 55%);
+    color: var(--text);
+    line-height: 1.55;
+    min-height: 100vh;
+  }
+
+  /* Header */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: rgba(11, 18, 32, 0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 28px;
+  }
+
+  .header-inner {
+    max-width: 1440px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .brand-badge {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--primary), #2563eb);
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 16px;
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(56, 189, 248, 0.35);
+  }
+
+  .brand h1 {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+  }
+
+  .brand .sub {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  /* Nav Tabs */
+  nav.tabs {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .tab-btn {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--text-muted);
+    padding: 7px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+
+  .tab-btn:hover {
+    color: var(--text);
+    background: var(--bg-soft);
+  }
+
+  .tab-btn.active {
+    color: #0b1220;
+    background: var(--primary);
+    font-weight: 600;
+    box-shadow: 0 2px 10px rgba(56, 189, 248, 0.3);
+  }
+
+  /* Main Container */
+  main {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 24px 28px 60px;
+  }
+
+  .panel { display: none; animation: fadeIn 0.25s ease; }
+  .panel.active { display: block; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* KPI Grid */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 14px;
+    margin-bottom: 22px;
+  }
+
+  .kpi-card {
+    background: linear-gradient(180deg, var(--bg-card) 0%, #0f1829 100%);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.18s ease, border-color 0.18s ease;
+  }
+
+  .kpi-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--primary);
+  }
+
+  .kpi-card::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--accent-color, var(--primary));
+  }
+
+  .kpi-label {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+  }
+
+  .kpi-value {
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: -0.3px;
+    margin-bottom: 4px;
+  }
+
+  .kpi-meta {
+    font-size: 11.5px;
+    color: var(--text-dim);
+  }
+
+  .kpi-meta strong { color: var(--text-muted); }
+
+  /* Layout Grids */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    margin-bottom: 20px;
+  }
+
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  @media (max-width: 980px) {
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  }
+
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    box-shadow: var(--shadow);
+  }
+
+  .card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .card-title {
+    font-size: 15.5px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .card-title .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--primary);
+    display: inline-block;
+  }
+
+  .card-sub {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  /* Pill Filters */
+  .pill-group {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .pill {
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-size: 12px;
+    border: 1px solid var(--border);
+    background: var(--bg-soft);
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .pill:hover { border-color: var(--primary); color: var(--text); }
+  .pill.active { background: var(--primary); color: #0b1220; border-color: var(--primary); font-weight: 600; }
+
+  /* Horizontal Bar Charts */
+  .bar-list { display: flex; flex-direction: column; gap: 11px; }
+  .bar-item { display: flex; flex-direction: column; gap: 4px; }
+  .bar-row-top {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+  }
+  .bar-row-top .name { font-weight: 500; }
+  .bar-row-top .val { font-weight: 700; color: var(--primary); }
+
+  .bar-track {
+    height: 10px;
+    background: #0d1526;
+    border-radius: 6px;
+    overflow: hidden;
+    border: 1px solid #1e2d4a;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 6px;
+    transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* SVG Donut */
+  .donut-wrap {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .donut-legend {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 220px;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 13px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+
+  .legend-item:hover { background: var(--bg-soft); }
+  .legend-left { display: flex; align-items: center; gap: 8px; }
+  .legend-swatch { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+
+  /* Tables */
+  .table-wrap { overflow-x: auto; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  th, td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+
+  th {
+    color: var(--text-muted);
+    font-weight: 600;
+    font-size: 12px;
+    background: #0f1728;
+    white-space: nowrap;
+  }
+
+  tr:hover td { background: rgba(56, 189, 248, 0.05); }
+
+  /* Tags */
+  .tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .tag-high { background: rgba(239, 68, 68, 0.18); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
+  .tag-med { background: rgba(245, 158, 11, 0.18); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.35); }
+  .tag-low { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.35); }
+  .tag-blue { background: rgba(56, 189, 248, 0.15); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35); }
+  .tag-purple { background: rgba(167, 139, 250, 0.18); color: #ddd6fe; border: 1px solid rgba(167, 139, 250, 0.35); }
+
+  /* Interactive Value Chain Flow */
+  .chain-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 16px;
+  }
+  @media (max-width: 900px) { .chain-grid { grid-template-columns: 1fr; } }
+
+  .chain-col {
+    background: #0e1729;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+  }
+
+  .chain-col-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--primary);
+    margin-bottom: 10px;
+    letter-spacing: 0.4px;
+  }
+
+  .chain-node {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .chain-node:hover, .chain-node.selected {
+    border-color: var(--primary);
+    background: var(--bg-card-hover);
+  }
+
+  .chain-node h4 { font-size: 13.5px; margin-bottom: 3px; }
+  .chain-node p { font-size: 12px; color: var(--text-muted); }
+
+  .detail-box {
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.08), rgba(37, 99, 235, 0.05));
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    border-radius: 10px;
+    padding: 14px 16px;
+    font-size: 13px;
+  }
+
+  /* Insight list */
+  .insight-list { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+  .insight-list li {
+    padding: 10px 12px;
+    background: #0e1729;
+    border-left: 3px solid var(--primary);
+    border-radius: 0 8px 8px 0;
+    font-size: 13px;
+  }
+  .insight-list li strong { color: #fff; }
+
+  /* Caveat Banner */
+  .caveat {
+    margin-top: 18px;
+    padding: 12px 16px;
+    border-radius: 8px;
+    background: rgba(245, 158, 11, 0.08);
+    border: 1px solid rgba(245, 158, 11, 0.3);
+    font-size: 12.5px;
+    color: #fde68a;
+  }
+
+  .ref-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    font-size: 12.5px;
+    color: var(--text-muted);
+    list-style: none;
+  }
+  @media (max-width: 900px) { .ref-list { grid-template-columns: 1fr; } }
+  .ref-list li {
+    background: #0e1729;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 12px;
+  }
+  .ref-list li strong { color: var(--text); }
+
+  footer {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 16px 28px 32px;
+    font-size: 12px;
+    color: var(--text-dim);
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  /* ==================== Mobile Client Adaptation (<=768px) ==================== */
+  html, body { max-width: 100%; overflow-x: hidden; -webkit-tap-highlight-color: transparent; }
+
+  .table-hint {
+    display: none;
+    font-size: 11px;
+    color: var(--primary);
+    text-align: right;
+    margin-bottom: 6px;
+    opacity: 0.85;
+  }
+
+  .back-top-btn {
+    display: none;
+    position: fixed;
+    right: 16px;
+    bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    z-index: 60;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    border: 1px solid rgba(56, 189, 248, 0.5);
+    background: rgba(18, 28, 46, 0.92);
+    color: var(--primary);
+    font-size: 18px;
+    font-weight: 700;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+  }
+  .back-top-btn.show { display: grid; place-items: center; }
+
+  @media (max-width: 768px) {
+    header {
+      padding: 10px 14px 8px;
+    }
+    .header-inner {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+    }
+    .brand { gap: 10px; }
+    .brand-badge { width: 34px; height: 34px; font-size: 14px; flex-shrink: 0; }
+    .brand h1 { font-size: 16px; line-height: 1.25; }
+    .brand .sub {
+      font-size: 11px;
+      line-height: 1.35;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* Swipeable single-row mobile tabs */
+    nav.tabs {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      scroll-snap-type: x proximity;
+      padding-bottom: 2px;
+      margin: 0 -14px;
+      padding-left: 14px;
+      padding-right: 14px;
+      gap: 6px;
+    }
+    nav.tabs::-webkit-scrollbar { display: none; }
+    .tab-btn {
+      flex: 0 0 auto;
+      white-space: nowrap;
+      padding: 8px 13px;
+      font-size: 13px;
+      min-height: 36px;
+      scroll-snap-align: center;
+    }
+
+    main {
+      padding: 14px 12px calc(48px + env(safe-area-inset-bottom, 0px));
+    }
+
+    /* 2-column compact KPI grid for phones */
+    .kpi-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .kpi-card {
+      padding: 12px 12px 11px;
+      border-radius: 10px;
+    }
+    .kpi-label { font-size: 11px; line-height: 1.3; margin-bottom: 4px; }
+    .kpi-value { font-size: 19px; margin-bottom: 3px; }
+    .kpi-meta { font-size: 10.5px; line-height: 1.35; }
+
+    .grid-2, .grid-3 { gap: 12px; margin-bottom: 14px; }
+    .card { padding: 14px; border-radius: 10px; }
+    .card-header { margin-bottom: 10px; gap: 8px; }
+    .card-title { font-size: 14.5px; line-height: 1.35; }
+    .card-sub { font-size: 11.5px; }
+
+    /* Swipeable single-row pill filters */
+    .pill-group {
+      width: 100%;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      padding-bottom: 2px;
+    }
+    .pill-group::-webkit-scrollbar { display: none; }
+    .pill {
+      flex: 0 0 auto;
+      white-space: nowrap;
+      padding: 6px 12px;
+      font-size: 12px;
+      min-height: 32px;
+    }
+
+    /* Interactive Value Chain on Mobile */
+    .chain-grid { gap: 10px; margin-bottom: 12px; }
+    .chain-col { padding: 12px; }
+    .chain-node { padding: 10px 11px; }
+    .chain-node h4 { font-size: 13px; }
+    .chain-node p { font-size: 11.5px; }
+    .detail-box { padding: 12px 13px; font-size: 12.5px; line-height: 1.6; }
+
+    /* Donut & Legend stacked cleanly */
+    .donut-wrap { gap: 14px; flex-direction: column; }
+    .donut-wrap svg { width: 190px; height: 190px; }
+    .donut-legend { min-width: 0; width: 100%; gap: 6px; }
+    .legend-item { font-size: 12px; padding: 6px 8px; }
+
+    /* Bar charts */
+    .bar-row-top { font-size: 12px; gap: 8px; }
+    .bar-row-top .val { white-space: nowrap; flex-shrink: 0; }
+
+    /* Tables with smooth horizontal scroll & hint */
+    .table-hint { display: block; }
+    .table-wrap {
+      -webkit-overflow-scrolling: touch;
+      margin: 0 -4px;
+      padding: 0 4px;
+    }
+    table { font-size: 12px; min-width: 560px; }
+    th, td { padding: 8px 9px; line-height: 1.45; }
+
+    .insight-list { gap: 8px; }
+    .insight-list li { padding: 9px 11px; font-size: 12.5px; }
+    .ref-list li { padding: 8px 10px; font-size: 12px; }
+    .caveat { padding: 10px 12px; font-size: 12px; }
+
+    footer {
+      padding: 14px 14px calc(28px + env(safe-area-inset-bottom, 0px));
+      font-size: 11px;
+      flex-direction: column;
+      gap: 6px;
+    }
+  }
+
+  @media (max-width: 380px) {
+    .kpi-value { font-size: 17px; }
+    .brand h1 { font-size: 15px; }
+  }
+
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-badge">电力</div>
+      <div>
+        <h1>印度尼西亚电力行业全景分析看板</h1>
+        <div class="sub">出海决策系统 · 中资 IPP 与 EPC 双重视角 · 数据基准：2024–2026（MEMR / PLN 2024 年报 / RUPTL 2025–2034 / EMA）</div>
+      </div>
+    </div>
+    <nav class="tabs" id="mainTabs">
+      <button class="tab-btn active" data-tab="overview">全景总览</button>
+      <button class="tab-btn" data-tab="policy">机制与规划</button>
+      <button class="tab-btn" data-tab="tariff">电价与买方</button>
+      <button class="tab-btn" data-tab="competition">竞争与中资</button>
+      <button class="tab-btn" data-tab="investment">投资潜力与案例</button>
+      <button class="tab-btn" data-tab="risk">风险与应对路径</button>
+      <button class="tab-btn" data-tab="appendix">数据台账与附录</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <!-- ==================== TAB 1: 全景总览 ==================== -->
+  <section class="panel active" id="panel-overview">
+    <div class="kpi-grid">
+      <div class="kpi-card" style="--accent-color:#38bdf8">
+        <div class="kpi-label">全国累计发电总装机（2024–2025）</div>
+        <div class="kpi-value">100.6+<span style="font-size:14px;font-weight:500;color:#94a3b8"> GW</span></div>
+        <div class="kpi-meta">含自备电动态达 <strong>101–107 GW</strong> · 可再生占 <strong>14.2%</strong>（14.3 GW）</div>
+      </div>
+      <div class="kpi-card" style="--accent-color:#f59e0b">
+        <div class="kpi-label">人均年用电量（MEMR 2025 官方）</div>
+        <div class="kpi-value">1,584<span style="font-size:13px;font-weight:500;color:#94a3b8"> kWh</span></div>
+        <div class="kpi-meta">电气化率 <strong>~99.9%</strong> · 但人均仅为马来 1/3.5、越南/泰国约 1/2</div>
+      </div>
+      <div class="kpi-card" style="--accent-color:#10b981">
+        <div class="kpi-label">RUPTL 2025–2034 十年新增目标</div>
+        <div class="kpi-value">69.5<span style="font-size:14px;font-weight:500;color:#94a3b8"> GW</span></div>
+        <div class="kpi-meta">较旧版 <strong>+71.2%</strong> · 可再生+储能占 <strong>76.1%</strong> · IPP 份额 <strong>73%</strong></div>
+      </div>
+      <div class="kpi-card" style="--accent-color:#a78bfa">
+        <div class="kpi-label">工业离网自备电厂（Captive Power）</div>
+        <div class="kpi-value">21–26<span style="font-size:14px;font-weight:500;color:#94a3b8"> GW</span></div>
+        <div class="kpi-meta">年发电 <strong>130–160 TWh</strong> · 镍/铝冶炼园区主导，煤电超 80%</div>
+      </div>
+      <div class="kpi-card" style="--accent-color:#ef4444">
+        <div class="kpi-label">PLN 2024 总营收 / 财政依赖</div>
+        <div class="kpi-value">545.4<span style="font-size:13px;font-weight:500;color:#94a3b8"> 万亿IDR</span></div>
+        <div class="kpi-meta">净利率仅 <strong>3.26%</strong> · 政府补贴+补偿占总营收约 <strong>33%–35%</strong></div>
+      </div>
+      <div class="kpi-card" style="--accent-color:#22d3ee">
+        <div class="kpi-label">跨境对新加坡绿电出口配额</div>
+        <div class="kpi-value">3.4<span style="font-size:14px;font-weight:500;color:#94a3b8"> GW</span></div>
+        <div class="kpi-meta">EMA 已批有条件批准（>2 GW 升有条件许可）· 西加 275 kV 单向进口起步</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:20px;">
+      <div class="card-header">
+        <div>
+          <div class="card-title"><span class="dot"></span>印尼电力“单一买方 + 双层财政回收”交互式产业闭环</div>
+          <div class="card-sub">点击任意环节节点，查看该环节的制度约束、核心数据及中资 IPP/EPC 切入要点</div>
+        </div>
+      </div>
+      <div class="chain-grid" id="chainGrid"></div>
+      <div class="detail-box" id="chainDetail">
+        点击上方任意环节节点，查看该环节在印尼电力市场中的核心角色、关键指标与中资策略。
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><span class="dot" style="background:#10b981"></span>五大核心态势与战略研判</div>
+        </div>
+        <ul class="insight-list">
+          <li><strong>大存量与低人均并存，需求增量确定性高</strong>：电气化率已达 99.9%，但人均用电仅 1,584 kWh；未来 5.3%–6.0% 年增速由镍/铝矿产下游化、巴淡/大雅加达数据中心与电动化拉动。</li>
+          <li><strong>“公用控煤、工业增煤”双轨分化</strong>：化石能源仍占发电量 82%–85%，工业自备煤电（21–26 GW）成最大暗线；可再生内部呈“水热为主、光伏最快、风电最小”格局。</li>
+          <li><strong>政策大拐点：RUPTL 扩容 + TKDN 松绑</strong>：2025 版 RUPTL 将十年新增提至 69.5 GW（光伏 17.2 GW + 储能 10.3 GW），2024 年 Permen ESDM 11/2024 松绑本土化红线，重开外资融资窗口。</li>
+          <li><strong>单一买方与三成半财政依赖制约电价弹性</strong>：PLN 净利率仅 3.26%，约 33%–35% 收入靠国家补贴与补偿，导致 Perpres 112/2022 限价严苛且 RUU EBET 过网费立法久拖未决。</li>
+          <li><strong>中资从“煤电重资产”向“绿电+储能+电网+园区”换挡</strong>：过去十年煤电 BOOT+EPC 步入稳定收割期，未来需紧抓漂浮光伏、抽蓄/跨岛电网、工业园绿电替代与对新出口走廊。</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><span class="dot" style="background:#f59e0b"></span>供需结构与东盟对标交互透视</div>
+          <div class="pill-group" id="supplyFilter">
+            <button class="pill active" data-supply="asean">东盟人均用电对比</button>
+            <button class="pill" data-supply="cap">印尼装机结构 (GW)</button>
+            <button class="pill" data-supply="gen">印尼发电量占比 (%)</button>
+          </div>
+        </div>
+        <div class="bar-list" id="supplyChart"></div>
+        <div class="card-sub" id="supplyNote" style="margin-top:12px;"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 2: 机制与规划 ==================== -->
+  <section class="panel" id="panel-policy">
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title"><span class="dot"></span>RUPTL 2025–2034 新增装机结构（总计 69.5 GW）</div>
+            <div class="card-sub">MEMR 第 188.K/TL.03/MEM.L/2025 号令 · 新能源+储能占比 76.1% · IPP 承建 73%</div>
+          </div>
+        </div>
+        <div class="donut-wrap">
+          <svg id="ruptlDonut" width="220" height="220" viewBox="0 0 220 220"></svg>
+          <div class="donut-legend" id="ruptlLegend"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title"><span class="dot" style="background:#10b981"></span>两版十年供电计划对比（2021–2030 vs 2025–2034）</div>
+            <div class="card-sub">约 70% 新能源装机集中在 2030–2034 年后半程，“前化石、后绿电”明显</div>
+          </div>
+          <div class="pill-group" id="ruptlFilter">
+            <button class="pill active" data-ruptl="macro">总量与大类 (GW)</button>
+            <button class="pill" data-ruptl="re">可再生细分 (GW)</button>
+          </div>
+        </div>
+        <div class="bar-list" id="ruptlCompareChart"></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:20px;">
+      <div class="card-header">
+        <div>
+          <div class="card-title"><span class="dot" style="background:#f59e0b"></span>法律体系、多部门分工与核心政策演变矩阵</div>
+          <div class="card-sub">基本法修订（RUU EBET）尚未完成，实操高度依赖总统条例（Perpres）与能源部规章（Permen ESDM）</div>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>法规/政策名称</th>
+              <th>主导机构</th>
+              <th>状态</th>
+              <th>核心规则与商业影响</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>UU 30/2009 电力法</strong>（含创造就业法修订）</td>
+              <td>国会 / 能源部 (MEMR)</td>
+              <td><span class="tag tag-blue">现行基本法</span></td>
+              <td>确立国家控制与 PLN 优先专营权（宪法第 33 条约束），发电向私营开放，输配售维持垂直一体化</td>
+            </tr>
+            <tr>
+              <td><strong>RUU EBET 新能源法案</strong>（Power Wheeling）</td>
+              <td>国会 / 能源部 / PLN</td>
+              <td><span class="tag tag-high">久拖未决</span></td>
+              <td>核心分歧在于是否放开“过网费”允许 IPP 直供大用户；PLN 强烈反对，目前企业仅能靠 REC/屋顶/自备电替代</td>
+            </tr>
+            <tr>
+              <td><strong>Perpres 112/2022</strong>（可再生限价与退煤）</td>
+              <td>总统府 / 能源部</td>
+              <td><span class="tag tag-low">核心执行依据</span></td>
+              <td>废除 BPP 85% 规则，设立分技术/规模/区域系数 F（1.0–1.5）最高限价与前 10 年高、后 10 年低两段电价；原则禁建公用煤电</td>
+            </tr>
+            <tr>
+              <td><strong>Permen ESDM 11/2024</strong> &amp; Permenperin 34/2024</td>
+              <td>能源部 / 工业部 (MoI)</td>
+              <td><span class="tag tag-low">重大利好松绑</span></td>
+              <td>外资多边/双边贷款 ≥50% 的电力基建可豁免或放宽 TKDN 本土化率；光伏设 2025–2026 临时豁免窗口，盘活国际融资</td>
+            </tr>
+            <tr>
+              <td><strong>Permen ESDM 7/2024</strong>（终端调价机制）</td>
+              <td>能源部 / 财政部 (MoF)</td>
+              <td><span class="tag tag-med">名义联动/实质冻结</span></td>
+              <td>规定 13 档非补贴电价每季度随汇率、ICP、通胀、HBA 联动，但政治考量下绝大多数季度维持冻结，差额由财政补偿</td>
+            </tr>
+            <tr>
+              <td><strong>Permen ESDM 2/2024</strong>（屋顶光伏新规）</td>
+              <td>能源部 / PLN</td>
+              <td><span class="tag tag-med">配额制/零上网</span></td>
+              <td>取消 100% 装机容量上限，但彻底取消余电上网净计量抵扣并实施 PLN 配额制，倒逼工商业转向“100% 自发自用+储能”</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><span class="dot" style="background:#a78bfa"></span>市场准入、准证链条与征地周期瓶颈</div>
+        </div>
+        <ul class="insight-list">
+          <li><strong>外资股比开放但实操需本土绑定</strong>：《积极投资清单》（Perpres 10/2021）允许 ≥1 MW 发电项目外资 100% 独资，但大型项目实操中多与 PLN 子公司（PLN NP/IP）或本土财团合资。</li>
+          <li><strong>多部门嵌套许可链条</strong>：OSS-RBA（NIB）→ 空间合规（KKPR）→ 环评（AMDAL）及保护林借用许可（PPKH，耗时 12–24 个月）→ 营业执照（IUPTLU）→ 水资源许可（SIPPA）→ 运行合格证（SLO）。</li>
+          <li><strong>征地（Land Acquisition）为最大延期元凶</strong>：传统习俗土地（Tanah Adat）无正式产权证，“一地多主”与土地中介层层加价频发，导致地面光伏/水电 FC 普遍延期 1–3 年。</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><span class="dot" style="background:#22d3ee"></span>招标议标机制与执行落地率观察</div>
+        </div>
+        <ul class="insight-list">
+          <li><strong>DPT 预审名录是入场敲门砖</strong>：PLN 按电源类别维护合格供应商名录（Daftar Penyedia Terseleksi），未入库无法受邀参与主流竞标。</li>
+          <li><strong>直接选定为主、直接指定为辅</strong>：常规风光/储能采用 DPT 内部“直接选定（Direct Selection）”；既有大坝水电、持证地热、扩容与应急项目可走“直接指定（Direct Appointment）”。</li>
+          <li><strong>历史落地率仅 40%–55%</strong>：复盘 RUPTL 2021–2030 前四年，受限价偏低、TKDN 卡顿与审批拖延影响，新能源实际并网不足半数；地面光伏从规划到 COD 普遍需 <strong>3–4 年</strong>，水电/地热需 <strong>5–8 年</strong>。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 3: 电价与买方 ==================== -->
+  <section class="panel" id="panel-tariff">
+    <div class="kpi-grid">
+      <div class="kpi-card" style="--accent-color:#38bdf8">
+        <div class="kpi-label">PLN 2024 营业总收入</div>
+        <div class="kpi-value">545.40<span style="font-size:13px;font-weight:500;color:#94a3b8"> 万亿IDR</span></div>
+        <div class="kpi-meta">同比 <strong>+11.9%</strong> · 售电量 <strong>306.22 TWh</strong>（售电收入 353.17 万亿）</div>
+      </div>
+      <div class="kpi-card" style="--accent-color:#ef4444">
+        <div class="kpi-label">PLN 2024 净利润与净利率</div>
+        <div class="kpi-value">17.76<span style="font-size:13px;font-weight:500;color:#94a3b8"> 万亿IDR</span></div>
+        <div class="kpi-meta">同比 <strong>-19.5%</strong> · 净利率仅 <strong>3.26%</strong>（营业利润 60.6 万亿）</div>
+      </div>
+      <div class="kpi-card" style="--accent-color:#f59e0b">
+        <div class="kpi-label">双层财政支持（补贴+补偿）</div>
+        <div class="kpi-value">~177–180<span style="font-size:13px;font-weight:500;color:#94a3b8"> 万亿IDR</span></div>
+        <div class="kpi-meta">占总营收 <strong>~33%–35%</strong> · 季度结算机制下应收周转约 3 个月</div>
+      </div>
+      <div class="kpi-card" style="--accent-color:#10b981">
+        <div class="kpi-label">PLN 资产规模与偿债杠杆</div>
+        <div class="kpi-value">38.02%<span style="font-size:13px;font-weight:500;color:#94a3b8"> DER</span></div>
+        <div class="kpi-meta">总资产 <strong>1,772.4 万亿 IDR</strong> · 经营现金流 <strong>75.4 万亿 IDR</strong> · BBB 评级</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title"><span class="dot" style="background:#f59e0b"></span>Perpres 112/2022 可再生能源最高限价（基准 F=1.0）</div>
+            <div class="card-sub">单位：美分/kWh · 无通胀调价机制 · 外岛可乘区域系数 F（最高 1.50）</div>
+          </div>
+          <div class="pill-group" id="tariffFilter">
+            <button class="pill active" data-t="y1">第 1–10 年上限</button>
+            <button class="pill" data-t="y11">第 11–20/30 年上限</button>
+          </div>
+        </div>
+        <div class="bar-list" id="tariffChart"></div>
+        <div class="card-sub" style="margin-top:12px;">注：爪哇地区竞争激烈，光伏实际中标多在 5.5–6.5 美分/kWh；配储能（BESS）可叠加最高 60% 溢价。</div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><span class="dot" style="background:#38bdf8"></span>批发两段结构、煤炭 DMO 与终端 37 档电价</div>
+        </div>
+        <ul class="insight-list">
+          <li><strong>传统火电四组分（容量+电量）</strong>：组分 A（资本回收，照付不议锁定还本付息）+ 组分 B（固定运维）+ 组分 C（燃料实报实销传导）+ 组分 D（变动运维）。</li>
+          <li><strong>煤炭 DMO 限价锚定 BPP</strong>：强制煤企 ≥25% 产量以 <strong>70 USD/吨（FOB）</strong>封顶供应公用电网电厂，是压低 PLN 全国供电基准成本（BPP 约 1,350–1,500 IDR/kWh）的核心压舱石。</li>
+          <li><strong>强制印尼盾（IDR）结算</strong>：依据央行 PBI 17/3/2015，境内 PPA 必须以印尼盾付款，外资项目通常约定美元计价、按付款日 JISDOR 汇率折算 IDR 支付。</li>
+          <li><strong>终端 37 档管制电价</strong>：24 档补贴用户（450 VA 仅 ~415 IDR/kWh ≈ 2.6 美分）+ 13 档非补贴用户（1,300 VA 居民 ~1,445 IDR/kWh ≈ 9.0 美分；超大型工业 I-4 约 997 IDR/kWh ≈ 6.2 美分）。</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title"><span class="dot" style="background:#ef4444"></span>买方信用深度穿透：PLN 经营结构的三大隐忧</div>
+          <div class="card-sub">PLN 虽具主权信用背书（不违约底线），但其脆弱利润率直接转化为对 IPP 严苛的商业条款</div>
+        </div>
+      </div>
+      <div class="grid-3" style="margin-bottom:0;">
+        <div class="detail-box">
+          <strong style="color:#fca5a5;">1. 汇率敞口吞噬微薄净利</strong><br/>
+          <span style="color:#cbd5e1;">净利率仅 3.26%，但背负大量美元/日元债务及美元锚定 PPA，印尼盾贬值 5%–10% 即显著冲击当期净利润。</span>
+        </div>
+        <div class="detail-box">
+          <strong style="color:#fcd34d;">2. 财政补偿拨付时滞风险</strong><br/>
+          <span style="color:#cbd5e1;">每收 3 盾有 1 盾来自国家财政；当国家预算赤字逼近 3% 法定红线时，补偿款延迟易传导为 PLN 推迟签约或延付工程款。</span>
+        </div>
+        <div class="detail-box">
+          <strong style="color:#7dd3fc;">3. 爪哇过剩与 Take-or-Pay 挤压</strong><br/>
+          <span style="color:#cbd5e1;">爪哇—巴厘备用率长期达 35%–50%，存量煤电照付不议刚性支出挤占了 PLN 采购高价绿电与升级电网的资金空间。</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 4: 竞争与中资 ==================== -->
+  <section class="panel" id="panel-competition">
+    <div class="card" style="margin-bottom:20px;">
+      <div class="card-header">
+        <div>
+          <div class="card-title"><span class="dot"></span>印尼电力市场国别阵营与本土巨头全景对标</div>
+          <div class="card-sub">按阵营筛选，精准识别各派系金融工具、主导赛道与生态位差异</div>
+        </div>
+        <div class="pill-group" id="compFilter">
+          <button class="pill active" data-cf="all">全部阵营</button>
+          <button class="pill" data-cf="china">中国阵营</button>
+          <button class="pill" data-cf="foreign">日韩 / 中东欧美</button>
+          <button class="pill" data-cf="local">印尼本土与国企</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>阵营 / 类别</th>
+              <th>代表企业与金融机构</th>
+              <th>主导领域与代表项目</th>
+              <th>核心竞争优势与转型动向</th>
+            </tr>
+          </thead>
+          <tbody id="compTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <strong style="font-size:15.5px;color:#38bdf8;">PLN 四大次级控股重组</strong>
+          <span class="tag tag-blue">国有垄断核心</span>
+        </div>
+        <ul class="insight-list">
+          <li><strong>PLN Indonesia Power (PLN IP)</strong>：装机超 21 GW，东南亚最大专业发电平台之一，主导大型火电、水电与绿电合资。</li>
+          <li><strong>PLN Nusantara Power (PLN NP)</strong>：原 PJB，装机超 18 GW，外资新能源合资核心先锋（如 Cirata 漂浮光伏持股 51%）。</li>
+          <li><strong>PLN EPI &amp; Icon Plus</strong>：分别专司煤/气/生物质一次能源统购，以及屋顶光伏、充电桩与智慧能源增值服务。</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <strong style="font-size:15.5px;color:#a78bfa;">本土四大财团 + 地热双雄</strong>
+          <span class="tag tag-purple">本土资源寡头</span>
+        </div>
+        <ul class="insight-list">
+          <li><strong>四大煤电转型财团</strong>：阿达罗（AlamTri，推北加 1,375 MW 门塔朗水电）、金光（DSSA）、印迪卡（控股 Xurya 分布式光伏）、巴里托/Medco Power。</li>
+          <li><strong>Barito Renewables (BREN)</strong>：旗下 Star Energy Geothermal 为印尼第一大私营地热商（~900 MW），并跨界布局风电。</li>
+          <li><strong>Pertamina Geothermal (PGEO)</strong>：国有油气地热平台，自营+联合运营覆盖全国约 80% 核心地热产区。</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <strong style="font-size:15.5px;color:#10b981;">中资“股权 + EPC”双轨全景</strong>
+          <span class="tag tag-low">核心建设主力</span>
+        </div>
+        <ul class="insight-list">
+          <li><strong>公用 IPP 存量标杆</strong>：国家能源（爪哇 7 号）、华电（巴厘岛、南苏 8 号）、电建（明古鲁）、大唐（米拉务、南苏 1 号）步入 25 年稳定现金流期。</li>
+          <li><strong>全谱系 EPC 护城河</strong>：承建阿联酋 Masdar 的 Cirata 漂浮光伏（电建华东院）及世行 Upper Cisokan 抽蓄核心标段。</li>
+          <li><strong>离网园区自备电生态</strong>：青山、德龙、华友、宁德时代等配套超 10 GW 工业自备电，正加速转向“光储+余热”绿电升级。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 5: 投资潜力与案例 ==================== -->
+  <section class="panel" id="panel-investment">
+    <div class="card" style="margin-bottom:20px;">
+      <div class="card-header">
+        <div>
+          <div class="card-title"><span class="dot" style="background:#10b981"></span>七大细分领域投资潜力与中资优先级矩阵</div>
+          <div class="card-sub">格局清晰：光伏盘子最大、地热单瓦最贵、风电体量最小、氢能最早处于概念验证</div>
+        </div>
+        <div class="pill-group" id="sectorFilter">
+          <button class="pill active" data-sf="all">全部 7 大赛道</button>
+          <button class="pill" data-sf="top">首选主攻赛道</button>
+          <button class="pill" data-sf="caution">审慎 / 储备赛道</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>细分赛道</th>
+              <th>RUPTL 十年增量</th>
+              <th>单位造价 (USD/kW)</th>
+              <th>核心机会与瓶颈</th>
+              <th>中资 IPP 建议</th>
+              <th>中资 EPC/设备</th>
+            </tr>
+          </thead>
+          <tbody id="sectorBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="grid-3" style="margin-bottom:20px;">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong style="font-size:15.5px;color:#38bdf8;">案例 1：爪哇 7 号煤电 (Jawa-7)</strong>
+          <span class="tag tag-blue">2,100 MW BOOT</span>
+        </div>
+        <div style="font-size:12px;color:#94a3b8;margin-bottom:10px;">总投 ~18.8 亿$ · 国开行 13.2 亿$ 贷款 · 约 4.2 美分/kWh</div>
+        <ul class="insight-list">
+          <li><strong>股权结构</strong>：神华国华 <strong>70%</strong> + PLN 旗下 PJB <strong>30%</strong>，买方入股强力平滑并网调度与煤源摩擦。</li>
+          <li><strong>执行亮点</strong>：2×1,050 MW 超超临界提前投产，凭极低热耗率在爪哇过剩电网中稳居优先调度顺位。</li>
+          <li style="border-left-color:#10b981;"><strong>启示</strong>：引入 PLN 次级控股参股是大型项目降低审批与调度风险的最有效“护身符”。</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong style="font-size:15.5px;color:#f59e0b;">案例 2：明古鲁煤电 (Bengkulu)</strong>
+          <span class="tag tag-med">200 MW 外岛 BOOT</span>
+        </div>
+        <div style="font-size:12px;color:#94a3b8;margin-bottom:10px;">总投 ~3.6 亿$ · 中资银团 ~75% 融资 · 投建营一体化</div>
+        <ul class="insight-list">
+          <li><strong>股权结构</strong>：中国电建海投 <strong>70%</strong> + 本土 Intraco Penta <strong>30%</strong>，典型“投资拉动内部 EPC”模式。</li>
+          <li><strong>实操考验</strong>：直面苏门答腊西岸高地震/盐雾气候挑战，以及环保 NGO（WALHI）与渔民社区的持续诉讼抗议。</li>
+          <li style="border-left-color:#f59e0b;"><strong>启示</strong>：外岛项目须前置核验本土伙伴的社区摆平能力，并将 ESG 与巨灾保险足额计入模型。</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong style="font-size:15.5px;color:#10b981;">案例 3：Cirata 漂浮光伏</strong>
+          <span class="tag tag-low">145 MWac 绿电范本</span>
+        </div>
+        <div style="font-size:12px;color:#94a3b8;margin-bottom:10px;">总投 ~1.45 亿$ · SMBC/法兴/渣打银团 · 5.8 美分/kWh</div>
+        <ul class="insight-list">
+          <li><strong>结构创新</strong>：PLN NP <strong>51%</strong> + 阿联酋 Masdar <strong>49%</strong>；租用 250 公顷水库水面彻底规避爪哇征地泥潭，复用老水电升压站。</li>
+          <li><strong>中资角色</strong>：<strong>中国电建华东院</strong>斩获 EPC 总包，以极致性价比分享中东低成本资本与 PLN 控股权红利。</li>
+          <li style="border-left-color:#10b981;"><strong>启示</strong>：PUPR 已将水库光伏覆盖上限放宽至 20%，中资可大力复制“国际资本+PLN+中资EPC”生态分工。</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><span class="dot" style="background:#a78bfa"></span>存量机组改造升级现实性评估：公用退煤受阻，工业园绿电替代更具变现力</div>
+      </div>
+      <div class="grid-3" style="margin-bottom:0;">
+        <div class="detail-box">
+          <strong style="color:#fca5a5;">煤电提前退役（ADB ETM / JETP）</strong><br/>
+          <span style="color:#cbd5e1;">旗舰试点 Cirebon-1（660 MW）原定提前 7 年退役，但因股权补偿、银团重组与“国有资产损失”审计追责受阻，短期难成规模退出市场。</span>
+        </div>
+        <div class="detail-box">
+          <strong style="color:#fcd34d;">存量生物质掺烧（Co-firing）</strong><br/>
+          <span style="color:#cbd5e1;">PLN 在 52 座煤电厂推 5%–10% 生物质掺烧，由 PLN EPI 主导，IPPs 盈利空间有限，仅释放小规模锅炉燃烧器技改订单。</span>
+        </div>
+        <div class="detail-box">
+          <strong style="color:#6ee7b7;">工业园自备电绿电升级（近期首选）</strong><br/>
+          <span style="color:#cbd5e1;">欧盟电池护照与碳关税倒逼莫罗瓦利/纬达贝等园区在自备煤电中掺配光储与余热发电，决策短、业主信用强，变现最快。</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 6: 风险与应对路径 ==================== -->
+  <section class="panel" id="panel-risk">
+    <div class="card" style="margin-bottom:20px;">
+      <div class="card-header">
+        <div>
+          <div class="card-title"><span class="dot" style="background:#ef4444"></span>五类投资风险传导路径与分级缓释矩阵</div>
+          <div class="card-sub">按风险等级筛选，穿透识别从宏观政策/汇率到项目 IRR 与履约保函的完整传导链条</div>
+        </div>
+        <div class="pill-group" id="riskFilter">
+          <button class="pill active" data-rf="all">全部五类风险</button>
+          <button class="pill" data-rf="high">高风险（核心红线）</button>
+          <button class="pill" data-rf="med-high">中高风险</button>
+          <button class="pill" data-rf="med">中风险</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>风险类别</th>
+              <th>风险等级</th>
+              <th>核心触发因子</th>
+              <th>财务与履约传导路径</th>
+              <th>中资实操缓释抓手</th>
+            </tr>
+          </thead>
+          <tbody id="riskBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><span class="dot" style="background:#22d3ee"></span>分区域“因岛施策”错位布局建议</div>
+        </div>
+        <ul class="insight-list">
+          <li><strong>爪哇—巴厘（成熟过剩主网）</strong>：避开新建常规电源，精准主攻<strong>水库漂浮光伏、抽水蓄能调峰、工商业零上网屋顶光伏</strong>与大雅加达数据中心高可靠微网。</li>
+          <li><strong>廖内群岛（巴淡/民丹）与苏门答腊</strong>：战略押注<strong>对新加坡 3.4 GW 跨海绿电出口大基地（光储+海缆）</strong>、巴淡数字公园绿电，及苏门答腊中大水电与 500 kV 送出工程。</li>
+          <li><strong>加里曼丹与苏拉威西/马鲁古</strong>：围绕北加绿色工业园（KIPI）大水电、新首都（IKN）零碳微网，以及中资镍冶炼园区<strong>自备电绿电替代改造</strong>深耕。</li>
+          <li><strong>东部离岛（努沙登加拉/巴布亚等）</strong>：利用高区域系数（F=1.3–1.5）电价弹性，以模块化<strong>光储微网替代高价柴油发电（Dedieselization）</strong>打包开发。</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><span class="dot" style="background:#10b981"></span>IPP 与 EPC 分阶段进入路径与风控底线</div>
+        </div>
+        <ul class="insight-list">
+          <li style="border-left-color:#38bdf8;"><strong>近期（2026–2027）轻资产破冰与生态借船</strong>：EPC 端迅速完成 PLN DPT 名录更新，主攻 WB/ADB/AIIB 融资的抽蓄与跨岛电网标段；IPP 端以“小股（15%–30%）换 EPC”联合中东/新加坡资本或 PLN 子公司，并在工业园率先落地 Corporate PPA 控股项目。</li>
+          <li style="border-left-color:#10b981;"><strong>中期（2028–2030）卡位 RUPTL 后半程放量</strong>：针对 2030–2034 年占新能源增量 70% 的爆发窗口，提前于 2027–2028 年锁定水库漂浮光伏、大水电与储能调峰储备；视 Power Wheeling 破冰择机切入绿电直供售电。</li>
+          <li style="border-left-color:#ef4444;"><strong>全周期三大合同风控底线</strong>：① 死守美元计价汇率传导条款；② 明确政府审批与电网延期免责（Deemed Dispatch / Relief Event）；③ 锁定国际仲裁地（SIAC）+ 中信保政治/违约险兜底。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 7: 数据台账与附录 ==================== -->
+  <section class="panel" id="panel-appendix">
+    <div class="card" style="margin-bottom:20px;">
+      <div class="card-header">
+        <div>
+          <div class="card-title"><span class="dot"></span>附录 A：15 项核心指标可追溯数据台账</div>
+          <div class="card-sub">严格区分公用并网口径与全社会（含离网自备电）口径；参考基准汇率 1 USD ≈ 15,800–16,200 IDR</div>
+        </div>
+        <div class="pill-group" id="ledgerFilter">
+          <button class="pill active" data-lf="all">全部 15 项</button>
+          <button class="pill" data-lf="supply">宏观供需与跨境</button>
+          <button class="pill" data-lf="policy">规划与电价</button>
+          <button class="pill" data-lf="fin">买方财务与项目</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>编号</th>
+              <th>维度</th>
+              <th>核心指标</th>
+              <th>核验数值 / 区间</th>
+              <th>基准期</th>
+              <th>口径说明与权威来源</th>
+            </tr>
+          </thead>
+          <tbody id="ledgerBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:20px;">
+      <div class="card-header">
+        <div class="card-title"><span class="dot" style="background:#a78bfa"></span>附录 B：核心法规、官方规划与权威参考文献（精选）</div>
+      </div>
+      <ul class="ref-list">
+        <li><strong>[1] UU No. 30/2009 &amp; UU No. 6/2023</strong>：印尼《电力法》及《创造就业法》修订条款（确立单一买方与国家控制原则）。</li>
+        <li><strong>[2] MEMR Decree 188.K/TL.03/MEM.L/2025</strong>：《2025–2034 年电力供应商业计划（RUPTL 2025–2034）》，2025 年 5 月。</li>
+        <li><strong>[3] Perpres No. 112/2022</strong>：《加速发展可再生能源供电总统条例》（可再生最高限价与煤电退煤框架）。</li>
+        <li><strong>[4] Permen ESDM 11/2024 &amp; Permenperin 34/2024</strong>：《电力基建国产化率（TKDN）松绑新规》，2024 年 7 月。</li>
+        <li><strong>[5] Permen ESDM 7/2024 &amp; 2/2024</strong>：非补贴电价季度联动框架、屋顶光伏配额制与取消净计量条例。</li>
+        <li><strong>[6] Bank Indonesia PBI 17/3/2015</strong>：印尼境内交易强制使用印尼盾（IDR）结算规定。</li>
+        <li><strong>[7] PT PLN (Persero) Annual Report 2024</strong>：PLN 2024 财年合并审计财报及 Fitch Ratings 信用评级报告。</li>
+        <li><strong>[8] MEMR / KESDM HEESI 2024–2025</strong>：印尼能源与经济统计手册及 2025 人均用电官方业绩公报。</li>
+        <li><strong>[9] EMA Singapore (2024–2025)</strong>：新加坡低碳电力进口（印尼 3.4 GW）有条件批准与有条件许可证公告。</li>
+        <li><strong>[10] JETP CIPP / ADB ETM / Ember &amp; CREA</strong>：公正能源转型投资计划、Cirebon-1 退煤试点与自备煤电专题追踪。</li>
+      </ul>
+    </div>
+
+    <div class="caveat">
+      <strong>附录 C · 免责声明与口径提示：</strong>本看板基于截至 2026 年公开可获取的印尼法律法规、部委公报、PLN 审计财报及多边机构报告编制，旨在为中资电力投资商（IPP）与工程总包商（EPC）提供国别行业全景研判参考，不构成任何投资要约、融资承诺或正式法律意见。具体项目决策须以独立可行性研究（FS）、当地持牌律所法律尽职调查（LDD）及融资关闭日（FC）现行政策与汇率为准。
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div>数据来源：MEMR / KESDM (2024–2025)、PT PLN 2024 审计财报、RUPTL 2025–2034、EMA Singapore、Fitch、ADB、IEA、Ember &amp; CREA</div>
+  <div>离线单文件交互式产业全景看板 · 与 Word / Markdown 研报数据口径 100% 一致</div>
+</footer>
+
+<script>
+  // ==================== Tab Switching ====================
+  const tabBtns = document.querySelectorAll('.tab-btn');
+  const panels = document.querySelectorAll('.panel');
+  tabBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      tabBtns.forEach(b => b.classList.remove('active'));
+      panels.forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
+
+  // ==================== Interactive Single-Buyer Value Chain ====================
+  const chainData = [
+    {
+      col: '上游 · 发电侧（多元开放）',
+      nodes: [
+        {
+          id: 'pln-gen',
+          title: 'PLN 发电次级控股 (IP / NP)',
+          sub: '公用并网装机 ~55%–60%',
+          detail: '<strong>PLN Indonesia Power (>21 GW) 与 PLN Nusantara Power (>18 GW)</strong>：负责存量主力火电/水电运营，也是外资参与大型新能源合资的核心本地国有伙伴（如 Cirata 漂浮光伏中 PLN NP 持股 51%）。'
+        },
+        {
+          id: 'ipp',
+          title: '私营与外资独立发电商 (IPP)',
+          sub: '并网占 ~40%–45% · 十年增量占 73%',
+          detail: '<strong>核心增量主力</strong>：与 PLN 签署 20–30 年长期 PPA（煤电为四组分 BOOT，新能源为 Perpres 112 限价 BOO）。RUPTL 2025–2034 赋予 IPP 高达 73% 的承建份额，是中资电力投资核心主战场。'
+        },
+        {
+          id: 'captive',
+          title: '工业园区离网自备电 (Captive)',
+          sub: '21–26 GW · 年发电 130–160 TWh',
+          detail: '<strong>供给结构最大暗线</strong>：集中于莫罗瓦利（IMIP）、纬达贝（IWIP）等镍/铝冶炼园区，豁免于公用煤电禁令，煤电超 80%。受欧美电池碳溯源倒逼，正催生“园区自备电+光储绿电替代”高变现赛道。'
+        }
+      ]
+    },
+    {
+      col: '中游 · 单一买方与电网垄断',
+      nodes: [
+        {
+          id: 'pln-sb',
+          title: 'PT PLN (Persero) 统购统销',
+          sub: '输电 + 调度 + 配售电垂直一体化',
+          detail: '<strong>唯一法定公用买方</strong>：依据宪法第 33 条与 UU 30/2009，垄断全国输配电网与调度，不存在现货市场。2024 年售电量 306.22 TWh、总营收 545.4 万亿 IDR，但净利率仅 3.26%。'
+        },
+        {
+          id: 'grid-gap',
+          title: '群岛电网割裂与跨岛联网',
+          sub: '爪哇过剩 (35–50%) vs 外岛缺网',
+          detail: '<strong>“资源在岛外、负荷在爪哇”</strong>：600+ 独立电网拼图；爪哇—巴厘因 Take-or-Pay 煤电过剩制约新能源消纳，未来十年规划新建 ~48,000 km 输电线路与苏门答腊—爪哇 500 kV 跨海直流（HVDC）。'
+        },
+        {
+          id: 'wheeling',
+          title: 'RUU EBET 与过网费博弈',
+          sub: 'Power Wheeling 立法久拖未决',
+          detail: '<strong>制度核心卡点</strong>：跨国企业呼吁放开过网费实现绿电直供，但 PLN 担忧工业大客户流失加剧财政黑洞而强烈抵制。短期内 RE100 企业仍依赖 REC、绿色电价或工业园零上网屋顶光伏。'
+        }
+      ]
+    },
+    {
+      col: '下游 · 终端用户与双层财政层',
+      nodes: [
+        {
+          id: 'users',
+          title: '37 档管制终端用户',
+          sub: '居民 ~42% · 工业 ~31% · 商业 ~19%',
+          detail: '<strong>电价高度政治化</strong>：24 档补贴用户（450 VA 仅 2.6 美分/kWh）+ 13 档名义季度联动非补贴用户（实际长期冻结）。终端售电仅贡献 PLN 总营收约 64.8%（353.17 万亿 IDR）。'
+        },
+        {
+          id: 'mof',
+          title: '财政部 (MoF) 双层财政回收',
+          sub: '补贴 + 补偿占 PLN 总营收 ~33%–35%',
+          detail: '<strong>买方信用底层支柱</strong>：第一层“电力补贴”补足 24 档低收入用户，第二层“电价补偿”补足 13 档冻价缺口。合计约 177–180 万亿 IDR/年，财政拨付节奏直接决定 PLN 营运资金与 IPP 回款周期。'
+        },
+        {
+          id: 'crossborder',
+          title: '跨境电力通道（对马 / 对新）',
+          sub: '西加单向进口 + 对新 3.4 GW 出口',
+          detail: '<strong>中期战略破冰方向</strong>：西加里曼丹 275 kV 线自砂拉越进口水电替代燃油；廖内群岛对新加坡 3.4 GW 光储跨海出口已获 EMA 批准，但印尼方绑定了本土光伏/储能建厂条件。'
+        }
+      ]
+    }
+  ];
+
+  const chainGrid = document.getElementById('chainGrid');
+  chainData.forEach(col => {
+    const colEl = document.createElement('div');
+    colEl.className = 'chain-col';
+    colEl.innerHTML = `<div class="chain-col-title">${col.col}</div>` +
+      col.nodes.map(n => `
+        <div class="chain-node" data-id="${n.id}">
+          <h4>${n.title}</h4>
+          <p>${n.sub}</p>
+        </div>
+      `).join('');
+    chainGrid.appendChild(colEl);
+  });
+
+  const allNodes = chainData.flatMap(c => c.nodes);
+  document.querySelectorAll('.chain-node').forEach(el => {
+    el.addEventListener('click', () => {
+      document.querySelectorAll('.chain-node').forEach(x => x.classList.remove('selected'));
+      el.classList.add('selected');
+      const node = allNodes.find(n => n.id === el.dataset.id);
+      document.getElementById('chainDetail').innerHTML = node.detail;
+    });
+  });
+  document.querySelector('.chain-node[data-id="ipp"]').click();
+
+  // ==================== Bar List Helper ====================
+  function renderBarList(containerId, items, defaultColor) {
+    const el = document.getElementById(containerId);
+    const maxVal = Math.max(...items.map(i => i.val));
+    el.innerHTML = items.map(item => {
+      const pct = Math.max(3, (item.val / maxVal) * 100);
+      const color = item.color || defaultColor || '#38bdf8';
+      return `
+        <div class="bar-item">
+          <div class="bar-row-top">
+            <span class="name">${item.name}</span>
+            <span class="val" style="color:${color}">${item.label}</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill" style="width:${pct.toFixed(1)}%;background:${color};"></div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // ==================== Tab 1: Supply / ASEAN Switcher ====================
+  const supplyDatasets = {
+    asean: {
+      note: '数据来源：MEMR / KESDM、World Bank、Ember（2024–2025）。印尼电气化率已达 99.9%，但人均用电仍仅为马来西亚 1/3.5、越南与泰国约 1/2，工业化与消费升级弹性显著。',
+      items: [
+        { name: '新加坡（高密商业 + 数据中心集群）', val: 10000, label: '~10,000+ kWh（6.3x）', color: '#94a3b8' },
+        { name: '马来西亚（电子制造 + 柔佛算力）', val: 5550, label: '~5,500–5,600 kWh（3.5x）', color: '#64748b' },
+        { name: '泰国（汽车制造 + 服务业）', val: 3150, label: '~3,100–3,200 kWh（2.0x）', color: '#38bdf8' },
+        { name: '越南（出口导向型制造爆发）', val: 3050, label: '~3,000–3,100 kWh（1.9x）', color: '#22d3ee' },
+        { name: '印度尼西亚（2025 MEMR 官方口径）', val: 1584, label: '1,584 kWh（1.0x 基准）', color: '#f59e0b' }
+      ]
+    },
+    cap: {
+      note: '总装机约 100.6–107 GW（含工业自备电）。可再生合计 ~14.3 GW（占比 14.2%），内部呈“水热为主、生物质补充、光伏增速最快、风电体量最小”。',
+      items: [
+        { name: '燃煤（含工业自备煤电）', val: 56.5, label: '~55–58 GW（~55%）', color: '#64748b' },
+        { name: '天然气 / 联合循环', val: 24.0, label: '~23–25 GW（~23%）', color: '#38bdf8' },
+        { name: '水电（可再生第一大电源）', val: 6.9, label: '~6.8–7.0 GW（~6.8%）', color: '#10b981' },
+        { name: '燃油 / 柴油（东部离岛）', val: 5.2, label: '~5.0–5.5 GW（~5.0%）', color: '#94a3b8' },
+        { name: '生物质 / 沼气', val: 3.3, label: '~3.2–3.4 GW（~3.2%）', color: '#22d3ee' },
+        { name: '地热（全球第二大装机国）', val: 2.5, label: '~2.4–2.6 GW（~2.5%）', color: '#a78bfa' },
+        { name: '光伏（增速最快赛道）', val: 0.8, label: '~0.6–0.9 GW（<1.0%）', color: '#f59e0b' },
+        { name: '风电（赤道低风速限制，体量最小）', val: 0.18, label: '~0.15–0.20 GW（<0.2%）', color: '#ef4444' }
+      ]
+    },
+    gen: {
+      note: '2024–2025 全国总发电量约 370–405 TWh（PLN 公用售电 306.22 TWh）。化石能源占比仍高达 82%–85%，风光发电合计占比不足 0.5%。',
+      items: [
+        { name: '燃煤发电（绝对主力基荷）', val: 64.5, label: '~62%–67%', color: '#64748b' },
+        { name: '天然气发电（腰荷与调峰）', val: 18.0, label: '~16%–20%', color: '#38bdf8' },
+        { name: '水电（清洁能源主力）', val: 7.2, label: '~7.0%–7.4%', color: '#10b981' },
+        { name: '生物质 / 沼气', val: 4.8, label: '~4.0%–5.5%', color: '#22d3ee' },
+        { name: '地热（高利用小时数基荷）', val: 4.2, label: '~4.0%–4.5%', color: '#a78bfa' },
+        { name: '燃油 / 柴油', val: 2.0, label: '~2.0%', color: '#94a3b8' },
+        { name: '光伏 + 风电合计', val: 0.45, label: '<0.5%（转型空间极大）', color: '#f59e0b' }
+      ]
+    }
+  };
+
+  function setSupply(key) {
+    const d = supplyDatasets[key];
+    renderBarList('supplyChart', d.items);
+    document.getElementById('supplyNote').textContent = d.note;
+  }
+  document.querySelectorAll('#supplyFilter .pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#supplyFilter .pill').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      setSupply(btn.dataset.supply);
+    });
+  });
+  setSupply('asean');
+
+  // ==================== Tab 2: RUPTL Donut Chart ====================
+  const ruptlSlices = [
+    { name: '光伏（Solar PV）', val: 17.2, pct: 24.7, color: '#f59e0b' },
+    { name: '水电（Hydro）', val: 11.7, pct: 16.8, color: '#10b981' },
+    { name: '储能（6.0 抽蓄 + 4.3 BESS）', val: 10.3, pct: 14.8, color: '#38bdf8' },
+    { name: '气电（Gas）', val: 10.3, pct: 14.8, color: '#64748b' },
+    { name: '风电（Wind）', val: 7.2, pct: 10.4, color: '#22d3ee' },
+    { name: '煤电（既有延续）', val: 6.3, pct: 9.1, color: '#475569' },
+    { name: '地热 + 生物质 + 核电', val: 6.5, pct: 9.4, color: '#a78bfa' }
+  ];
+
+  function renderDonut(svgId, legendId, slices, centerTop, centerSub) {
+    const svg = document.getElementById(svgId);
+    const legend = document.getElementById(legendId);
+    const cx = 110, cy = 110, r = 80, sw = 28;
+    const circ = 2 * Math.PI * r;
+    let offset = 0;
+
+    let paths = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#1b2842" stroke-width="${sw}" />`;
+    slices.forEach((s, idx) => {
+      const dash = (s.pct / 100) * circ;
+      paths += `<circle class="donut-seg" data-idx="${idx}" cx="${cx}" cy="${cy}" r="${r}" fill="none"
+        stroke="${s.color}" stroke-width="${sw}"
+        stroke-dasharray="${dash} ${circ - dash}"
+        stroke-dashoffset="${-offset}"
+        transform="rotate(-90 ${cx} ${cy})"
+        style="transition: stroke-width 0.2s; cursor:pointer;" />`;
+      offset += dash;
+    });
+    paths += `
+      <text id="donutVal" x="${cx}" y="${cy - 4}" text-anchor="middle" fill="#edf2f7" font-size="22" font-weight="800">${centerTop}</text>
+      <text id="donutLbl" x="${cx}" y="${cy + 18}" text-anchor="middle" fill="#94a3b8" font-size="11.5">${centerSub}</text>
+    `;
+    svg.innerHTML = paths;
+
+    legend.innerHTML = slices.map((s, idx) => `
+      <div class="legend-item" data-idx="${idx}">
+        <div class="legend-left">
+          <span class="legend-swatch" style="background:${s.color}"></span>
+          <span>${s.name}</span>
+        </div>
+        <strong style="color:${s.color}">${s.val} GW (${s.pct}%)</strong>
+      </div>
+    `).join('');
+
+    function highlight(idx) {
+      const s = slices[idx];
+      document.getElementById('donutVal').textContent = s.val + ' GW';
+      document.getElementById('donutLbl').textContent = s.pct + '% · ' + s.name.split('（')[0];
+    }
+    function reset() {
+      document.getElementById('donutVal').textContent = centerTop;
+      document.getElementById('donutLbl').textContent = centerSub;
+    }
+    svg.querySelectorAll('.donut-seg').forEach(el => {
+      el.addEventListener('mouseenter', () => highlight(el.dataset.idx));
+      el.addEventListener('mouseleave', reset);
+    });
+    legend.querySelectorAll('.legend-item').forEach(el => {
+      el.addEventListener('mouseenter', () => highlight(el.dataset.idx));
+      el.addEventListener('mouseleave', reset);
+    });
+  }
+  renderDonut('ruptlDonut', 'ruptlLegend', ruptlSlices, '69.5 GW', '2025–2034 新增');
+
+  // ==================== Tab 2: RUPTL Comparison Bars ====================
+  const ruptlCompData = {
+    macro: [
+      { name: '总新增装机：2025–2034（对比旧版 40.6 GW，+71.2%）', val: 69.5, label: '69.5 GW vs 40.6 GW', color: '#38bdf8' },
+      { name: '可再生能源新增：2025–2034（对比旧版 20.9 GW，翻倍）', val: 42.6, label: '42.6 GW vs 20.9 GW', color: '#10b981' },
+      { name: '储能系统新增：6.0 GW 抽蓄 + 4.3 GW BESS（旧版极少）', val: 10.3, label: '10.3 GW（全新核心增量）', color: '#22d3ee' },
+      { name: '化石能源新增：10.3 GW 气电 + 6.3 GW 煤电（较旧版 19.7 下降）', val: 16.6, label: '16.6 GW vs 19.7 GW', color: '#64748b' }
+    ],
+    re: [
+      { name: '光伏（Solar PV）：由 4.7 GW 跃升 3.6 倍至绝对第一', val: 17.2, label: '17.1–17.2 GW（旧版 4.7）', color: '#f59e0b' },
+      { name: '水电（Hydro）：稳步扩容，重心向加里曼丹/苏门答腊转移', val: 11.7, label: '11.2–11.7 GW（旧版 10.4）', color: '#10b981' },
+      { name: '风电（Wind）：规划大幅拉升 12 倍，但低风速落地存挑战', val: 7.2, label: '7.2 GW（旧版 0.6）', color: '#22d3ee' },
+      { name: '地热（Geothermal）：基荷定位稳固，勘探周期长', val: 5.2, label: '5.2 GW（旧版 3.4）', color: '#a78bfa' },
+      { name: '生物质 + 小堆核电（首次纳入 0.5 GW SMR 框架）', val: 1.4, label: '0.9 GW 生物质 + 0.5 GW 核电', color: '#38bdf8' }
+    ]
+  };
+  function setRuptlComp(key) { renderBarList('ruptlCompareChart', ruptlCompData[key]); }
+  document.querySelectorAll('#ruptlFilter .pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#ruptlFilter .pill').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      setRuptlComp(btn.dataset.ruptl);
+    });
+  });
+  setRuptlComp('macro');
+
+  // ==================== Tab 3: Perpres 112 Ceiling Price ====================
+  const tariffData = {
+    y1: [
+      { name: '陆上风电（PLTB, >20 MW）', val: 9.54, label: '9.54 美分/kWh', color: '#22d3ee' },
+      { name: '生物质（PLTBm, >10 MW）', val: 9.29, label: '9.29 美分/kWh', color: '#a78bfa' },
+      { name: '地热（PLTP, 50–100+ MW）', val: 8.21, label: '7.63–8.21 美分/kWh', color: '#ef4444' },
+      { name: '水电（PLTA, 20–50+ MW）', val: 7.82, label: '6.76–7.82 美分/kWh', color: '#10b981' },
+      { name: '地面光伏（PLTS, >20 MW）', val: 6.95, label: '6.95 美分/kWh', color: '#f59e0b' }
+    ],
+    y11: [
+      { name: '生物质（PLTBm, 第 11 年起）', val: 7.43, label: '7.43 美分/kWh', color: '#a78bfa' },
+      { name: '地热（PLTP, 第 11 年起）', val: 6.98, label: '6.49–6.98 美分/kWh', color: '#ef4444' },
+      { name: '陆上风电（PLTB, 第 11 年起）', val: 5.73, label: '5.73 美分/kWh', color: '#22d3ee' },
+      { name: '水电（PLTA, 第 11 年起）', val: 4.90, label: '4.24–4.90 美分/kWh', color: '#10b981' },
+      { name: '地面光伏（PLTS, 第 11 年起）', val: 4.17, label: '4.17 美分/kWh', color: '#f59e0b' }
+    ]
+  };
+  function setTariff(key) { renderBarList('tariffChart', tariffData[key]); }
+  document.querySelectorAll('#tariffFilter .pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#tariffFilter .pill').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      setTariff(btn.dataset.t);
+    });
+  });
+  setTariff('y1');
+
+  // ==================== Tab 4: Competition Table ====================
+  const compRows = [
+    { group: 'china', tag: 'tag-low', label: '中国阵营', players: '国家能源、华电、大唐、国电投、电建、能建、三峡；国开行/进出口行/中信保', domain: '存量大型煤电 IPP（爪哇 7/巴厘/南苏 8/明古鲁）、全谱系 EPC（Cirata/上西索堪）、工业园 10+ GW 自备电', edge: '全球最强全产业链成本控制、快速交付能力（缩工期 6–12 月）与光储/特高压设备绝对优势' },
+    { group: 'foreign', tag: 'tag-blue', label: '日本阵营', players: '丸红、三井物产、住友商事、JERA、关西电力；JBIC / NEXI', domain: '超超临界煤电（爪哇 1/3/4、井里汶）、大型 LNG 气电（Jawa-1）、地热（Sarulla / Muara Laboh）', edge: '极低成本日元政策性融资（JBIC）+ 长期深耕的本土财团信任 + 气电与地热技术壁垒' },
+    { group: 'foreign', tag: 'tag-blue', label: '韩国阵营', players: 'KEPCO、KOMIPO、现代工程、斗山；KEXIM / K-SURE', domain: '大型煤电（爪哇 9/10 号、井里汶-2）、水电（Semangka）、抽蓄与核电 SMR 推介', edge: '财团抱团出海（投资 + 主机设备 + EPC + KEXIM 出口信贷闭环）' },
+    { group: 'foreign', tag: 'tag-purple', label: '中东与欧美', players: '阿联酋 Masdar、沙特 ACWA、法国 TotalEnergies/EDF、新加坡 Sembcorp/Keppel', domain: '大型漂浮光伏（Cirata）、廖内—新加坡 3.4 GW 绿电出口、绿氢/绿氨早期布局', edge: '主权基金长周期低成本资本 + 国际 ESG 商业银团融资便利 + 极致 LCOE 竞价能力' },
+    { group: 'local', tag: 'tag-med', label: '印尼国有体系', players: 'PT PLN (Persero)（PLN IP / PLN NP / EPI）、Pertamina Geothermal (PGEO)', domain: '垄断全国输配电与 55%–60% 并网发电；PGEO 覆盖全国 ~80% 地热核心产区', edge: '法定专营地位、主权财政背书与既有水库/站址资源垄断权' },
+    { group: 'local', tag: 'tag-med', label: '本土能源财团', players: '阿达罗（AlamTri）、金光（DSSA）、印迪卡（Indika）、巴里托（BREN / Star Energy）、Medco Power', domain: '四大煤电 IPP 基本盘加速转战水电/光伏/数据中心绿电；Star Energy 领跑私营地热（~900 MW）', edge: '深厚政商关系、本土土地与矿产协同、资本市场融资与 PLN 拿单优势' }
+  ];
+  function renderComp(filter) {
+    const list = filter === 'all' ? compRows : compRows.filter(r => r.group === filter);
+    document.getElementById('compTableBody').innerHTML = list.map(r => `
+      <tr>
+        <td><span class="tag ${r.tag}">${r.label}</span></td>
+        <td><strong>${r.players}</strong></td>
+        <td>${r.domain}</td>
+        <td>${r.edge}</td>
+      </tr>
+    `).join('');
+  }
+  document.querySelectorAll('#compFilter .pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#compFilter .pill').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderComp(btn.dataset.cf);
+    });
+  });
+  renderComp('all');
+
+  // ==================== Tab 5: Investment Sector Matrix ====================
+  const sectorRows = [
+    { tier: 'top', name: '光伏（漂浮 / 地面 / 光储）', add: '17.1–17.2 GW', capex: '750–1,100', desc: '盘子最大；水库漂浮覆盖放宽至 20% 规避征地；TKDN 松绑重启招标；对新出口 3.4 GW 催化大基地', ipp: '<span class="tag tag-low">★★★★★ 首选</span>', epc: '<span class="tag tag-low">★★★★★ 绝对优势</span>' },
+    { tier: 'top', name: '抽水蓄能与储能（BESS）', add: '10.3 GW（6.0 抽蓄 + 4.3 BESS）', capex: '抽蓄 ~1,000–1,400', desc: '爪哇消纳光伏刚需；Upper Cisokan（1,040 MW）起跑，多边银行主权融资保障回款', ipp: '<span class="tag tag-blue">★★★☆☆ 联合体</span>', epc: '<span class="tag tag-low">★★★★★ 核心增量</span>' },
+    { tier: 'top', name: '水电（常规大/小水电）', add: '11.2–11.7 GW', capex: '1,800–2,800', desc: '重心向北加（KIPI 绿电配套）与苏门答腊转移；周期长（5–8 年），需严控林区许可与征地', ipp: '<span class="tag tag-low">★★★★☆ 精选</span>', epc: '<span class="tag tag-low">★★★★★ 传统强项</span>' },
+    { tier: 'top', name: '跨岛输变电与绿色超级电网', add: '~48,000 km 线路', capex: '视电压/海缆定', desc: '破解“岛外富电、爪哇缺电”，含苏门答腊—爪哇 500 kV HVDC 跨海工程，特高压/海缆红利', ipp: '<span class="tag tag-med">★★☆☆☆ PPP探索</span>', epc: '<span class="tag tag-low">★★★★★ 高确定性</span>' },
+    { tier: 'caution', name: '地热（PLTP）', add: '5.2 GW', capex: '3,500–5,000（最贵）', desc: '全球 40% 潜力、90%+ 高利用基荷；但单井勘探 500–800 万$ 且风险极高，限价偏严', ipp: '<span class="tag tag-med">★★☆☆☆ 仅棕地参股</span>', epc: '<span class="tag tag-blue">★★★☆☆ 主机/钻井</span>' },
+    { tier: 'caution', name: '陆上风电（PLTB）', add: '7.2 GW（规划偏乐观）', capex: '1,400–1,800', desc: '体量最小（存量 <0.2 GW）；赤道低风速（5–6.5 m/s）制约回报，依赖中国超低风速大叶轮机型', ipp: '<span class="tag tag-med">★★☆☆☆ 局部优选</span>', epc: '<span class="tag tag-low">★★★★☆ 低风速风机</span>' },
+    { tier: 'caution', name: '绿氢 / 绿氨（Hydrogen）', add: '尚无规模装机', capex: '极高（依赖廉价绿电）', desc: '最早阶段；PLN 仅建 20+ 小型示范站，缺乏下游长期承购协议与碳价激励，2030 后放量', ipp: '<span class="tag tag-high">★☆☆☆☆ 跟踪储备</span>', epc: '<span class="tag tag-med">★★☆☆☆ 电解槽试点</span>' }
+  ];
+  function renderSectors(filter) {
+    const list = filter === 'all' ? sectorRows : sectorRows.filter(r => r.tier === filter);
+    document.getElementById('sectorBody').innerHTML = list.map(r => `
+      <tr>
+        <td><strong>${r.name}</strong></td>
+        <td><strong>${r.add}</strong></td>
+        <td>${r.capex}</td>
+        <td>${r.desc}</td>
+        <td>${r.ipp}</td>
+        <td>${r.epc}</td>
+      </tr>
+    `).join('');
+  }
+  document.querySelectorAll('#sectorFilter .pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#sectorFilter .pill').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderSectors(btn.dataset.sf);
+    });
+  });
+  renderSectors('all');
+
+  // ==================== Tab 6: Risk Matrix ====================
+  const riskRows = [
+    { lvl: 'high', tag: 'tag-high', label: '高风险', cat: '1. 政治风险', trigger: '终端电价补贴政治化、部门利益博弈、TKDN/出口资源民族主义', path: '政府冻价 → PLN 财政补偿应收款拉长 → PLN 压低新项目限价、推迟 PPA 签约或延付工程款', hedge: '绑定 PLN 次级控股持股；申请国家战略项目（PSN）背书；投保中信保政治险与买方违约险' },
+    { lvl: 'high', tag: 'tag-high', label: '高风险', cat: '2. 经济风险', trigger: '印尼盾剧烈贬值、美元高利率、Perpres 112 限价无通胀调价', path: 'IDR 强制结算换汇损耗 + 融资成本高企 → 挤压固定限价新能源项目股权 IRR 跌破 8% 红线', hedge: '死守美元计价汇率传导条款；采用本外币混合融资与交叉货币互换（CCS）；锁定设备成本' },
+    { lvl: 'med-high', tag: 'tag-med', label: '中高风险', cat: '3. 法律风险', trigger: 'RUU EBET 滞后、传统土地权属纠纷、AMDAL/林区许可延期、BPK 国有资产损失追责', path: '征地/环评卡壳 → 超期未达 FC/COD → 触发 PLN 没收履约保函；官员惧责导致合同变更极其僵化', hedge: '优选漂浮光伏/既有园区避征地；PPA 明确政府审批延期豁免条款；全过程书面留痕与 SIAC 仲裁' },
+    { lvl: 'med', tag: 'tag-blue', label: '中风险', cat: '4. 社会文化风险', trigger: '社区征地补偿不均、环保 NGO（WALHI）诉讼、宗教文化与本地用工配额', path: '基层阻工停产或媒体发酵 → 工期延误、国际商业银团 ESG 撤资与声誉受损', hedge: '按赤道原则前置开展环社评（ESIA）；聘用专业本土社区团队；设专项 CSR 基金与本地分包比例' },
+    { lvl: 'med', tag: 'tag-blue', label: '中风险', cat: '5. 自然风险', trigger: '环太平洋强地震/火山带、雨季洪涝泥石流、热带高盐雾湿热腐蚀', path: '自然灾害损毁输电塔、浮体锚固或大坝 → 机组可用率（AF）跌破考核线 → 容量电费扣减与维修超支', hedge: '提高抗震/抗风/防腐工程冗余；足额投保建工一切险（CAR）、机损险与营业中断险（DSU/BI）' }
+  ];
+  function renderRisks(filter) {
+    const list = filter === 'all' ? riskRows : riskRows.filter(r => r.lvl === filter);
+    document.getElementById('riskBody').innerHTML = list.map(r => `
+      <tr>
+        <td><strong>${r.cat}</strong></td>
+        <td><span class="tag ${r.tag}">${r.label}</span></td>
+        <td>${r.trigger}</td>
+        <td>${r.path}</td>
+        <td>${r.hedge}</td>
+      </tr>
+    `).join('');
+  }
+  document.querySelectorAll('#riskFilter .pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#riskFilter .pill').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderRisks(btn.dataset.rf);
+    });
+  });
+  renderRisks('all');
+
+  // ==================== Tab 7: Appendix A Ledger ====================
+  const ledgerRows = [
+    { cat: 'supply', id: 'A-01', dim: '宏观供需', name: '全国累计发电总装机', val: '100.6 GW（2024）；101–107 GW（2025）', yr: '2024–2025', src: '含 PLN、IPP 及工业自备电厂 · MEMR / PwC / Ember' },
+    { cat: 'supply', id: 'A-02', dim: '宏观供需', name: '可再生能源累计装机', val: '~14.3 GW（占比 ~14.2%）', yr: '2024 年末', src: '水电 6.8 + 生物质 3.2 + 地热 2.4–2.6 + 光伏 <1 + 风电 <0.2 · MEMR' },
+    { cat: 'supply', id: 'A-03', dim: '宏观供需', name: '离网工业自备电（Captive）', val: '~21–26 GW（年发电 130–160 TWh）', yr: '2024–2025', src: '镍/铝冶炼工业园主导，煤电超 80% · Ember / CREA' },
+    { cat: 'supply', id: 'A-04', dim: '宏观供需', name: '全国总发电量 / PLN 售电', val: '总发电 370–405 TWh / PLN 306.22 TWh', yr: '2024', src: '全口径含离网自备电；PLN 为公用电网合并口径 · PLN 年报 / EIA' },
+    { cat: 'supply', id: 'A-05', dim: '宏观供需', name: '全国电气化率', val: '~99.9%', yr: '2024–2025', src: '全国通电家庭比例 · MEMR / World Bank' },
+    { cat: 'supply', id: 'A-06', dim: '宏观供需', name: '人均年用电量', val: '1,327–1,411（2024）；1,584 kWh（2025）', yr: '2024–2025', src: '超额完成 2025 年 1,464 kWh 政府目标 · MEMR 官方发布' },
+    { cat: 'supply', id: 'A-07', dim: '跨境电力', name: '对新加坡绿电出口配额', val: '3.4 GW（>2 GW 升有条件许可）', yr: '2024–2025', src: '光储+高压海缆出口新加坡（新 2035 总目标 6 GW）· 新加坡 EMA' },
+    { cat: 'policy', id: 'A-08', dim: '十年规划', name: 'RUPTL 2025–2034 新增总装机', val: '69.5 GW（IPP 份额约 73%）', yr: '2025–2034', src: '较旧版 40.6 GW 增 +71.2% · MEMR 188.K/TL.03/MEM.L/2025' },
+    { cat: 'policy', id: 'A-09', dim: '十年规划', name: 'RUPTL 可再生 + 储能新增', val: '42.6 GW 可再生 + 10.3 GW 储能（76.1%）', yr: '2025–2034', src: '光伏 17.2 / 水电 11.7 / 风电 7.2 / 地热 5.2 / 抽蓄 6.0 / BESS 4.3 · MEMR' },
+    { cat: 'policy', id: 'A-10', dim: '十年规划', name: 'RUPTL 化石能源新增', val: '16.6 GW（气电 10.3 + 煤电 6.3）', yr: '2025–2034', src: '占比 23.9%，集中于 2025–2029 年前半期 · MEMR' },
+    { cat: 'policy', id: 'A-11', dim: '电价政策', name: '煤炭国内市场义务（DMO）限价', val: '70 USD/吨（FOB，6,322 kcal/kg）', yr: '现行有效', src: '适用公用电网电厂（最低配额 25%）· MEMR' },
+    { cat: 'policy', id: 'A-12', dim: '电价政策', name: '终端电价分档结构', val: '37 档（24 补贴 + 13 季度联动非补贴）', yr: '2024–2025', src: '联动汇率/ICP/通胀/HBA 四指标 · Permen ESDM 7/2024' },
+    { cat: 'fin', id: 'A-13', dim: '买方财务', name: 'PLN 总营收与终端售电', val: '总营收 545.40 / 售电 353.17 万亿 IDR', yr: '2024 财年', src: '补贴+补偿占总营收 ~33%–35% · PLN 2024 审计财报' },
+    { cat: 'fin', id: 'A-14', dim: '买方财务', name: 'PLN 盈利、现金流与杠杆', val: '净利 17.76 万亿（3.26%）/ DER 38.02%', yr: '2024 财年', src: '总资产 1,772.4 万亿 / 经营现金流 75.4 万亿 · PLN / Fitch' },
+    { cat: 'fin', id: 'A-15', dim: '标杆项目', name: '爪哇 7 / 明古鲁 / Cirata', val: '2,100 MW / 200 MW / 145 MWac（5.8 美分）', yr: '已投产', src: '大型煤电 BOOT / 外岛煤电 / 水库漂浮光伏 BOO · 公开档案' }
+  ];
+  function renderLedger(filter) {
+    const list = filter === 'all' ? ledgerRows : ledgerRows.filter(r => r.cat === filter);
+    document.getElementById('ledgerBody').innerHTML = list.map(r => `
+      <tr>
+        <td><span class="tag tag-blue">${r.id}</span></td>
+        <td>${r.dim}</td>
+        <td><strong>${r.name}</strong></td>
+        <td><strong>${r.val}</strong></td>
+        <td>${r.yr}</td>
+        <td>${r.src}</td>
+      </tr>
+    `).join('');
+  }
+  document.querySelectorAll('#ledgerFilter .pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#ledgerFilter .pill').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderLedger(btn.dataset.lf);
+    });
+  });
+  renderLedger('all');
+
+  // ==================== Mobile UX Enhancements ====================
+  // 1. Center active tab in horizontal scroll bar on mobile
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      if (window.innerWidth <= 768) {
+        btn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+      }
+    });
+  });
+
+  // 2. Support tap (click) interaction on Donut segments & legend for touchscreens
+  document.querySelectorAll(".donut-seg, .legend-item").forEach(el => {
+    el.addEventListener("click", () => {
+      el.dispatchEvent(new Event("mouseenter"));
+    });
+  });
+
+  // 3. Scroll detail box into view on mobile when tapping a chain node
+  document.querySelectorAll(".chain-node").forEach(el => {
+    el.addEventListener("click", () => {
+      if (window.innerWidth <= 768) {
+        const box = document.getElementById("chainDetail");
+        if (box) box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    });
+  });
+
+  // 4. Add mobile swipe hint above every table wrapper
+  document.querySelectorAll(".table-wrap").forEach(wrap => {
+    if (!wrap.previousElementSibling || !wrap.previousElementSibling.classList.contains("table-hint")) {
+      const hint = document.createElement("div");
+      hint.className = "table-hint";
+      hint.textContent = "← 左右滑动查看完整表格 →";
+      wrap.parentNode.insertBefore(hint, wrap);
+    }
+  });
+
+  // 5. Floating Back-to-Top button for mobile
+  const backBtn = document.createElement("button");
+  backBtn.className = "back-top-btn";
+  backBtn.setAttribute("aria-label", "返回顶部");
+  backBtn.textContent = "↑";
+  backBtn.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+  document.body.appendChild(backBtn);
+  window.addEventListener("scroll", () => {
+    backBtn.classList.toggle("show", window.scrollY > 360);
+  }, { passive: true });
+
+</script>
+</body>
+</html>

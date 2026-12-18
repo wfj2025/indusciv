@@ -1,0 +1,1420 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>越南电力行业全景分析看板</title>
+<style>
+  :root {
+    --bg: #0b1220;
+    --bg-card: #121c2e;
+    --bg-card-hover: #18253d;
+    --bg-soft: #1b2842;
+    --border: #243452;
+    --text: #edf2f7;
+    --text-muted: #94a3b8;
+    --text-dim: #64748b;
+    --primary: #38bdf8;
+    --primary-dark: #0284c7;
+    --accent: #f59e0b;
+    --green: #10b981;
+    --red: #ef4444;
+    --purple: #a78bfa;
+    --cyan: #22d3ee;
+    --radius: 12px;
+    --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(circle at top right, #162440 0%, var(--bg) 55%);
+    color: var(--text);
+    line-height: 1.55;
+    min-height: 100vh;
+  }
+
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: rgba(11, 18, 32, 0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 28px;
+  }
+
+  .header-inner {
+    max-width: 1440px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+  }
+
+  .brand { display: flex; align-items: center; gap: 12px; }
+
+  .brand-badge {
+    width: 38px; height: 38px; border-radius: 10px;
+    background: linear-gradient(135deg, var(--primary), #2563eb);
+    display: grid; place-items: center;
+    font-weight: 800; font-size: 16px; color: #fff;
+    box-shadow: 0 4px 14px rgba(56, 189, 248, 0.35);
+  }
+
+  .brand h1 { font-size: 18px; font-weight: 700; letter-spacing: 0.3px; }
+  .brand .sub { font-size: 12px; color: var(--text-muted); }
+
+  nav.tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  .tab-btn {
+    background: transparent; border: 1px solid transparent;
+    color: var(--text-muted); padding: 7px 14px; border-radius: 8px;
+    font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.18s ease;
+  }
+  .tab-btn:hover { color: var(--text); background: var(--bg-soft); }
+  .tab-btn.active {
+    color: #0b1220; background: var(--primary); font-weight: 600;
+    box-shadow: 0 2px 10px rgba(56, 189, 248, 0.3);
+  }
+
+  main { max-width: 1440px; margin: 0 auto; padding: 24px 28px 60px; }
+
+  .panel { display: none; animation: fadeIn 0.25s ease; }
+  .panel.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 14px; margin-bottom: 22px;
+  }
+
+  .kpi-card {
+    background: linear-gradient(180deg, var(--bg-card) 0%, #0f1829 100%);
+    border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 16px 18px; position: relative; overflow: hidden;
+    transition: transform 0.18s ease, border-color 0.18s ease;
+  }
+  .kpi-card:hover { transform: translateY(-2px); border-color: var(--primary); }
+  .kpi-card::before {
+    content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: var(--accent-color, var(--primary));
+  }
+  .kpi-label { font-size: 12px; color: var(--text-muted); margin-bottom: 6px; }
+  .kpi-value { font-size: 24px; font-weight: 800; letter-spacing: -0.3px; margin-bottom: 4px; }
+  .kpi-meta { font-size: 11.5px; color: var(--text-dim); }
+  .kpi-meta strong { color: var(--text-muted); }
+
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-bottom: 20px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 20px; }
+  @media (max-width: 980px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow);
+  }
+  .card-header {
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 10px; margin-bottom: 14px;
+  }
+  .card-title { font-size: 15.5px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .card-title .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--primary); display: inline-block; }
+  .card-sub { font-size: 12px; color: var(--text-muted); }
+
+  .pill-group { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pill {
+    padding: 4px 11px; border-radius: 999px; font-size: 12px;
+    border: 1px solid var(--border); background: var(--bg-soft); color: var(--text-muted);
+    cursor: pointer; transition: all 0.15s;
+  }
+  .pill:hover { border-color: var(--primary); color: var(--text); }
+  .pill.active { background: var(--primary); color: #0b1220; border-color: var(--primary); font-weight: 600; }
+
+  .bar-list { display: flex; flex-direction: column; gap: 11px; }
+  .bar-item { display: flex; flex-direction: column; gap: 4px; }
+  .bar-row-top { display: flex; justify-content: space-between; font-size: 13px; }
+  .bar-row-top .name { font-weight: 500; }
+  .bar-row-top .val { font-weight: 700; color: var(--primary); }
+  .bar-track { height: 10px; background: #0d1526; border-radius: 6px; overflow: hidden; border: 1px solid #1e2d4a; }
+  .bar-fill { height: 100%; border-radius: 6px; transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
+
+  .donut-wrap { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; justify-content: center; }
+  .donut-legend { display: flex; flex-direction: column; gap: 8px; min-width: 220px; }
+  .legend-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    font-size: 13px; padding: 5px 8px; border-radius: 6px; cursor: pointer; transition: background 0.15s;
+  }
+  .legend-item:hover { background: var(--bg-soft); }
+  .legend-left { display: flex; align-items: center; gap: 8px; }
+  .legend-swatch { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--text-muted); font-weight: 600; font-size: 12px; background: #0f1728; white-space: nowrap; }
+  tr:hover td { background: rgba(56, 189, 248, 0.05); }
+
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+  .tag-high { background: rgba(239, 68, 68, 0.18); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
+  .tag-med { background: rgba(245, 158, 11, 0.18); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.35); }
+  .tag-low { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.35); }
+  .tag-blue { background: rgba(56, 189, 248, 0.15); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35); }
+  .tag-purple { background: rgba(167, 139, 250, 0.18); color: #ddd6fe; border: 1px solid rgba(167, 139, 250, 0.35); }
+
+  .chain-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
+  @media (max-width: 900px) { .chain-grid { grid-template-columns: 1fr; } }
+  .chain-col { background: #0e1729; border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+  .chain-col-title { font-size: 13px; font-weight: 700; color: var(--primary); margin-bottom: 10px; letter-spacing: 0.4px; }
+  .chain-node {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px 12px; margin-bottom: 8px; cursor: pointer; transition: all 0.15s;
+  }
+  .chain-node:hover, .chain-node.selected { border-color: var(--primary); background: var(--bg-card-hover); }
+  .chain-node h4 { font-size: 13.5px; margin-bottom: 3px; }
+  .chain-node p { font-size: 12px; color: var(--text-muted); }
+
+  .detail-box {
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.08), rgba(37, 99, 235, 0.05));
+    border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 10px; padding: 14px 16px; font-size: 13px;
+  }
+
+  .insight-list { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+  .insight-list li {
+    padding: 10px 12px; background: #0e1729; border-left: 3px solid var(--primary);
+    border-radius: 0 8px 8px 0; font-size: 13px;
+  }
+  .insight-list li strong { color: #fff; }
+
+  .caveat {
+    margin-top: 18px; padding: 12px 16px; border-radius: 8px;
+    background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.3);
+    font-size: 12.5px; color: #fde68a;
+  }
+
+  .ref-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; font-size: 12.5px; color: var(--text-muted); list-style: none; }
+  @media (max-width: 900px) { .ref-list { grid-template-columns: 1fr; } }
+  .ref-list li { background: #0e1729; border: 1px solid var(--border); border-radius: 8px; padding: 9px 12px; }
+  .ref-list li strong { color: var(--text); }
+
+  footer {
+    max-width: 1440px; margin: 0 auto; padding: 16px 28px 32px;
+    font-size: 12px; color: var(--text-dim); border-top: 1px solid var(--border);
+    display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+  }
+
+  /* ==================== Mobile Client Adaptation (<=768px) ==================== */
+  html, body { max-width: 100%; overflow-x: hidden; -webkit-tap-highlight-color: transparent; }
+
+  .table-hint {
+    display: none;
+    font-size: 11px;
+    color: var(--primary);
+    text-align: right;
+    margin-bottom: 6px;
+    opacity: 0.85;
+  }
+
+  .back-top-btn {
+    display: none;
+    position: fixed;
+    right: 16px;
+    bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    z-index: 60;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    border: 1px solid rgba(56, 189, 248, 0.5);
+    background: rgba(18, 28, 46, 0.92);
+    color: var(--primary);
+    font-size: 18px;
+    font-weight: 700;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+  }
+  .back-top-btn.show { display: grid; place-items: center; }
+
+  @media (max-width: 768px) {
+    header {
+      padding: 10px 14px 8px;
+    }
+    .header-inner {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+    }
+    .brand { gap: 10px; }
+    .brand-badge { width: 34px; height: 34px; font-size: 14px; flex-shrink: 0; }
+    .brand h1 { font-size: 16px; line-height: 1.25; }
+    .brand .sub {
+      font-size: 11px;
+      line-height: 1.35;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* Swipeable single-row mobile tabs */
+    nav.tabs {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      scroll-snap-type: x proximity;
+      padding-bottom: 2px;
+      margin: 0 -14px;
+      padding-left: 14px;
+      padding-right: 14px;
+      gap: 6px;
+    }
+    nav.tabs::-webkit-scrollbar { display: none; }
+    .tab-btn {
+      flex: 0 0 auto;
+      white-space: nowrap;
+      padding: 8px 13px;
+      font-size: 13px;
+      min-height: 36px;
+      scroll-snap-align: center;
+    }
+
+    main {
+      padding: 14px 12px calc(48px + env(safe-area-inset-bottom, 0px));
+    }
+
+    /* 2-column compact KPI grid for phones */
+    .kpi-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .kpi-card {
+      padding: 12px 12px 11px;
+      border-radius: 10px;
+    }
+    .kpi-label { font-size: 11px; line-height: 1.3; margin-bottom: 4px; }
+    .kpi-value { font-size: 19px; margin-bottom: 3px; }
+    .kpi-meta { font-size: 10.5px; line-height: 1.35; }
+
+    .grid-2, .grid-3 { gap: 12px; margin-bottom: 14px; }
+    .card { padding: 14px; border-radius: 10px; }
+    .card-header { margin-bottom: 10px; gap: 8px; }
+    .card-title { font-size: 14.5px; line-height: 1.35; }
+    .card-sub { font-size: 11.5px; }
+
+    /* Swipeable single-row pill filters */
+    .pill-group {
+      width: 100%;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      padding-bottom: 2px;
+    }
+    .pill-group::-webkit-scrollbar { display: none; }
+    .pill {
+      flex: 0 0 auto;
+      white-space: nowrap;
+      padding: 6px 12px;
+      font-size: 12px;
+      min-height: 32px;
+    }
+
+    /* Interactive Value Chain on Mobile */
+    .chain-grid { gap: 10px; margin-bottom: 12px; }
+    .chain-col { padding: 12px; }
+    .chain-node { padding: 10px 11px; }
+    .chain-node h4 { font-size: 13px; }
+    .chain-node p { font-size: 11.5px; }
+    .detail-box { padding: 12px 13px; font-size: 12.5px; line-height: 1.6; }
+
+    /* Donut & Legend stacked cleanly */
+    .donut-wrap { gap: 14px; flex-direction: column; }
+    .donut-wrap svg { width: 190px; height: 190px; }
+    .donut-legend { min-width: 0; width: 100%; gap: 6px; }
+    .legend-item { font-size: 12px; padding: 6px 8px; }
+
+    /* Bar charts */
+    .bar-row-top { font-size: 12px; gap: 8px; }
+    .bar-row-top .val { white-space: nowrap; flex-shrink: 0; }
+
+    /* Tables with smooth horizontal scroll & hint */
+    .table-hint { display: block; }
+    .table-wrap {
+      -webkit-overflow-scrolling: touch;
+      margin: 0 -4px;
+      padding: 0 4px;
+    }
+    table { font-size: 12px; min-width: 560px; }
+    th, td { padding: 8px 9px; line-height: 1.45; }
+
+    .insight-list { gap: 8px; }
+    .insight-list li { padding: 9px 11px; font-size: 12.5px; }
+    .ref-list li { padding: 8px 10px; font-size: 12px; }
+    .caveat { padding: 10px 12px; font-size: 12px; }
+
+    footer {
+      padding: 14px 14px calc(28px + env(safe-area-inset-bottom, 0px));
+      font-size: 11px;
+      flex-direction: column;
+      gap: 6px;
+    }
+  }
+
+  @media (max-width: 380px) {
+    .kpi-value { font-size: 17px; }
+    .brand h1 { font-size: 15px; }
+  }
+
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-badge">电力</div>
+      <div>
+        <h1>越南电力行业全景分析看板</h1>
+        <div class="sub">出海决策系统 · 中资 IPP 与 EPC 双重视角 · 数据基准：2024–2026（MOIT / EVN 2025 审计财报 / Revised PDP8 / EMA）</div>
+      </div>
+    </div>
+    <nav class="tabs" id="mainTabs">
+      <button class="tab-btn active" data-tab="overview">全景总览</button>
+      <button class="tab-btn" data-tab="policy">机制与规划</button>
+      <button class="tab-btn" data-tab="tariff">电价与买方</button>
+      <button class="tab-btn" data-tab="competition">竞争与中资</button>
+      <button class="tab-btn" data-tab="investment">投资潜力与案例</button>
+      <button class="tab-btn" data-tab="risk">风险与应对路径</button>
+      <button class="tab-btn" data-tab="appendix">数据台账与附录</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <!-- ==================== TAB 1: 全景总览 ==================== -->
+  <section class="panel active" id="panel-overview">
+    <div class="kpi-grid">
+      <div class="kpi-card" style="--accent-color:#38bdf8">
+        <div class="kpi-label">全国累计发电总装机（EVN 2025）</div>
+        <div class="kpi-value">87.6<span style="font-size:14px;font-weight:500;color:#94a3b8"> GW</span></div>
+        <div class="kpi-meta">东盟第二 · 可再生风光生物质 <strong>24.45 GW（27.9%，东盟第一）</strong></div>
+      </div>
+      <div class="kpi-card" style="--accent-color:#f59e0b">
+        <div class="kpi-label">总发电与进口量 / 人均用电</div>
+        <div class="kpi-value">322.8<span style="font-size:13px;font-weight:500;color:#94a3b8"> TWh</span></div>
+        <div class="kpi-meta">2025 峰荷 <strong>54.37 GW (+11.1%)</strong> · 人均 <strong>~3,000+ kWh</strong></div>
+      </div>
+      <div class="kpi-card" style="--accent-color:#10b981">
+        <div class="kpi-label">Revised PDP8 2030 总装机目标</div>
+        <div class="kpi-value">183–236<span style="font-size:14px;font-weight:500;color:#94a3b8"> GW</span></div>
+        <div class="kpi-meta">总投资 <strong>1,347–1,363 亿美元</strong> · BESS 暴增 30x 至 <strong>10–16.3 GW</strong></div>
+      </div>
+      <div class="kpi-card" style="--accent-color:#22d3ee">
+        <div class="kpi-label">EVN 2025 合并净利润（德勤审计）</div>
+        <div class="kpi-value">+51.88<span style="font-size:13px;font-weight:500;color:#94a3b8"> 万亿VND</span></div>
+        <div class="kpi-meta">营收 <strong>645.7 万亿 VND</strong> · 合并报表历史累计亏损<strong>全面清零</strong></div>
+      </div>
+      <div class="kpi-card" style="--accent-color:#a78bfa">
+        <div class="kpi-label">制度破冰：新电力法 + NSMO + DPPA</div>
+        <div class="kpi-value">57/2025<span style="font-size:13px;font-weight:500;color:#94a3b8"> DPPA</span></div>
+        <div class="kpi-meta">NSMO 从 EVN 独立 · 专线直供 + VWEM 金融 CfD 双轨落地</div>
+      </div>
+      <div class="kpi-card" style="--accent-color:#ef4444">
+        <div class="kpi-label">跨境：老挝进口 + 对新海风出口</div>
+        <div class="kpi-value">1.3<span style="font-size:14px;font-weight:500;color:#94a3b8"> GW 出口</span></div>
+        <div class="kpi-meta">VMS 越马新获 EMA 有条件批准 · 老挝 2030 目标进口 <strong>5–8 GW</strong></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:20px;">
+      <div class="card-header">
+        <div>
+          <div class="card-title"><span class="dot"></span>越南电力“独立调度 NSMO + VWEM 现货 + DPPA 双轨直供”交互式闭环</div>
+          <div class="card-sub">点击任意市场环节节点，查看 2025–2026 新体制运行规则与中资 IPP/EPC 切入要点</div>
+        </div>
+      </div>
+      <div class="chain-grid" id="chainGrid"></div>
+      <div class="detail-box" id="chainDetail">
+        点击上方任意环节节点，查看该环节在越南电力市场中的核心机制与商业机会。
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><span class="dot" style="background:#10b981"></span>五大核心态势与战略研判</div>
+        </div>
+        <ul class="insight-list">
+          <li><strong>工业化用电高弹性，2030 需求奔向 500–558 TWh</strong>：人均用电已破 3,000 kWh，工业用电占比高达 52%–54%，10% 级 GDP 目标倒逼电源与电网超常规扩容。</li>
+          <li><strong>体制改革领跑东盟：调网分离 + DPPA 双轨</strong>：2024 新《电力法》生效、NSMO 从 EVN 独立、57/2025 DPPA 与 58/2025 屋顶新令落地，正式打通跨国制造企业绿电直供闭环。</li>
+          <li><strong>Revised PDP8 史诗级扩容，BESS 成最大黑马</strong>：2025 年 4 月修订版将光伏提至 46.5–73.4 GW、海风提至 17.0 GW、<strong>电化学储能暴增 30 倍至 10–16.3 GW</strong>，并重启 4.0–6.4 GW 核电。</li>
+          <li><strong>买方 EVN 惊天反转，信用顾虑大幅修复</strong>：零售均价累次提至 2,204.07 VND/kWh，EVN 从 2023 年巨亏 26.77 万亿逆转为 2025 年净赚 51.88 万亿越盾，清零合并累计亏损。</li>
+          <li><strong>中资换挡：告别煤电 BOT，主攻光储 DPPA + BESS + 并购</strong>：无印尼式 TKDN 红线阻隔，中国光储、大兆瓦风机与电网 EPC 迎黄金窗口，但须严防纯 VND 汇率错配与无主权担保风险。</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><span class="dot" style="background:#f59e0b"></span>供需结构与东盟对标交互透视</div>
+          <div class="pill-group" id="supplyFilter">
+            <button class="pill active" data-supply="asean">东盟人均用电对比</button>
+            <button class="pill" data-supply="cap">越南 2025 装机 (GW)</button>
+            <button class="pill" data-supply="gen">发电商发电份额 (%)</button>
+          </div>
+        </div>
+        <div class="bar-list" id="supplyChart"></div>
+        <div class="card-sub" id="supplyNote" style="margin-top:12px;"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 2: 机制与规划 ==================== -->
+  <section class="panel" id="panel-policy">
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title"><span class="dot"></span>Revised PDP8 2030 装机目标结构（上限情景 ~236 GW）</div>
+            <div class="card-sub">总理第 768/QD-TTg 号决定（2025 年 4 月）· 总投资 1,347–1,363 亿美元</div>
+          </div>
+        </div>
+        <div class="donut-wrap">
+          <svg id="pdpDonut" width="220" height="220" viewBox="0 0 220 220"></svg>
+          <div class="donut-legend" id="pdpLegend"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title"><span class="dot" style="background:#10b981"></span>原版 PDP8 (2023) vs 修订版 Revised PDP8 (2025) 对比</div>
+            <div class="card-sub">切换查看总量扩容与重点爆发赛道（光伏、海风、BESS、核电）</div>
+          </div>
+          <div class="pill-group" id="pdpFilter">
+            <button class="pill active" data-pdp="boom">高爆发新能源与储能 (GW)</button>
+            <button class="pill" data-pdp="base">基荷电源与总量 (GW)</button>
+          </div>
+        </div>
+        <div class="bar-list" id="pdpCompareChart"></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:20px;">
+      <div class="card-header">
+        <div>
+          <div class="card-title"><span class="dot" style="background:#f59e0b"></span>2024–2026 越南电力核心法制重塑矩阵</div>
+          <div class="card-sub">从旧版 FIT 行政定价全面迈向新《电力法》+ VWEM 现货 + DPPA 市场化双轨体系</div>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>核心法律 / 法令</th>
+              <th>生效时间</th>
+              <th>状态</th>
+              <th>关键条款与商业影响</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>新《电力法》61/2024/QH15</strong></td>
+              <td>2025-02-01</td>
+              <td><span class="tag tag-low">顶层基本法</span></td>
+              <td>取代 2004 旧法；纳入海上风电、绿氢/绿氨、两部制电价、长期保底 Qc 机制及国家垄断核电重启</td>
+            </tr>
+            <tr>
+              <td><strong>NSMO 调度中心独立</strong>（原 A0）</td>
+              <td>2024 下半年</td>
+              <td><span class="tag tag-low">调网分离</span></td>
+              <td>从 EVN 剥离归口 MOIT，消除调度利益冲突，为 VWEM 现货公平竞价与 DPPA 执行奠定基础</td>
+            </tr>
+            <tr>
+              <td><strong>DPPA 第 57/2025/ND-CP 号令</strong></td>
+              <td>2025-03-03</td>
+              <td><span class="tag tag-blue">重大利好</span></td>
+              <td>取代 80/2024 号令；开放模式一（物理专线直供无容量上限）与模式二（经国家电网 VWEM + 金融 CfD）</td>
+            </tr>
+            <tr>
+              <td><strong>新能源与屋顶 58/2025/ND-CP</strong></td>
+              <td>2025-03-03</td>
+              <td><span class="tag tag-blue">重大利好</span></td>
+              <td>取代 135/2024 号令；简化自发自用屋顶光伏审批（≤45 天、&lt;100 kWp 免证）、鼓励配建 BESS 储能</td>
+            </tr>
+            <tr>
+              <td><strong>VWEM Circular 29/2026/TT-BCT</strong></td>
+              <td>2026 年</td>
+              <td><span class="tag tag-purple">市场升级</span></td>
+              <td>新版竞争性批发市场规则，正式将独立 BESS 储能、抽蓄、DPPA 电站及后 FIT 项目纳入现货与调度结算</td>
+            </tr>
+            <tr>
+              <td><strong>Revised PDP8 (768/QD-TTg)</strong></td>
+              <td>2025-04</td>
+              <td><span class="tag tag-low">十年规划</span></td>
+              <td>2030 总装机提至 183–236 GW；BESS 提至 10–16.3 GW；仅保 5 座在建煤电完工，重启宁顺 1/2 核电</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><span class="dot" style="background:#a78bfa"></span>外资准入与无 TKDN 红线优势</div>
+        </div>
+        <ul class="insight-list">
+          <li><strong>高度开放的外资股比</strong>：除核电、大型战略多用途水电及骨干输电网外，常规新能源、LNG、BESS 与分布式光伏均允许<strong>外资 100% 独资</strong>。</li>
+          <li><strong>无强制高比例国产化率（无 TKDN 红线）</strong>：对中国光伏组件、逆变器、BESS 储能与大兆瓦风机直接出口极为友好。</li>
+          <li><strong>核心周期瓶颈</strong>：省级投资原则批准（IPA）+ 公开选商竞标耗时 12–24 个月，农/林地转换审批繁琐，且标准 PPA 缺乏主权担保（No GGU）。</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><span class="dot" style="background:#22d3ee"></span>从高额 FIT 断崖迈向“限价竞标 + DPPA”</div>
+        </div>
+        <ul class="insight-list">
+          <li><strong>后 FIT 过渡期教训</strong>：2019–2021 高额 FIT 结束后，80 余个过渡期项目电价被强压 20%–30%，倒逼全行业回归理性平价与合规验收（CCA）。</li>
+          <li><strong>公用侧全面竞标</strong>：新建并网风光/LNG/BESS 均须在 MOIT 年度价格框架（VND/kWh）内由省级竞标选商，再与 EVN（EPTC）签 PPA。</li>
+          <li><strong>工商业侧 DPPA 绕行快车道</strong>：面向外资制造园区，走 57/2025 专线直供可彻底绕开 EVN 招标排队，实现 6–12 个月快速落地。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 3: 电价与买方 ==================== -->
+  <section class="panel" id="panel-tariff">
+    <div class="kpi-grid">
+      <div class="kpi-card" style="--accent-color:#38bdf8">
+        <div class="kpi-label">EVN 2025 合并营业收入</div>
+        <div class="kpi-value">645.70<span style="font-size:13px;font-weight:500;color:#94a3b8"> 万亿VND</span></div>
+        <div class="kpi-meta">约合 <strong>247 亿美元</strong> · 2024 年为 580.54 万亿 VND (+16%)</div>
+      </div>
+      <div class="kpi-card" style="--accent-color:#10b981">
+        <div class="kpi-label">EVN 2025 合并税后净利润</div>
+        <div class="kpi-value">+51.88<span style="font-size:13px;font-weight:500;color:#94a3b8"> 万亿VND</span></div>
+        <div class="kpi-meta">净利率跃至 <strong>~8.0%</strong> · 彻底逆转 2023 年 -26.77 万亿巨亏</div>
+      </div>
+      <div class="kpi-card" style="--accent-color:#22d3ee">
+        <div class="kpi-label">EVN 合并历史累计亏损</div>
+        <div class="kpi-value">0<span style="font-size:13px;font-weight:500;color:#94a3b8">（已清零）</span></div>
+        <div class="kpi-meta">德勤审计确认清零（母公司单体仅余 ~5.61 万亿待消化）</div>
+      </div>
+      <div class="kpi-card" style="--accent-color:#f59e0b">
+        <div class="kpi-label">全国平均零售电价（2025-05）</div>
+        <div class="kpi-value">2,204<span style="font-size:13px;font-weight:500;color:#94a3b8"> VND/kWh</span></div>
+        <div class="kpi-meta">合 ~8.68 美分 · 法定上限已打开至 <strong>2,444.09 VND/kWh</strong></div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title"><span class="dot" style="background:#f59e0b"></span>MOIT 2025–2026 年度发电价格框架上限对比</div>
+            <div class="card-sub">不含 VAT · 切换越南盾（VND/kWh）与折合美元（美分/kWh，按 25,400 折算）</div>
+          </div>
+          <div class="pill-group" id="tariffFilter">
+            <button class="pill active" data-t="vnd">VND/kWh 上限</button>
+            <button class="pill" data-t="usd">折合美分/kWh</button>
+          </div>
+        </div>
+        <div class="bar-list" id="tariffChart"></div>
+        <div class="card-sub" style="margin-top:12px;">注：常规新能源 PPA 多以 VND 计价且无汇率联动；LNG 气电按 ~13.4 USD/MMBtu 气价测算，新法允许燃料传导与最低保底 Qc。</div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><span class="dot" style="background:#38bdf8"></span>无财政直接补贴体制与两部制零售电价改革</div>
+        </div>
+        <ul class="insight-list">
+          <li><strong>自负盈亏（区别于印尼三成半财政补贴）</strong>：越南政府不对 EVN 提供大规模常规预算补贴，EVN 主要依靠季度成本检视与零售电价上调实现收支平衡。</li>
+          <li><strong>批发市场双轨结算</strong>：合约电量（Qc）按 PPA 结算，超出或现货电量在 VWEM 按边际电价（SMP）+ 容量附加费（CAN）实时出清。</li>
+          <li><strong>大工业两部制零售电价试点（2025 年底起）</strong>：EVN 对中高压工业用户试算“容量电费（VND/kW）+ 电量电费（VND/kWh）”，直接放大厂区部署<strong>“屋顶光伏 + BESS 削峰”</strong>的节费收益。</li>
+          <li><strong>本币结算汇率敞口</strong>：除老挝跨境电与历史外资煤电 BOT 外，新建新能源 PPA 以 VND 计价结算，倒逼外资采用本币融资或 DPPA 美元锚定对冲。</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title"><span class="dot" style="background:#10b981"></span>EVN 2023–2025 财务反转复盘与未来信用周期研判</div>
+        </div>
+      </div>
+      <div class="grid-3" style="margin-bottom:0;">
+        <div class="detail-box">
+          <strong style="color:#fca5a5;">2023 谷底（-26.77 万亿 VND）</strong><br/>
+          <span style="color:#cbd5e1;">厄尔尼诺枯水 + 进口煤价飙升 + 零售电价滞后，EVN 现金流紧绷，一度出现对部分 IPP 延期付款压力。</span>
+        </div>
+        <div class="detail-box">
+          <strong style="color:#6ee7b7;">2024–2025 大反转（+8.24 → +51.88 万亿）</strong><br/>
+          <span style="color:#cbd5e1;">多轮调价推高均价逾 18% 至 2,204 VND/kWh，叠加 2025 丰水期水电满发降本，合并累计亏损彻底清零。</span>
+        </div>
+        <div class="detail-box">
+          <strong style="color:#fcd34d;">2026–2030 新考验（高价 LNG 并网）</strong><br/>
+          <span style="color:#cbd5e1;">随着 22.5 GW 高价进口 LNG（~13.5 美分）与 BESS 接入，EVN 购电成本将再度抬升，零售电价能否向 2,444 上限平滑传导是核心观测点。</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 4: 竞争与中资 ==================== -->
+  <section class="panel" id="panel-competition">
+    <div class="card" style="margin-bottom:20px;">
+      <div class="card-header">
+        <div>
+          <div class="card-title"><span class="dot"></span>越南电力市场国别阵营与本土巨头全景对标</div>
+          <div class="card-sub">非 EVN 独立发电商已贡献全国约 58% 发电量；按阵营筛选对比各派系生态位</div>
+        </div>
+        <div class="pill-group" id="compFilter">
+          <button class="pill active" data-cf="all">全部阵营</button>
+          <button class="pill" data-cf="china">中国阵营</button>
+          <button class="pill" data-cf="foreign">日 / 泰东盟 / 韩欧美</button>
+          <button class="pill" data-cf="local">越南国企与民企</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>阵营 / 类别</th>
+              <th>代表企业与金融机构</th>
+              <th>主导领域与代表项目</th>
+              <th>核心竞争优势与动向</th>
+            </tr>
+          </thead>
+          <tbody id="compTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <strong style="font-size:15.5px;color:#38bdf8;">三大国有能源底座</strong>
+          <span class="tag tag-blue">EVN / PVN / TKV</span>
+        </div>
+        <ul class="insight-list">
+          <li><strong>EVN 体系（约 42% 发电量）</strong>：掌控大型水电、GENCO 1/2/3、骨干输电网（EVNNPT）及 5 家区域配售电公司。</li>
+          <li><strong>PV Power（油气电力）</strong>：全国第二大发电商，主导金瓯/仁泽气电基地，建成首座进口 LNG 电厂仁泽 3 &amp; 4 号。</li>
+          <li><strong>TKV Power（煤炭电力）</strong>：依托本土煤炭运营坑口煤电，并作为越方股东参股永新 1 号等外资 BOT。</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <strong style="font-size:15.5px;color:#a78bfa;">本土民营新能源三剑客</strong>
+          <span class="tag tag-purple">并购与合作窗口</span>
+        </div>
+        <ul class="insight-list">
+          <li><strong>中南集团（Trung Nam）</strong>：民营新能源装机第一，首创自建 500 kV 电网，受高息债与限电影响正积极寻求战略重组。</li>
+          <li><strong>春善集团（Xuan Thien）</strong>：在多乐、宁顺手握数 GW 级大型农光/风光集群，持续对接外资股权合作。</li>
+          <li><strong>BIM Energy / REE / BCG</strong>：BIM 绑定菲律宾 ACEN；REE 财务最稳健，全面布局水电、风电与工商业屋顶。</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <strong style="font-size:15.5px;color:#10b981;">中资“股权 + EPC + 供应链”</strong>
+          <span class="tag tag-low">成本与交付主场</span>
+        </div>
+        <ul class="insight-list">
+          <li><strong>存量煤电 BOT 现金牛</strong>：南网+中电国际（永新 1 号 1,240 MW）、中国电建（海阳 1,200 MW）锁定 25 年美元 PPA。</li>
+          <li><strong>设备与 EPC 绝对优势</strong>：无 TKDN 红线，中国大兆瓦低风速风机、光储组件与构网型 BESS 领跑越南平价市场。</li>
+          <li><strong>工业园制造客户天然协同</strong>：服务北宁、海防、同奈大量中资电子与制造厂，切入 DPPA 专线直供具备天然信任优势。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 5: 投资潜力与案例 ==================== -->
+  <section class="panel" id="panel-investment">
+    <div class="card" style="margin-bottom:20px;">
+      <div class="card-header">
+        <div>
+          <div class="card-title"><span class="dot" style="background:#10b981"></span>七大细分领域投资潜力与中资优先级矩阵</div>
+          <div class="card-sub">BESS 储能增速最猛（30x+）、DPPA 工商业光储变现最快、LNG 与海风体量最大但周期最长</div>
+        </div>
+        <div class="pill-group" id="sectorFilter">
+          <button class="pill active" data-sf="all">全部 7 大赛道</button>
+          <button class="pill" data-sf="top">第一梯队（立即重仓）</button>
+          <button class="pill" data-sf="mid">第二/三梯队（精选/跟踪）</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>细分赛道</th>
+              <th>Revised PDP8 2030 目标</th>
+              <th>单位造价参考</th>
+              <th>核心机会与现实瓶颈</th>
+              <th>中资 IPP 建议</th>
+              <th>中资 EPC/设备</th>
+            </tr>
+          </thead>
+          <tbody id="sectorBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="grid-3" style="margin-bottom:20px;">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong style="font-size:15.5px;color:#38bdf8;">案例 1：永新 1 号燃煤 BOT</strong>
+          <span class="tag tag-blue">1,240 MW BOT</span>
+        </div>
+        <div style="font-size:12px;color:#94a3b8;margin-bottom:10px;">总投 ~17.55 亿$ · 中资银团 80:20 · 25 年美元 PPA + GGU</div>
+        <ul class="insight-list">
+          <li><strong>股权结构</strong>：<strong>中国南方电网 55%</strong> + <strong>中电国际 40%</strong> + 越南 TKV 5%，提前半年以上高质量投产。</li>
+          <li><strong>信用增级</strong>：享越南政府主权担保（GGU）与外汇兑换保障，是中资在越传统重资产标杆。</li>
+          <li style="border-left-color:#10b981;"><strong>启示</strong>：此类黄金 BOT 已成绝唱，存量资产重心转向降耗提效与辅助服务创收。</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong style="font-size:15.5px;color:#10b981;">案例 2：仁泽 3 &amp; 4 号 LNG</strong>
+          <span class="tag tag-low">1,624 MW 无 GGU</span>
+        </div>
+        <div style="font-size:12px;color:#94a3b8;margin-bottom:10px;">总投 ~14 亿$ · Citi/ING + K-Sure/SERV 5.215 亿$ 国际贷款</div>
+        <ul class="insight-list">
+          <li><strong>里程碑意义</strong>：PV Power 全资开发的越南<strong>首座进口 LNG 气电</strong>（H 级燃机），打破无主权担保难融资魔咒。</li>
+          <li><strong>商业闭环</strong>：依托新《电力法》气价传导与保底电量（Qc）机制，结合出口信贷保险（ECA）替代主权担保。</li>
+          <li style="border-left-color:#10b981;"><strong>启示</strong>：为后续 22.5 GW LNG 与大型新能源项目跑通了国际无追索权项目融资蓝本。</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong style="font-size:15.5px;color:#f59e0b;">案例 3：中南顺南 450 MW 光伏</strong>
+          <span class="tag tag-med">光伏 + 500 kV 自建网</span>
+        </div>
+        <div style="font-size:12px;color:#94a3b8;margin-bottom:10px;">总投 ~10.8 万亿 VND · 境内公司债融资 · 民企创新与教训</div>
+        <ul class="insight-list">
+          <li><strong>激进创新</strong>：中南集团自筹资金同步建成 500 kV 顺南变电站与送出线并无偿移交 EVN，换取全容量并网。</li>
+          <li><strong>风险暴露</strong>：约 172 MW 超核定容量长期陷电价争议停发，叠加高息短债到期与移交审计僵局引发流动性危机。</li>
+          <li style="border-left-color:#ef4444;"><strong>启示</strong>：严禁“短债长投”与“先建网后确权”，自建专线必须开工前书面锁定电价与产权归属。</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><span class="dot" style="background:#a78bfa"></span>存量机组改造升级评估：煤电退煤短期无戏，“存量风光加装 BESS”最易变现</div>
+      </div>
+      <div class="grid-3" style="margin-bottom:0;">
+        <div class="detail-box">
+          <strong style="color:#fca5a5;">JETP 煤电提前退役（短期停滞）</strong><br/>
+          <span style="color:#cbd5e1;">10% GDP 增长保供压倒一切，政府明确优先保 5 座在建煤电完工，主力煤电短期无大规模提前关停空间。</span>
+        </div>
+        <div class="detail-box">
+          <strong style="color:#fcd34d;">老旧煤电灵活性与掺烧改造</strong><br/>
+          <span style="color:#cbd5e1;">聚焦压低最小技术出力为风光腾挪消纳空间，及小规模生物质/绿氨混烧试点，主要释放环保与控制技改订单。</span>
+        </div>
+        <div class="detail-box">
+          <strong style="color:#6ee7b7;">存量风光加装 BESS 储能（近期首选）</strong><br/>
+          <span style="color:#cbd5e1;">中南部 20+ GW 存量风光历史限电严重，2026 VWEM 纳管储能后，“弃电转储+晚高峰释放”回收期极短。</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 6: 风险与应对路径 ==================== -->
+  <section class="panel" id="panel-risk">
+    <div class="card" style="margin-bottom:20px;">
+      <div class="card-header">
+        <div>
+          <div class="card-title"><span class="dot" style="background:#ef4444"></span>五类投资风险传导路径与分级缓释矩阵</div>
+          <div class="card-sub">按风险等级筛选，聚焦越南特有的“后 FIT 政策断崖、纯 VND 无汇率联动、无 GGU/限电自担、超强台风”四大核心痛点</div>
+        </div>
+        <div class="pill-group" id="riskFilter">
+          <button class="pill active" data-rf="all">全部五类风险</button>
+          <button class="pill" data-rf="high">高风险（核心红线）</button>
+          <button class="pill" data-rf="med-high">中高风险</button>
+          <button class="pill" data-rf="med">中风险</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>风险类别</th>
+              <th>风险等级</th>
+              <th>核心触发因子</th>
+              <th>财务与履约传导路径</th>
+              <th>中资实操缓释抓手</th>
+            </tr>
+          </thead>
+          <tbody id="riskBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><span class="dot" style="background:#22d3ee"></span>分区域“北保供、中南配储、跨境外送”错位布局</div>
+        </div>
+        <ul class="insight-list">
+          <li><strong>北部工业走廊（河内—海防—北宁—广宁）</strong>：负荷增速最高、电价上限最高、无限电之忧；绝对首选<strong>工商业 DPPA 光储、屋顶光伏、燃气调峰与零碳园区</strong>。</li>
+          <li><strong>中部与中南部（宁顺、平顺、中部高地）</strong>：风光资源最优但存量密集；弃纯地面光伏，聚焦<strong>存量风光加装 BESS 储能、抽水蓄能与优质风电棕地并购</strong>。</li>
+          <li><strong>南部经济圈（胡志明—同奈—巴地头顿）</strong>：主攻 <strong>LNG 气电 EPC、近海风电、南部园区屋顶光储</strong>，以及面向新加坡的 <strong>VMS 1.3 GW 海风出口大基地</strong>。</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><span class="dot" style="background:#10b981"></span>IPP 与 EPC 分阶段进入路径与风控底线</div>
+        </div>
+        <ul class="insight-list">
+          <li style="border-left-color:#38bdf8;"><strong>近期（2026–2027）DPPA 与 BESS 率先放量</strong>：设备与 EPC 主攻 BESS 集成、大兆瓦抗台风风机与 EVNNPT 电网标段；IPP 端优先落地 6–12 个月快周转的<strong>工业园 DPPA / 屋顶光储资产包</strong>，公用风电优先以并购替代绿地。</li>
+          <li style="border-left-color:#10b981;"><strong>中期（2028–2030）深耕 VWEM 交易与海风/抽蓄</strong>：伴随批发现货与竞争零售（VREM）成熟，依托存量与增量资产组建专业电力交易与虚拟电厂（VPP）团队，赚取峰谷套利与辅助服务收益。</li>
+          <li style="border-left-color:#ef4444;"><strong>全周期三大风控底线</strong>：① 本币匹配原则（纯 VND 收入配越盾融资/CCS，控美元裸敞口）；② 竣工验收（CCA）与土地合规零瑕疵；③ DPPA 工业大客户信用分级，规避单一受关税打击代工厂。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 7: 数据台账与附录 ==================== -->
+  <section class="panel" id="panel-appendix">
+    <div class="card" style="margin-bottom:20px;">
+      <div class="card-header">
+        <div>
+          <div class="card-title"><span class="dot"></span>附录 A：15 项核心指标可追溯数据台账</div>
+          <div class="card-sub">严格区分不含进口装机口径、EVN 合并 vs 单体财报及不含 VAT 电价口径；参考汇率 1 USD ≈ 25,200–25,500 VND</div>
+        </div>
+        <div class="pill-group" id="ledgerFilter">
+          <button class="pill active" data-lf="all">全部 15 项</button>
+          <button class="pill" data-lf="supply">供需与跨境</button>
+          <button class="pill" data-lf="policy">规划与电价</button>
+          <button class="pill" data-lf="fin">买方财务与项目</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>编号</th>
+              <th>维度</th>
+              <th>核心指标</th>
+              <th>核验数值 / 区间</th>
+              <th>基准期</th>
+              <th>口径说明与权威来源</th>
+            </tr>
+          </thead>
+          <tbody id="ledgerBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:20px;">
+      <div class="card-header">
+        <div class="card-title"><span class="dot" style="background:#a78bfa"></span>附录 B：核心法规、官方规划与权威参考文献（精选）</div>
+      </div>
+      <ul class="ref-list">
+        <li><strong>[1] Law No. 61/2024/QH15</strong>：越南《2024 年电力法》（2025-02-01 生效，确立海风、绿氢、两部制与核电重启）。</li>
+        <li><strong>[2] Decision 768/QD-TTg &amp; 1509/QD-BCT</strong>：《第八电力规划修订版（Revised PDP8）》及实施细则（2025 年 4–5 月）。</li>
+        <li><strong>[3] Decree 57/2025/ND-CP</strong>：新版直接购电协议（DPPA）法令（2025-03-03，取代 80/2024 号令）。</li>
+        <li><strong>[4] Decree 58/2025/ND-CP</strong>：新能源与自发自用屋顶光伏/BESS 细则（2025-03-03，取代 135/2024 号令）。</li>
+        <li><strong>[5] Circular 29/2026/TT-BCT</strong>：新版竞争性批发电力市场（VWEM）运行规则（纳入 BESS 与 DPPA）。</li>
+        <li><strong>[6] Decision 07/2025/QD-TTg &amp; 599/QD-EVN</strong>：平均零售电价法定框架（1,826–2,444）及 2,204.07 VND/kWh 调价决定。</li>
+        <li><strong>[7] EVN 2024–2025 审计财报</strong>：德勤审计合并报表（2025 营收 645.7 万亿、净利 51.88 万亿越盾，清零累计亏损）。</li>
+        <li><strong>[8] Sembcorp / PTSC / EMA Singapore</strong>：越—马—新（VMS）1.3 GW 低碳电力跨境出口有条件批准公告。</li>
+        <li><strong>[9] PV Power 官方披露</strong>：仁泽 3 &amp; 4 号 1,624 MW LNG 气电 5.215 亿美元无主权担保国际银团融资档案。</li>
+        <li><strong>[10] U.S. ITA / KPMG / NRF / VILAF / IEEFA</strong>：越南 Revised PDP8、NSMO 独立与新能源 IPP 专题研究报告。</li>
+      </ul>
+    </div>
+
+    <div class="caveat">
+      <strong>附录 C · 免责声明与口径提示：</strong>本看板基于截至 2026 年公开可获取的越南法律法规、政府规划（Revised PDP8）、EVN 德勤审计财报及权威国际机构报告编制，旨在为中资电力投资商（IPP）与工程总包商（EPC）提供国别全景研判参考，不构成任何投资要约或正式法律意见。具体项目决策须以独立可行性研究（FS）、越南持牌律所尽职调查（LDD）及最新部级电价通函为准。
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div>数据来源：MOIT、EVN (2024–2025 审计财报)、Revised PDP8 (768/QD-TTg)、EMA Singapore、PV Power、KPMG、U.S. ITA、World Bank</div>
+  <div>离线单文件交互式产业全景看板 · 由 country-power-report Skill 自动生成，与 Word / Markdown 口径 100% 一致</div>
+</footer>
+
+<script>
+  // ==================== Tab Switching ====================
+  const tabBtns = document.querySelectorAll('.tab-btn');
+  const panels = document.querySelectorAll('.panel');
+  tabBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      tabBtns.forEach(b => b.classList.remove('active'));
+      panels.forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
+
+  // ==================== Interactive Value Chain ====================
+  const chainData = [
+    {
+      col: '上游 · 发电侧（高度多元）',
+      nodes: [
+        {
+          id: 'evn-gen',
+          title: 'EVN 及 GENCO 1/2/3',
+          sub: '贡献全国约 42% 发电量',
+          detail: '<strong>国有基荷压舱石</strong>：EVN 母公司掌控大型战略水电，三家股份化发电公司（GENCO 1/2/3）运营主力煤电与气电，保障系统调峰与枯水期底线。'
+        },
+        {
+          id: 'ipp-vn',
+          title: '非 EVN 独立发电商 (IPP)',
+          sub: '贡献全国约 58% 发电量（PV Power / TKV / 民企 / BOT）',
+          detail: '<strong>市场化发电主力</strong>：涵盖国有 PV Power（首座 LNG 仁泽 3&4）、TKV、外资煤电 BOT（如中资永新 1 号）及中南、春善、BIM 等 24+ GW 新能源民企。'
+        },
+        {
+          id: 'dppa-gen',
+          title: 'DPPA 新能源与屋顶光储',
+          sub: '57/2025 + 58/2025 双令放开直供',
+          detail: '<strong>中资 IPP 近期首选快车道</strong>：光伏、风电、生物质与屋顶光伏可通过物理专线（Private Wire，无容量上限）或经国家电网 CfD 直接向跨国制造工厂售电，绕开 EVN 限价排队。'
+        }
+      ]
+    },
+    {
+      col: '中游 · 独立调度与批发市场',
+      nodes: [
+        {
+          id: 'nsmo',
+          title: 'NSMO（独立调度与市场运营）',
+          sub: '原 A0 已从 EVN 剥离归口 MOIT',
+          detail: '<strong>“调网分离”里程碑</strong>：2024 下半年正式独立运营，彻底消除 EVN 既当裁判又当运动员的利益冲突，为公平调度、消纳新能源及 BESS 参与辅助服务扫清体制障碍。'
+        },
+        {
+          id: 'vwem',
+          title: 'VWEM 竞争性批发电力市场',
+          sub: 'Circular 29/2026 正式纳管 BESS 与 DPPA',
+          detail: '<strong>双轨出清机制</strong>：合约电量（Qc）按 PPA 结算，现货电量按 SMP + CAN 实时出清；2026 新规将独立储能、抽蓄及后 FIT 项目全面纳入批发结算。'
+        },
+        {
+          id: 'evnnpt',
+          title: 'EVNNPT 国家骨干输电网',
+          sub: '500 kV 三回线 519 km 极限贯通',
+          detail: '<strong>破解南北错配</strong>：2024 年 8 月广泽—浦内 500 kV 三回线投运，将北送能力由 2,200 MW 提至 ~5,000 MW；未来五年仍需数百亿美元扩容 500/220 kV 电网以承接 183–236 GW 装机。'
+        }
+      ]
+    },
+    {
+      col: '下游 · 终端用户与跨境通道',
+      nodes: [
+        {
+          id: 'evn-retail',
+          title: '5 家区域配售电公司 (PCs)',
+          sub: '零售均价 2,204 VND/kWh · 两部制试点',
+          detail: '<strong>无财政直接补贴，靠调价自负盈亏</strong>：2025 年 5 月零售均价提至 2,204.07 VND/kWh（上限 2,444），并启动大工业“容量+电量”两部制试算，大幅催化工商业 BESS 削峰需求。'
+        },
+        {
+          id: 'dppa-buyer',
+          title: 'DPPA 大工业与算力用户',
+          sub: '工业用电占 52–54% · RE100 刚需',
+          detail: '<strong>优质现金流买方</strong>：接入 ≥22 kV 或月用电 ≥20 万 kWh 的外资电子（三星/富士康/立讯）、纺织及数据中心巨头，对合规绿电与高可靠供电意愿极强。'
+        },
+        {
+          id: 'cross-vn',
+          title: '跨境双向通道（老/中进口 + 对新出口）',
+          sub: '老挝 5–8 GW 进口 + VMS 1.3 GW 出口',
+          detail: '<strong>东盟电网枢纽跃迁</strong>：北/西侧通过 500/220 kV 进口老挝风电（Monsoon 600 MW）与中国电力保供；南侧 PTSC+Sembcorp 推进越马新 1.3 GW 海风跨海出口新加坡。'
+        }
+      ]
+    }
+  ];
+
+  const chainGrid = document.getElementById('chainGrid');
+  chainData.forEach(col => {
+    const colEl = document.createElement('div');
+    colEl.className = 'chain-col';
+    colEl.innerHTML = `<div class="chain-col-title">${col.col}</div>` +
+      col.nodes.map(n => `
+        <div class="chain-node" data-id="${n.id}">
+          <h4>${n.title}</h4>
+          <p>${n.sub}</p>
+        </div>
+      `).join('');
+    chainGrid.appendChild(colEl);
+  });
+
+  const allNodes = chainData.flatMap(c => c.nodes);
+  document.querySelectorAll('.chain-node').forEach(el => {
+    el.addEventListener('click', () => {
+      document.querySelectorAll('.chain-node').forEach(x => x.classList.remove('selected'));
+      el.classList.add('selected');
+      const node = allNodes.find(n => n.id === el.dataset.id);
+      document.getElementById('chainDetail').innerHTML = node.detail;
+    });
+  });
+  document.querySelector('.chain-node[data-id="dppa-gen"]').click();
+
+  // ==================== Bar Helper ====================
+  function renderBarList(containerId, items, defaultColor) {
+    const el = document.getElementById(containerId);
+    const maxVal = Math.max(...items.map(i => i.val));
+    el.innerHTML = items.map(item => {
+      const pct = Math.max(4, (item.val / maxVal) * 100);
+      const color = item.color || defaultColor || '#38bdf8';
+      return `
+        <div class="bar-item">
+          <div class="bar-row-top">
+            <span class="name">${item.name}</span>
+            <span class="val" style="color:${color}">${item.label}</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill" style="width:${pct.toFixed(1)}%;background:${color};"></div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // ==================== Tab 1: Supply Switcher ====================
+  const supplyDatasets = {
+    asean: {
+      note: '数据来源：EVN、MOIT、World Bank、Ember（2024–2025）。越南电气化率 100%，人均用电已破 3,000 kWh，追平泰国并达印尼两倍，全面步入深度制造与算力用电周期。',
+      items: [
+        { name: '新加坡（商业与数据中心集群）', val: 10000, label: '~10,000+ kWh（3.3x）', color: '#94a3b8' },
+        { name: '马来西亚（电子制造与柔佛算力）', val: 5550, label: '~5,500–5,600 kWh（1.8x）', color: '#64748b' },
+        { name: '泰国（汽车制造与旅游服务）', val: 3150, label: '~3,100–3,200 kWh（1.05x）', color: '#38bdf8' },
+        { name: '越南（2024–2025 深度工业化领跑）', val: 3020, label: '~2,979–3,050 kWh（1.0x 基准）', color: '#10b981' },
+        { name: '印度尼西亚（2025 MEMR 官方）', val: 1584, label: '1,584 kWh（0.5x）', color: '#f59e0b' }
+      ]
+    },
+    cap: {
+      note: 'EVN 2025 年末官方统计总装机 87.6 GW（不含进口）。越南呈现“煤水双基荷 + 东盟第一新能源装机（24.45 GW）”四元并立格局。',
+      items: [
+        { name: '燃煤发电（枯水期保供与实际电量第一主力）', val: 28.10, label: '28.10 GW（32.1%）', color: '#64748b' },
+        { name: '水电（低成本基荷与调峰，受来水丰枯影响大）', val: 24.64, label: '24.64 GW（28.1%）', color: '#38bdf8' },
+        { name: '可再生能源（光伏/风电/生物质，东盟第一）', val: 24.45, label: '24.45 GW（27.9%）', color: '#10b981' },
+        { name: '天然气 / LNG 及其他电源（迈向进口 LNG 时代）', val: 10.41, label: '10.41 GW（11.9%）', color: '#a78bfa' }
+      ]
+    },
+    gen: {
+      note: '2025 年全国发电与进口总量 322.8 TWh。市场化发电程度显著高于印尼，非 EVN 体系独立发电商已占据近六成发电份额。',
+      items: [
+        { name: '非 EVN 独立发电商（PV Power / TKV / 外资 BOT / 民企风光）', val: 58, label: '~58%（市场化发电主体）', color: '#10b981' },
+        { name: 'EVN 母公司及 GENCO 1 / 2 / 3', val: 42, label: '~42%（国有保供底座）', color: '#38bdf8' }
+      ]
+    }
+  };
+  function setSupply(key) {
+    const d = supplyDatasets[key];
+    renderBarList('supplyChart', d.items);
+    document.getElementById('supplyNote').textContent = d.note;
+  }
+  document.querySelectorAll('#supplyFilter .pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#supplyFilter .pill').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      setSupply(btn.dataset.supply);
+    });
+  });
+  setSupply('asean');
+
+  // ==================== Tab 2: Revised PDP8 Donut ====================
+  const pdpSlices = [
+    { name: '光伏（地面+屋顶上限）', val: 73.4, pct: 31.1, color: '#f59e0b' },
+    { name: '陆上与近海风电（上限）', val: 38.0, pct: 16.1, color: '#22d3ee' },
+    { name: '煤电（仅保 5 个在建完工）', val: 30.1, pct: 12.7, color: '#64748b' },
+    { name: '水电 + 抽蓄与进口等', val: 33.1, pct: 14.0, color: '#10b981' },
+    { name: 'LNG 与本土气电', val: 22.5, pct: 9.5, color: '#38bdf8' },
+    { name: '海上风电（2030–2035）', val: 17.0, pct: 7.2, color: '#0284c7' },
+    { name: '电化学储能 BESS（上限）', val: 16.3, pct: 6.9, color: '#a78bfa' },
+    { name: '核电重启（宁顺 1/2）', val: 6.0, pct: 2.5, color: '#ef4444' }
+  ];
+
+  function renderDonut(svgId, legendId, slices, centerTop, centerSub) {
+    const svg = document.getElementById(svgId);
+    const legend = document.getElementById(legendId);
+    const cx = 110, cy = 110, r = 80, sw = 28;
+    const circ = 2 * Math.PI * r;
+    let offset = 0;
+
+    let paths = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#1b2842" stroke-width="${sw}" />`;
+    slices.forEach((s, idx) => {
+      const dash = (s.pct / 100) * circ;
+      paths += `<circle class="donut-seg" data-idx="${idx}" cx="${cx}" cy="${cy}" r="${r}" fill="none"
+        stroke="${s.color}" stroke-width="${sw}"
+        stroke-dasharray="${dash} ${circ - dash}"
+        stroke-dashoffset="${-offset}"
+        transform="rotate(-90 ${cx} ${cy})"
+        style="cursor:pointer;" />`;
+      offset += dash;
+    });
+    paths += `
+      <text id="donutVal" x="${cx}" y="${cy - 4}" text-anchor="middle" fill="#edf2f7" font-size="21" font-weight="800">${centerTop}</text>
+      <text id="donutLbl" x="${cx}" y="${cy + 18}" text-anchor="middle" fill="#94a3b8" font-size="11.5">${centerSub}</text>
+    `;
+    svg.innerHTML = paths;
+
+    legend.innerHTML = slices.map((s, idx) => `
+      <div class="legend-item" data-idx="${idx}">
+        <div class="legend-left">
+          <span class="legend-swatch" style="background:${s.color}"></span>
+          <span>${s.name}</span>
+        </div>
+        <strong style="color:${s.color}">${s.val} GW (${s.pct}%)</strong>
+      </div>
+    `).join('');
+
+    function highlight(idx) {
+      const s = slices[idx];
+      document.getElementById('donutVal').textContent = s.val + ' GW';
+      document.getElementById('donutLbl').textContent = s.pct + '% · ' + s.name.split('（')[0];
+    }
+    function reset() {
+      document.getElementById('donutVal').textContent = centerTop;
+      document.getElementById('donutLbl').textContent = centerSub;
+    }
+    svg.querySelectorAll('.donut-seg').forEach(el => {
+      el.addEventListener('mouseenter', () => highlight(el.dataset.idx));
+      el.addEventListener('mouseleave', reset);
+    });
+    legend.querySelectorAll('.legend-item').forEach(el => {
+      el.addEventListener('mouseenter', () => highlight(el.dataset.idx));
+      el.addEventListener('mouseleave', reset);
+    });
+  }
+  renderDonut('pdpDonut', 'pdpLegend', pdpSlices, '236 GW', '2030 上限情景');
+
+  // ==================== Tab 2: PDP8 Compare Bars ====================
+  const pdpCompData = {
+    boom: [
+      { name: '光伏发电（原版 12.8 GW → 修订版暴增 3.6–5.7 倍）', val: 73.4, label: '46.5–73.4 GW（原 12.8）', color: '#f59e0b' },
+      { name: '陆上与近海风电（原版 21.9 GW → 稳步大幅上调）', val: 38.0, label: '26.1–38.0 GW（原 21.9）', color: '#22d3ee' },
+      { name: '海上风电（原版 6.0 GW → 近乎翻三倍）', val: 17.0, label: '17.0 GW（原 6.0）', color: '#38bdf8' },
+      { name: '电化学储能 BESS（原版 0.3 GW → 暴增 33–54 倍！）', val: 16.3, label: '10.0–16.3 GW（原 0.3）', color: '#a78bfa' }
+    ],
+    base: [
+      { name: '2030 全国总装机（原版 150.5 GW → 上调 22%–57%）', val: 236.4, label: '183.3–236.4 GW（原 150.5）', color: '#38bdf8' },
+      { name: '燃煤发电（不批新煤，仅保 5 座在建项目完工）', val: 30.1, label: '~30.1 GW 封顶（2050 退煤）', color: '#64748b' },
+      { name: '进口 LNG 气电（战略过渡基荷维持高位）', val: 22.5, label: '~22.5 GW（原 22.4）', color: '#10b981' },
+      { name: '核电重启（原版 0 GW → 宁顺 1 & 2 重启）', val: 6.4, label: '4.0–6.4 GW（2030–2035）', color: '#ef4444' }
+    ]
+  };
+  function setPdpComp(key) { renderBarList('pdpCompareChart', pdpCompData[key]); }
+  document.querySelectorAll('#pdpFilter .pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#pdpFilter .pill').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      setPdpComp(btn.dataset.pdp);
+    });
+  });
+  setPdpComp('boom');
+
+  // ==================== Tab 3: MOIT Tariff Ceilings ====================
+  const tariffData = {
+    vnd: [
+      { name: 'LNG 联合循环气电（CCGT，基准气价 ~13.4 USD/MMBtu）', val: 3453, label: '3,410–3,453 VND/kWh', color: '#ef4444' },
+      { name: '独立/配建电化学储能（BESS 综合框架上限）', val: 3209, label: '最高 ~3,209 VND/kWh', color: '#a78bfa' },
+      { name: '全国平均零售电价（对比基准，2025-05 起）', val: 2204, label: '2,204.07 VND/kWh', color: '#38bdf8' },
+      { name: '陆上与近海风电（较旧版 FIT 下调明显）', val: 1816, label: '1,587–1,816 VND/kWh', color: '#22d3ee' },
+      { name: '地面光伏（无储能 / 配储能，分北中南三区）', val: 1590, label: '1,100–1,590 VND/kWh', color: '#f59e0b' }
+    ],
+    usd: [
+      { name: 'LNG 联合循环气电（CCGT）', val: 13.6, label: '~13.4–13.6 美分/kWh', color: '#ef4444' },
+      { name: '独立/配建电化学储能（BESS 综合上限）', val: 12.6, label: '最高 ~12.6 美分/kWh', color: '#a78bfa' },
+      { name: '全国平均零售电价（参考基准）', val: 8.68, label: '~8.68 美分/kWh', color: '#38bdf8' },
+      { name: '陆上与近海风电 / 老挝跨境风电水电', val: 7.1, label: '6.2–7.1 美分/kWh', color: '#22d3ee' },
+      { name: '地面光伏（无储能 / 配储能）', val: 6.2, label: '4.3–6.2 美分/kWh', color: '#f59e0b' }
+    ]
+  };
+  function setTariff(key) { renderBarList('tariffChart', tariffData[key]); }
+  document.querySelectorAll('#tariffFilter .pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#tariffFilter .pill').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      setTariff(btn.dataset.t);
+    });
+  });
+  setTariff('vnd');
+
+  // ==================== Tab 4: Competition Table ====================
+  const compRows = [
+    { group: 'china', tag: 'tag-low', label: '中国阵营', players: '南方电网、华电、中电国际、电建、能建、金风/远景/明阳、阳光电源/宁德时代', domain: '存量煤电 BOT（永新 1、海阳）、全谱系风光/火电 EPC、风机/组件/BESS 绝对供应链', edge: '无 TKDN 红线阻隔，极致造价与工期优势 + 服务在越中资制造园区 DPPA 天然生态' },
+    { group: 'foreign', tag: 'tag-blue', label: '日本阵营', players: '丸红、三井物产、住友商事、JERA、三菱；JBIC / NEXI', domain: '超超临界煤电 BOT（宜山 2、云峰 1、永昂 2）、大型 LNG 气电（乌门、广宁等）', edge: '极低息长期日元贷款 + 全球 LNG 上下游长协资源整合能力强' },
+    { group: 'foreign', tag: 'tag-purple', label: '泰国与东盟', players: '泰国 Gulf、B.Grimm、Super Energy、Banpu；新加坡 Sembcorp；菲律宾 ACEN', domain: '新能源资产并购最大买方（收购民企风光与屋顶）；越—马—新 1.3 GW 海风出口', edge: '熟悉东南亚审批与本地银行体系，擅长抄底并购越南本土民企优质风光资产' },
+    { group: 'foreign', tag: 'tag-blue', label: '韩国与欧美', players: '韩国 KEPCO/POSCO/SK/K-Sure；美国 AES；欧洲 CIP / Orsted / Citi / ING', domain: '煤电 BOT、山美 2 LNG 气电、海上风电前期勘探与无主权担保国际银团融资', edge: '欧美/韩系出口信贷（ECA）替代主权担保能力强，深耕气电与海风技术' },
+    { group: 'local', tag: 'tag-med', label: '越南能源央企', players: 'EVN（GENCO 1/2/3 & EVNNPT）、PV Power（PVN）、TKV Power', domain: '垄断骨干电网与配售电；PV Power 领跑进口 LNG 气电（仁泽 3 & 4）；TKV 运营坑口煤电', edge: '国家战略项目优先获取权、本土气源/港口基础设施垄断与强政策协调力' },
+    { group: 'local', tag: 'tag-med', label: '本土新能源民企', players: '中南集团（Trung Nam）、春善集团（Xuan Thien）、BIM Energy、REE、BCG', domain: '过去五年主导抢装 24+ GW 风光，手握大量中南部优质站址与并网资源', edge: '拿地快但部分高杠杆民企受限电与债压拖累，当前正释放大量股权并购/合资机会' }
+  ];
+  function renderComp(filter) {
+    const list = filter === 'all' ? compRows : compRows.filter(r => r.group === filter);
+    document.getElementById('compTableBody').innerHTML = list.map(r => `
+      <tr>
+        <td><span class="tag ${r.tag}">${r.label}</span></td>
+        <td><strong>${r.players}</strong></td>
+        <td>${r.domain}</td>
+        <td>${r.edge}</td>
+      </tr>
+    `).join('');
+  }
+  document.querySelectorAll('#compFilter .pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#compFilter .pill').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderComp(btn.dataset.cf);
+    });
+  });
+  renderComp('all');
+
+  // ==================== Tab 5: Sector Matrix ====================
+  const sectorRows = [
+    { tier: 'top', name: '电化学储能（BESS）', add: '10.0–16.3 GW（暴增 30x+）', capex: '~220–320 $/kWh', desc: '2026 VWEM 正式纳管 + 独立储能电价上限出台；消纳中南风光与工业园两部制削峰双刚需', ipp: '<span class="tag tag-low">★★★★★ 首选</span>', epc: '<span class="tag tag-low">★★★★★ 绝对优势</span>' },
+    { tier: 'top', name: '工商业 DPPA &amp; 屋顶光储', add: '光伏总目标 46.5–73.4 GW', capex: '550–800 $/kW', desc: '57/2025 专线 DPPA + 58/2025 屋顶新令 + 两部制电价三重催化，6–12 个月快周转', ipp: '<span class="tag tag-low">★★★★★ 首选</span>', epc: '<span class="tag tag-low">★★★★★ 绝对优势</span>' },
+    { tier: 'mid', name: '陆上与近海风电', add: '26.1–38.0 GW', capex: '1,250–1,650 $/kW', desc: '6.2–7.1 美分限价倒逼中国大兆瓦抗台风低风速风机；投资端优先并购民企成熟资产', ipp: '<span class="tag tag-blue">★★★★☆ 精选并购</span>', epc: '<span class="tag tag-low">★★★★★ 核心主场</span>' },
+    { tier: 'mid', name: '500/220 kV 电网与抽蓄', add: '跨区骨干网 + 博爱 1.2 GW 等', capex: '抽蓄 1,000–1,300', desc: '北部保供与中南外送刚需，含越老/中越跨境联网；多边银行与 EVNNPT 信用稳健', ipp: '<span class="tag tag-med">★★☆☆☆ 专线合资</span>', epc: '<span class="tag tag-low">★★★★★ 高确定性</span>' },
+    { tier: 'mid', name: '进口 LNG 气电（CCGT）', add: '~22.5 GW', capex: '900–1,100（不含码头）', desc: '仁泽 3&4 跑通无 GGU 融资，但单笔体量大、仍受气价传导与保底电量（Qc）谈判拉锯', ipp: '<span class="tag tag-blue">★★★☆☆ 联合体</span>', epc: '<span class="tag tag-blue">★★★★☆ 主机/EPC</span>' },
+    { tier: 'mid', name: '海上风电（Offshore）', add: '17.0 GW（2030–2035）', capex: '2,800–3,800 $/kW', desc: '越—马—新 1.3 GW 出口获 EMA 批准破冰，但国内海域审批与电价细则尚在磨合', ipp: '<span class="tag tag-med">★★☆☆☆ 跟进国企</span>', epc: '<span class="tag tag-blue">★★★★☆ 海工/海缆</span>' },
+    { tier: 'mid', name: '核电重启与绿氢/绿氨', add: '核电 4.0–6.4 GW', capex: '核电极高（国家垄断）', desc: '宁顺 1/2 号重启属大国政府间博弈；绿氢处于早期示范，商业 IPP 暂保持跟踪', ipp: '<span class="tag tag-high">★☆☆☆☆ 政府间层</span>', epc: '<span class="tag tag-med">★★☆☆☆ 远期储备</span>' }
+  ];
+  function renderSectors(filter) {
+    const list = filter === 'all' ? sectorRows : sectorRows.filter(r => r.tier === filter);
+    document.getElementById('sectorBody').innerHTML = list.map(r => `
+      <tr>
+        <td><strong>${r.name}</strong></td>
+        <td><strong>${r.add}</strong></td>
+        <td>${r.capex}</td>
+        <td>${r.desc}</td>
+        <td>${r.ipp}</td>
+        <td>${r.epc}</td>
+      </tr>
+    `).join('');
+  }
+  document.querySelectorAll('#sectorFilter .pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#sectorFilter .pill').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderSectors(btn.dataset.sf);
+    });
+  });
+  renderSectors('all');
+
+  // ==================== Tab 6: Risk Matrix ====================
+  const riskRows = [
+    { lvl: 'high', tag: 'tag-high', label: '高风险', cat: '1. 政治与政策风险', trigger: '后 FIT 政策断崖先例、反腐“熔炉”运动致审批审慎、验收合规追溯复查', path: '省级 IPA/土地/电价批复久拖不决或程序瑕疵遭追溯核减电价 → 项目现金流骤降', hedge: '首选政策明朗的 DPPA 专线与工业园屋顶光储；严守竣工验收（CCA）全流程合规零瑕疵' },
+    { lvl: 'high', tag: 'tag-high', label: '高风险', cat: '2. 经济与汇率风险', trigger: '常规新能源 PPA 强制 VND 计价结算、无外汇兑换保证（No FX Convertibility）', path: '越南盾贬值且无汇率联动 → 美元负债本息偿付压力激增 → 挤压外资 IPP 股权 IRR', hedge: '纯 VND 收入项目尽量匹配越盾本币贷款或 CCS 互换；DPPA 与跨国企业争取美元锚定条款' },
+    { lvl: 'med-high', tag: 'tag-med', label: '中高风险', cat: '3. 法律与合约风险', trigger: '标准 PPA 无主权担保（No GGU）、无全额限电赔偿、农林地转换冗长', path: '局部电网拥堵触发 NSMO 限电由发电商自担 → 国际银行拒绝提供无追索权项目融资', hedge: '优选北部高负荷区或配建 BESS 化解限电；用中信保/ECA 保险替代主权担保' },
+    { lvl: 'med', tag: 'tag-blue', label: '中风险', cat: '4. 社会与供应链风险', trigger: '征地补偿争议、欧美对越南光伏/制造企业的“双反/反规避”关税冲击', path: '征地延误工期；若关税冲击园区代工厂开工率，间接拖累屋顶/DPPA 购电客户履约', hedge: 'DPPA 客户精选内需及多元化出口龙头（电子/汽车/食品）；征地由本土伙伴前置闭环' },
+    { lvl: 'med', tag: 'tag-blue', label: '中风险', cat: '5. 自然与气候风险', trigger: '南海超强台风（如“摩羯”）、厄尔尼诺极端枯水期、热带沿海高盐雾', path: '强台风损毁近海风机与屋顶支架；极端枯水年冲击电网稳定与 EVN 短期现金流', hedge: '严选抗超强台风认证机型与高防腐支架；足额投保台风/巨灾建工险与营业中断险（BI）' }
+  ];
+  function renderRisks(filter) {
+    const list = filter === 'all' ? riskRows : riskRows.filter(r => r.lvl === filter);
+    document.getElementById('riskBody').innerHTML = list.map(r => `
+      <tr>
+        <td><strong>${r.cat}</strong></td>
+        <td><span class="tag ${r.tag}">${r.label}</span></td>
+        <td>${r.trigger}</td>
+        <td>${r.path}</td>
+        <td>${r.hedge}</td>
+      </tr>
+    `).join('');
+  }
+  document.querySelectorAll('#riskFilter .pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#riskFilter .pill').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderRisks(btn.dataset.rf);
+    });
+  });
+  renderRisks('all');
+
+  // ==================== Tab 7: Appendix A Ledger ====================
+  const ledgerRows = [
+    { cat: 'supply', id: 'A-01', dim: '宏观供需', name: '全国累计发电总装机', val: '87.6 GW（2025，不含进口）', yr: '2025 年末', src: '较 2024 增 ~6.4 GW，东盟第二 · EVN 2025 总结公报' },
+    { cat: 'supply', id: 'A-02', dim: '宏观供需', name: '2025 分电源装机结构', val: '煤 28.1 / 水 24.64 / 新能源 24.45 / 气及其他 10.41 GW', yr: '2025 年末', src: '非水可再生占比 27.9% 居东盟第一 · EVN 官方统计' },
+    { cat: 'supply', id: 'A-03', dim: '宏观供需', name: '总发电与进口量 / 峰荷', val: '322.8 TWh；峰荷 54.37 GW (+11.1%)', yr: '2025', src: '非 EVN IPP 占 ~58% 发电量，EVN 系占 42% · EVN' },
+    { cat: 'supply', id: 'A-04', dim: '宏观供需', name: '电气化率与人均用电量', val: '100%；人均 2,979–3,050 kWh', yr: '2024–2025', src: '约为印尼 2 倍、追平泰国 · World Bank / EVN / Ember' },
+    { cat: 'supply', id: 'A-05', dim: '骨干与跨境', name: '500 kV 三回线 / 老挝进口', val: '519 km 贯通；老挝 2030 目标进口 5–8 GW', yr: '2024–2030', src: '含 Monsoon–Thanh My 500 kV 跨境风电 · EVN / MOIT' },
+    { cat: 'supply', id: 'A-06', dim: '跨境出口', name: '越—马—新（VMS）海风出口', val: '1.3 GW 低碳电力（目标 2035）', yr: '2025–2035', src: 'PTSC + Sembcorp + TNB/PETRONAS；已获 EMA 有条件批准' },
+    { cat: 'policy', id: 'A-07', dim: '十年规划', name: 'Revised PDP8 总装机与投资', val: '183.3–236.4 GW；1,347–1,363 亿 USD', yr: '2025–2030', src: '较原版 150.5 GW 大幅扩容 · 总理第 768/QD-TTg 号决定' },
+    { cat: 'policy', id: 'A-08', dim: '十年规划', name: 'Revised PDP8 风光与 BESS', val: '光伏 46.5–73.4 / 陆近风 26.1–38 / 海风 17 / BESS 10–16.3 GW', yr: '2030 目标', src: 'BESS 暴增 33–54 倍 · 768/QD-TTg & MOIT 1509/QD-BCT' },
+    { cat: 'policy', id: 'A-09', dim: '十年规划', name: 'Revised PDP8 LNG 与核电', val: 'LNG ~22.5 GW；核电重启 4.0–6.4 GW', yr: '2030–2035', src: '仅保 5 个在建煤电完工；重启宁顺 1 & 2 核电 · U.S. ITA' },
+    { cat: 'policy', id: 'A-10', dim: '法律与机制', name: '核心新法与配套法令', val: '电力法 61/2024；DPPA 57/2025；屋顶 58/2025；VWEM 29/2026', yr: '2025–2026', src: 'NSMO 从 EVN 独立；DPPA 专线+电网双轨 · 越南国会/MOIT' },
+    { cat: 'policy', id: 'A-11', dim: '电价政策', name: 'MOIT 年度发电价格上限', val: '光伏 1,100–1,590 / 风 1,587–1,816 / LNG ~3,453 / BESS ~3,209', yr: '2025–2026', src: '单位 VND/kWh（不含 VAT）· MOIT / VietnamEnergy' },
+    { cat: 'policy', id: 'A-12', dim: '终端电价', name: '全国平均零售电价与区间', val: '2,204.07 VND/kWh（框架 1,826–2,444）', yr: '2025-05', src: '大工业启动两部制试点 · 599/QD-EVN & 07/2025/QD-TTg' },
+    { cat: 'fin', id: 'A-13', dim: '买方财务', name: 'EVN 2024 财年合并业绩', val: '营收 580.54 万亿；净利 +8.24 万亿 VND', yr: '2024 财年', src: '扭转 2023 年 -26.77 万亿亏损 · EVN 审计财报' },
+    { cat: 'fin', id: 'A-14', dim: '买方财务', name: 'EVN 2025 财年合并业绩', val: '营收 645.70 万亿；净利 +51.88 万亿 VND', yr: '2025 财年', src: '德勤审计，合并累计亏损全面清零 · EVN / VietnamNet' },
+    { cat: 'fin', id: 'A-15', dim: '标杆项目', name: '永新 1 / 仁泽 3&4 / 中南顺南', val: '1,240 MW / 1,624 MW（无 GGU）/ 450 MW + 500 kV', yr: '已投产', src: '中资煤电 BOT / 首座进口 LNG / 民企自建电网光伏 · 公开档案' }
+  ];
+  function renderLedger(filter) {
+    const list = filter === 'all' ? ledgerRows : ledgerRows.filter(r => r.cat === filter);
+    document.getElementById('ledgerBody').innerHTML = list.map(r => `
+      <tr>
+        <td><span class="tag tag-blue">${r.id}</span></td>
+        <td>${r.dim}</td>
+        <td><strong>${r.name}</strong></td>
+        <td><strong>${r.val}</strong></td>
+        <td>${r.yr}</td>
+        <td>${r.src}</td>
+      </tr>
+    `).join('');
+  }
+  document.querySelectorAll('#ledgerFilter .pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#ledgerFilter .pill').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderLedger(btn.dataset.lf);
+    });
+  });
+  renderLedger('all');
+
+  // ==================== Mobile UX Enhancements ====================
+  // 1. Center active tab in horizontal scroll bar on mobile
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      if (window.innerWidth <= 768) {
+        btn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+      }
+    });
+  });
+
+  // 2. Support tap (click) interaction on Donut segments & legend for touchscreens
+  document.querySelectorAll(".donut-seg, .legend-item").forEach(el => {
+    el.addEventListener("click", () => {
+      el.dispatchEvent(new Event("mouseenter"));
+    });
+  });
+
+  // 3. Scroll detail box into view on mobile when tapping a chain node
+  document.querySelectorAll(".chain-node").forEach(el => {
+    el.addEventListener("click", () => {
+      if (window.innerWidth <= 768) {
+        const box = document.getElementById("chainDetail");
+        if (box) box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    });
+  });
+
+  // 4. Add mobile swipe hint above every table wrapper
+  document.querySelectorAll(".table-wrap").forEach(wrap => {
+    if (!wrap.previousElementSibling || !wrap.previousElementSibling.classList.contains("table-hint")) {
+      const hint = document.createElement("div");
+      hint.className = "table-hint";
+      hint.textContent = "← 左右滑动查看完整表格 →";
+      wrap.parentNode.insertBefore(hint, wrap);
+    }
+  });
+
+  // 5. Floating Back-to-Top button for mobile
+  const backBtn = document.createElement("button");
+  backBtn.className = "back-top-btn";
+  backBtn.setAttribute("aria-label", "返回顶部");
+  backBtn.textContent = "↑";
+  backBtn.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+  document.body.appendChild(backBtn);
+  window.addEventListener("scroll", () => {
+    backBtn.classList.toggle("show", window.scrollY > 360);
+  }, { passive: true });
+
+</script>
+</body>
+</html>
