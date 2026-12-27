@@ -281,7 +281,7 @@ export const CountryReportModal: React.FC<CountryReportModalProps> = ({
   return (
     <div className="modal-backdrop" onClick={onClose} style={{ zIndex: 130 }}>
       <div
-        className="modal-sheet"
+        className="modal-sheet report-modal-sheet"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
@@ -298,16 +298,16 @@ export const CountryReportModal: React.FC<CountryReportModalProps> = ({
       >
         {/* Top Header */}
         <div
-          className="modal-header"
+          className="modal-header report-modal-header"
           style={{
             padding: '14px 20px',
             borderBottom: '1px solid rgba(226,232,240,0.12)',
             flexShrink: 0,
-            gap: 12,
+            gap: 10,
             flexWrap: 'wrap',
           }}
         >
-          <div style={{ minWidth: 0, flex: '1 1 320px' }}>
+          <div style={{ minWidth: 0, flex: '1 1 260px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, flexWrap: 'wrap' }}>
               <span
                 style={{
@@ -326,7 +326,7 @@ export const CountryReportModal: React.FC<CountryReportModalProps> = ({
                 {isPro ? <Crown size={11} /> : <BookOpen size={11} />}
                 {isPro
                   ? pickText(lang, 'PRO 完整版已解锁', 'PRO Full Access')
-                  : pickText(lang, '免费体验版（开放前 2 板块 + 执行摘要）', 'Free Preview (Tabs 1–2 + Exec Summary)')}
+                  : pickText(lang, '免费体验版（开放前 2 板块 + 摘要）', 'Free Preview (Tabs 1–2)')}
               </span>
               {pubData?.updated_at && (
                 <span style={{ fontSize: 11, color: '#687686' }}>
@@ -334,37 +334,37 @@ export const CountryReportModal: React.FC<CountryReportModalProps> = ({
                 </span>
               )}
             </div>
-            <h2 className="drawer-title" style={{ fontSize: 17.5 }}>
+            <h2 className="drawer-title" style={{ fontSize: 17 }}>
               {pubData ? pickText(lang, pubData.title_zh, pubData.title_en) : `${iso3} Power Report`}
             </h2>
           </div>
 
           {/* Mode Tabs */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+          <div className="report-modal-tabs" style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             <button
               className={`btn-editorial ${activeTab === 'dashboard' ? 'active' : ''}`}
-              style={{ height: 30, fontSize: 12, padding: '0 10px' }}
+              style={{ height: 30, fontSize: 12, padding: '0 10px', flexShrink: 0 }}
               onClick={() => setActiveTab('dashboard')}
             >
               <LayoutDashboard size={13} />
-              {pickText(lang, '交互式全景看板 (HTML)', 'Interactive Dashboard')}
+              {pickText(lang, '全景看板', 'Dashboard')}
             </button>
             <button
               className={`btn-editorial ${activeTab === 'report' ? 'active' : ''}`}
-              style={{ height: 30, fontSize: 12, padding: '0 10px' }}
+              style={{ height: 30, fontSize: 12, padding: '0 10px', flexShrink: 0 }}
               onClick={() => setActiveTab('report')}
             >
               <FileText size={13} />
-              {pickText(lang, '深度研究报告全文', 'Full Report')}
+              {pickText(lang, '研报全文', 'Full Report')}
               {!isPro && <Lock size={11} style={{ color: '#e2b144' }} />}
             </button>
             <button
               className={`btn-editorial ${activeTab === 'projects' ? 'active' : ''}`}
-              style={{ height: 30, fontSize: 12, padding: '0 10px' }}
+              style={{ height: 30, fontSize: 12, padding: '0 10px', flexShrink: 0 }}
               onClick={() => setActiveTab('projects')}
             >
               <Compass size={13} />
-              {pickText(lang, '标杆电站与区域策略', 'Cases & Regions')}
+              {pickText(lang, '标杆与区域', 'Cases')}
             </button>
 
             {!isPro && (
@@ -391,14 +391,15 @@ export const CountryReportModal: React.FC<CountryReportModalProps> = ({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: 4,
+                  flexShrink: 0,
                 }}
               >
                 <Crown size={12} />
-                {pickText(lang, '升级 Pro', 'Upgrade Pro')}
+                {pickText(lang, '升级 Pro', 'Pro')}
               </button>
             )}
 
-            <button className="icon-close-btn" onClick={onClose} aria-label="Close">
+            <button className="icon-close-btn" onClick={onClose} aria-label="Close" style={{ flexShrink: 0 }}>
               <X size={16} />
             </button>
           </div>
@@ -421,20 +422,10 @@ export const CountryReportModal: React.FC<CountryReportModalProps> = ({
           )}
 
           {activeTab === 'report' && pubData && (
-            <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: '260px 1fr', overflow: 'hidden' }}>
-              {/* Left TOC Sidebar */}
-              <div
-                style={{
-                  borderRight: '1px solid rgba(226,232,240,0.1)',
-                  padding: '14px 12px',
-                  overflowY: 'auto',
-                  background: '#0d141d',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 6,
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+            <div className="report-md-layout">
+              {/* Left TOC Sidebar (Desktop) / Horizontal Chapter Strip (Mobile) */}
+              <div className="report-md-toc">
+                <div className="report-md-toc-head">
                   <span style={{ fontSize: 11, fontWeight: 700, color: '#94a3b8' }}>
                     {pickText(lang, '报告目录', 'Chapters')} ({pubData.toc.length})
                   </span>
@@ -450,38 +441,27 @@ export const CountryReportModal: React.FC<CountryReportModalProps> = ({
                   )}
                 </div>
 
-                {pubData.toc.map((item) => {
-                  const locked = !isPro && !item.is_free;
-                  const active = selectedChapterId === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => setSelectedChapterId(item.id)}
-                      style={{
-                        textAlign: 'left',
-                        padding: '8px 10px',
-                        borderRadius: 6,
-                        border: active ? '1px solid rgba(56,189,248,0.55)' : '1px solid transparent',
-                        background: active ? 'rgba(56,189,248,0.12)' : 'transparent',
-                        color: active ? '#edf2f7' : locked ? '#687686' : '#cbd5e1',
-                        fontSize: 12,
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 6,
-                      }}
-                    >
-                      <span style={{ lineHeight: 1.35 }}>{item.title}</span>
-                      {locked && <Lock size={11} style={{ flexShrink: 0, color: '#e2b144' }} />}
-                    </button>
-                  );
-                })}
+                <div className="report-md-toc-list">
+                  {pubData.toc.map((item) => {
+                    const locked = !isPro && !item.is_free;
+                    const active = selectedChapterId === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className={`report-toc-btn ${active ? 'active' : ''} ${locked ? 'locked' : ''}`}
+                        onClick={() => setSelectedChapterId(item.id)}
+                      >
+                        <span style={{ lineHeight: 1.35 }}>{item.title}</span>
+                        {locked && <Lock size={11} style={{ flexShrink: 0, color: '#e2b144' }} />}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               {/* Right Chapter Content */}
-              <div style={{ padding: '20px 26px', overflowY: 'auto', background: '#0b121c' }}>
+              <div className="report-md-body">
                 {isPro && activeChapter ? (
                   <>
                     <h2 style={{ fontSize: 18, fontWeight: 700, color: '#edf2f7', marginBottom: 14 }}>

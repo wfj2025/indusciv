@@ -438,7 +438,7 @@ export const PowerPlantModal: React.FC<PowerPlantModalProps> = ({
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(136px, 1fr))',
               gap: 9,
             }}
           >

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { PanelBottomOpen, SlidersHorizontal, X } from 'lucide-react';
+import { BookOpen, PanelBottomOpen, SlidersHorizontal, X } from 'lucide-react';
 import {
   HISTORICAL_MAP_YEARS,
   getHistoricalMapYear,
@@ -95,7 +95,9 @@ export const App: React.FC = () => {
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [playSpeed, setPlaySpeed] = useState<1 | 2>(1);
   const [focusMode, setFocusMode] = useState<boolean>(false);
-  const [showTimeline, setShowTimeline] = useState<boolean>(true);
+  const [showTimeline, setShowTimeline] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth > 820 : true
+  );
   const [basemapMode, setBasemapMode] = useState<'modern' | 'historical'>('modern');
   const [historicalBasemap, setHistoricalBasemap] = useState<HistoricalBasemapData | null>(null);
 
@@ -806,7 +808,7 @@ export const App: React.FC = () => {
       {/* Compact 5-Flow-Mode filter bar when migration flows are active */}
       {mapDisplayMode !== 'layout' && (lens === 'overview' || lens.startsWith('chain:')) && (
         <div
-          className={`map-controls-bar ${focusMode ? 'rail-collapsed' : ''}`}
+          className={`map-controls-bar map-controls-bar--sub ${focusMode ? 'rail-collapsed' : ''}`}
           style={{ top: basemapMode === 'historical' ? 134 : 100, gap: 4 }}
           aria-label="Migration Flow Mode Filter"
         >
@@ -1171,6 +1173,25 @@ export const App: React.FC = () => {
             <PanelBottomOpen size={14} />
             <span>{pickText(lang, '总览 / 详情', 'Details')}</span>
           </button>
+          {reportsIndex && Object.keys(reportsIndex.countries).length > 0 && (
+            <button
+              id="mobile-open-report-btn"
+              className="mobile-fab-btn"
+              style={{ borderColor: 'rgba(56,189,248,0.55)', color: '#7dd3fc' }}
+              onClick={() => {
+                const targetIso =
+                  selectedPowerCountryIso && reportsIndex.countries[selectedPowerCountryIso]
+                    ? selectedPowerCountryIso
+                    : 'VNM';
+                setLens('energy');
+                setSelectedPowerCountryIso(targetIso);
+                setActiveReportModal({ iso3: targetIso, tab: 'dashboard' });
+              }}
+            >
+              <BookOpen size={14} />
+              <span>{pickText(lang, '研报', 'Reports')}</span>
+            </button>
+          )}
         </div>
       )}
 

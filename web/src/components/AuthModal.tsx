@@ -146,7 +146,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ lang, reason, onClose }) =
               <div className="drawer-section-label" style={{ marginBottom: 0 }}>
                 {pickText(lang, '邮箱登录 / 注册', 'Email Sign In / Register')}
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 8 }}>
                 <input
                   type="email"
                   required
